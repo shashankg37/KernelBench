@@ -9,13 +9,14 @@
   "exports": "./src/index.ts",
   "files": [
     "src",
-    "client",
     "skills",
-    "mcp.json"
+    "agnes.plugin.json",
+    "examples"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "node --import tsx --test"
+    "test": "node --import tsx --test",
+    "check": "npm run build && npm test"
   },
   "dependencies": {
     "@agnes/plugin-runtime": "0.0.0",
@@ -29,6 +30,12 @@
     "@agnes/host": "0.0.0"
   },
   "agnes": {
+    "provides": ["tool", "skills", "loop"],
+    "metadata": {
+      "displayName": "KernelBench optimization",
+      "summary": "Plan, verify, and benchmark Triton kernel candidates.",
+      "description": "An Agnes Harness workflow that uses KernelBench for isolated Modal execution and evidence-based kernel review."
+    },
     "plugins": [
       {
         "export": "main",
@@ -46,11 +53,9 @@
       "@agnes/plugin-runtime": "0.0.0",
       "@agnes/extension-api": "^5.0.0",
       "@sinclair/typebox": "0.34.33"
-    },
-    "provides": [
-      "tool",
-      "skills",
-      "loop"
-    ]
+    }
+  },
+  "agnesDocs": {
+    "en": "README.md"
   }
 }

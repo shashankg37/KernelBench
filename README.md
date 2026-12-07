@@ -19,7 +19,7 @@ set -a; source .env; set +a
 
 Authenticate Modal in WSL2 with `modal setup`. Configure an Agnes AI account in Agnes Harness and select the exact `agnes-3.0-flash` and `agnes-3.0-pro` model routes. Keep API keys in the Harness credential store or Modal's credential store; do not put them in `.env` or the ledger.
 
-Set `AGNES_GENERATOR_SELECTOR` in `.env` to the Harness account route/model selector (for example, `agnes-account/agnes-3.0-flash`) and allow it for child agents. In the Harness profile, select `agnes-3.0-pro` as the primary model and `kernelbench.optimization` as the loop provider.
+Set `AGNES_GENERATOR_SELECTOR` in `.env` to the Harness account route/model selector (for example, `agnes-account/agnes-3.0-flash`) and allow it for child agents. In the Harness profile, select `agnes-3.0-pro` as the primary model and `kernelbench.optimization` as the loop provider. The sample profile is `.agh/plugins/optimization/examples/profile.json`; replace its example account selector with the route from your Harness account. The plugin skill is `.agh/plugins/optimization/skills/kernelbench-optimization/SKILL.md`.
 
 Build the pinned GPU image once:
 

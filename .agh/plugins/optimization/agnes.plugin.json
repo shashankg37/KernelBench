@@ -1,0 +1,12 @@
+{
+  "name": "@kernelbench/optimization",
+  "version": "0.1.0",
+  "description": "Agnes Harness workflow and tools for safe KernelBench optimization",
+  "entry": "./src/index.ts",
+  "provides": ["tool", "skills", "loop"],
+  "loop": {
+    "id": "kernelbench.optimization",
+    "version": "0.1.0"
+  },
+  "skills": ["./skills/kernelbench-optimization/SKILL.md"]
+}

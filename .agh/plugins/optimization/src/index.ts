@@ -270,6 +270,14 @@ const optimizeStage: WorkflowStage = {
     if (!Array.isArray(planned.run_spec.playbook_rule_ids)) {
       planned.run_spec.playbook_rule_ids = activeRules.map((rule) => rule.rule_id)
     }
+    const iterationBudget = Number(planned.run_spec.iteration_budget ?? 3)
+    const gpuBudget = Number(planned.run_spec.gpu_time_budget_seconds ?? 300)
+    if (!Number.isInteger(iterationBudget) || iterationBudget < 1 || iterationBudget > 50) {
+      throw new Error('Planner run_spec iteration_budget must be an integer from 1 to 50')
+    }
+    if (!Number.isFinite(gpuBudget) || gpuBudget < 1 || gpuBudget > 3600) {
+      throw new Error('Planner run_spec gpu_time_budget_seconds must be between 1 and 3600')
+    }
     const selectedRuleIds = planned.run_spec.playbook_rule_ids as string[]
     const selectedRules = playbook.rules.filter((rule) => selectedRuleIds.includes(String(rule.rule_id)))
     const run = await backend<{ run_id: string }>('/runs', 'POST', planned.run_spec, signal)
@@ -293,8 +301,8 @@ const optimizeStage: WorkflowStage = {
     let gpuSeconds = 0
     let strategy = planned.initial_strategy
     let stopReason = 'iteration budget reached'
-    const roundLimit = Number(planned.run_spec.iteration_budget ?? 1)
-    const gpuTimeLimit = Number(planned.run_spec.gpu_time_budget_seconds ?? 300)
+    const roundLimit = iterationBudget
+    const gpuTimeLimit = gpuBudget
 
     for (let round = 0; round < roundLimit; round += 1) {
       signal.throwIfAborted()

@@ -1,0 +1,13 @@
+{
+  "name": "KernelBench optimization",
+  "model": "agnes-account/agnes-3.0-pro",
+  "providers": {
+    "loop": {
+      "provider": "kernelbench.optimization",
+      "version": "0.1.0"
+    }
+  },
+  "childModels": [
+    "agnes-account/agnes-3.0-flash"
+  ]
+}
