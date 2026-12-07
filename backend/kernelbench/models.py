@@ -57,7 +57,7 @@ class RunSpec(BaseModel):
         }
     )
     model_routes: dict[str, str] = Field(
-        default_factory=lambda: {"generator": "unset", "planner": "primary"}
+        default_factory=lambda: {"generator": "unset", "planner": "primary", "sys1": "disabled"}
     )
     playbook_rule_ids: list[str] = Field(default_factory=list, max_length=50)
 
@@ -66,8 +66,10 @@ class RunSpec(BaseModel):
         expected = {"generator": "agnes-3.0-flash", "planner": "agnes-3.0-pro"}
         if self.model_roles != expected:
             raise ValueError("model_roles must use Agnes 3.0 Flash for generation and Agnes 3.0 Pro for planning")
-        if set(self.model_routes) != {"generator", "planner"}:
-            raise ValueError("model_routes must define generator and planner selectors")
+        if not {"generator", "planner"}.issubset(self.model_routes) or set(self.model_routes) - {"generator", "planner", "sys1"}:
+            raise ValueError("model_routes must define generator and planner selectors, with optional sys1")
+        if not self.model_routes.get("sys1", "disabled"):
+            raise ValueError("sys1 route selector cannot be empty")
         return self
 
 
@@ -127,7 +129,7 @@ class RunFinish(BaseModel):
 class ModelCall(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    role: str = Field(pattern="^(generator|planner)$")
+    role: str = Field(pattern="^(generator|planner|sys1)$")
     model: str
     selector: str = Field(min_length=1, max_length=512)
     prompt: str = Field(min_length=1, max_length=200_000)
@@ -136,7 +138,7 @@ class ModelCall(BaseModel):
 
     @model_validator(mode="after")
     def model_matches_role(self) -> "ModelCall":
-        expected = "agnes-3.0-flash" if self.role == "generator" else "agnes-3.0-pro"
+        expected = {"generator": "agnes-3.0-flash", "planner": "agnes-3.0-pro", "sys1": "agnes-sys1-1.0"}[self.role]
         if self.model != expected:
             raise ValueError(f"{self.role} calls must use {expected}")
         return self

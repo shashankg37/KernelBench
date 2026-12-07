@@ -21,6 +21,8 @@ Authenticate Modal in WSL2 with `modal setup`. Configure an Agnes AI account in 
 
 Set `AGNES_GENERATOR_SELECTOR` in `.env` to the Harness account route/model selector (for example, `agnes-account/agnes-3.0-flash`) and allow it for child agents. In the Harness profile, select `agnes-3.0-pro` as the primary model and `kernelbench.optimization` as the loop provider. The sample profile is `.agh/plugins/optimization/examples/profile.json`; replace its example account selector with the route from your Harness account. The plugin skill is `.agh/plugins/optimization/skills/kernelbench-optimization/SKILL.md`.
 
+Sys1 risk scoring and candidate ranking are optional. To enable them, set `KERNELBENCH_SYS1_ENABLED=true` and `AGNES_SYS1_ROUTE` to the granted Agnes Sys1 route in the Harness side-call catalog. The loop records each call and decision in the append-only run ledger; deterministic AST rules remain authoritative, and an unavailable or invalid Sys1 response falls back to rule-only ordering. A Sys1 `discard` is deferred from automatic compilation but remains force-runnable through the candidate evaluation API.
+
 Build the pinned GPU image once:
 
 ```bash
@@ -31,12 +33,14 @@ echo 'MODAL_IMAGE_NAME=kernelbench-gpu' >> .env
 Install Agnes Harness from its source checkout (it is a developer preview and its package is not published to npm):
 
 ```bash
-git clone https://github.com/AgnesAI-Labs/agnes-harness.git ../agnes-harness
-cd ../agnes-harness
+mkdir -p ~/src
+git clone https://github.com/AgnesAI-Labs/agnes-harness.git ~/src/agnes-harness
+cd ~/src/agnes-harness
 mise install
 mise exec -- node tools/toolchain/run.mjs install --frozen-lockfile
 mise exec -- node tools/toolchain/run.mjs --filter @agnes/cli build:local
-mise exec -- node agnes.mjs serve
+node tools/toolchain/run.mjs exec tsc -b packages/plugin-runtime/tsconfig.json packages/protocol/tsconfig.json
+node agnes.mjs serve
 ```
 
 In another WSL2 terminal, from the KernelBench repository, activate the local plugin and start the API:
@@ -45,7 +49,9 @@ In another WSL2 terminal, from the KernelBench repository, activate the local pl
 cd /mnt/c/Users/shash/Desktop/Projects/KernelBench
 source .venv/bin/activate
 set -a; source .env; set +a
-node ../agnes-harness/agnes.mjs dev .agh/plugins/optimization
+bash .agh/plugins/optimization/scripts/link-harness-deps.sh ~/src/agnes-harness
+npm run check --prefix .agh/plugins/optimization
+node ~/src/agnes-harness/agnes.mjs dev .agh/plugins/optimization
 kernelbench serve
 ```
 

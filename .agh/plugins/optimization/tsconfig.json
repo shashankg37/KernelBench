@@ -8,6 +8,14 @@
     "outDir": "dist",
     "rootDir": "src",
     "skipLibCheck": true,
+    "paths": {
+      "@agnes/plugin-runtime": ["./node_modules/@agnes/plugin-runtime/dist/src/index.d.ts"],
+      "@agnes/extension-api": ["./node_modules/@agnes/extension-api/dist/src/index.d.ts"],
+      "@agnes/cordis": ["./node_modules/@agnes/plugin-runtime/node_modules/@agnes/cordis/dist/src/index.d.ts"],
+      "@agnes/cordis/host": ["./node_modules/@agnes/plugin-runtime/node_modules/@agnes/cordis/dist/src/host.d.ts"],
+      "@agnes/cordis-loader": ["./node_modules/@agnes/plugin-runtime/node_modules/@agnes/cordis-loader/dist/src/index.d.ts"],
+      "@agnes/protocol": ["./node_modules/@agnes/extension-api/node_modules/@agnes/protocol/dist/src/index.d.ts"]
+    },
     "types": ["node"]
   },
   "include": ["src/**/*.ts"]

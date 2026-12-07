@@ -151,6 +151,18 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
         except RunNotFoundError as error:
             raise HTTPException(status_code=404, detail="Run not found") from error
 
+    @app.post("/runs/{run_id}/sys1-decisions", status_code=201)
+    def record_sys1_decisions(run_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        try:
+            decisions = payload.get("decisions")
+            if not isinstance(decisions, list):
+                raise ValueError("decisions must be an array")
+            return active_ledger.record_sys1_decisions(run_id, decisions, str(payload.get("model", "agnes-sys1-1.0")))
+        except RunNotFoundError as error:
+            raise HTTPException(status_code=404, detail="Run not found") from error
+        except (ValueError, KeyError, TypeError) as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+
     @app.post("/runs/{run_id}/finish", status_code=201)
     def finish_run(run_id: str, finish: RunFinish) -> dict[str, Any]:
         try:

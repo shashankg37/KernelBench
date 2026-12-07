@@ -11,11 +11,13 @@
     "src",
     "skills",
     "agnes.plugin.json",
-    "examples"
+    "examples",
+    "scripts",
+    "tsconfig.test.json"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "test": "node --import tsx --test",
+    "build": "node node_modules/typescript/bin/tsc -p tsconfig.json",
+    "test": "TSX_TSCONFIG_PATH=tsconfig.test.json node --import tsx --test",
     "check": "npm run build && npm test"
   },
   "dependencies": {
@@ -26,8 +28,7 @@
   "devDependencies": {
     "typescript": "7.0.2",
     "@types/node": "26.4.1",
-    "tsx": "4.23.13",
-    "@agnes/host": "0.0.0"
+    "tsx": "4.23.13"
   },
   "agnes": {
     "provides": ["tool", "skills", "loop"],
@@ -46,7 +47,23 @@
           "providers",
           "skills"
         ],
-        "capabilities": { "model": true }
+        "capabilities": {
+          "model": true,
+          "tools": {
+            "prefix": "kernelbench_",
+            "names": [
+              "kernelbench_create_run",
+              "kernelbench_get_run",
+              "kernelbench_replay_run",
+              "kernelbench_submit_candidate",
+              "kernelbench_evaluate_candidate",
+              "kernelbench_record_approval",
+              "kernelbench_get_playbook",
+              "kernelbench_propose_playbook_rules",
+              "kernelbench_validate_playbook_rule"
+            ]
+          }
+        }
       }
     ],
     "hostProvidedExternals": {

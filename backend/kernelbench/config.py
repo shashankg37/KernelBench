@@ -19,6 +19,7 @@ class Settings:
     generator_model: str
     planner_model: str
     generator_selector: str
+    sys1_enabled: bool = False
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -35,6 +36,7 @@ class Settings:
             generator_model=os.getenv("AGNES_GENERATOR_MODEL", "agnes-3.0-flash"),
             planner_model=os.getenv("AGNES_PLANNER_MODEL", "agnes-3.0-pro"),
             generator_selector=os.getenv("AGNES_GENERATOR_SELECTOR", ""),
+            sys1_enabled=os.getenv("KERNELBENCH_SYS1_ENABLED", "false").lower() in {"1", "true", "yes"},
         )
 
     def readiness(self) -> dict[str, object]:
@@ -50,6 +52,12 @@ class Settings:
                 "configured": self.planner_model == "agnes-3.0-pro",
                 "model": self.planner_model,
                 "note": "Select Agnes 3.0 Pro as the primary model for the KernelBench Agnes Harness agent.",
+            },
+            "sys1": {
+                "configured": not self.sys1_enabled or bool(os.getenv("AGNES_SYS1_ROUTE")),
+                "enabled": self.sys1_enabled,
+                "model": "agnes-sys1-1.0",
+                "note": "When enabled, set AGNES_SYS1_ROUTE to a granted Harness side-call route for Agnes Sys1 1.0.",
             },
             "modal_credentials": {
                 "configured": bool(

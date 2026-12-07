@@ -4,7 +4,7 @@ Local Agnes Harness plugin for the KernelBench backend. This package exposes the
 
 The plugin calls only the loopback Python API. It does not execute generated code. Candidate submission, evaluation, and review are separate actions; the API sends candidate source only to the isolated Modal GPU Sandbox for execution.
 
-Set the primary Agnes Harness model to `agnes-3.0-pro`. Set `AGNES_GENERATOR_SELECTOR` to the exact account route/model selector for `agnes-3.0-flash`, and make that model available to child agents in the active Harness profile. The loop checks the selected primary model and the child-model catalog before creating a run; it fails if either role is unavailable. `examples/profile.json` shows the profile shape; replace its example account selector with the route from your Harness account.
+Set the primary Agnes Harness model to `agnes-3.0-pro`. Set `AGNES_GENERATOR_SELECTOR` to the exact account route/model selector for `agnes-3.0-flash`, and make that model available to child agents in the active Harness profile. The loop checks the selected primary model and requires the generator selector to end in `/agnes-3.0-flash`; the Harness child-agent service enforces the session's model allowlist when generation starts. `examples/profile.json` shows the profile shape; replace its example account selector with the route from your Harness account.
 
 Activate from the project workspace with:
 

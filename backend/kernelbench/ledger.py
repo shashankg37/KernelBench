@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import sqlite3
 import statistics
 from datetime import datetime, timezone
@@ -109,6 +110,42 @@ class Ledger:
             {"candidate_id": candidate_id, "gate": "ast-rules", "passed": gate.passed, "reasons": list(gate.reasons)},
         )
         return next(event for event in self.events(run_id) if event["event_type"] == "candidate.submitted" and event["data"]["candidate_id"] == candidate_id)
+
+    def record_sys1_decisions(self, run_id: str, decisions: list[dict[str, Any]], model: str = "agnes-sys1-1.0") -> dict[str, Any]:
+        """Record Sys1 scores and ordering without allowing it to override exact rule failures."""
+        run = self.get_run(run_id)
+        candidates = {item["candidate_id"]: item for item in run["candidates"]}
+        seen: set[str] = set()
+        normalized = []
+        for decision in decisions:
+            candidate_id = str(decision.get("candidate_id", ""))
+            if candidate_id not in candidates or candidate_id in seen:
+                raise ValueError("Sys1 decisions must uniquely reference candidates in this run")
+            seen.add(candidate_id)
+            risk = float(decision["risk_score"])
+            rank = float(decision["rank_score"])
+            if not math.isfinite(risk) or not math.isfinite(rank):
+                raise ValueError("Sys1 scores must be finite")
+            if not 0 <= risk <= 1 or not 0 <= rank <= 1:
+                raise ValueError("Sys1 scores must be between 0 and 1")
+            rule_passed = bool(candidates[candidate_id].get("gate", {}).get("passed"))
+            requested_action = str(decision.get("action", "compile"))
+            if not rule_passed and requested_action != "discard":
+                raise ValueError("Sys1 cannot override a deterministic rule rejection")
+            action = "discard" if not rule_passed else requested_action
+            normalized.append({
+                "candidate_id": candidate_id,
+                "risk_score": risk,
+                "rank_score": rank,
+                "action": action if action in {"debug", "refine", "discard", "compile"} else "compile",
+                "reason": str(decision.get("reason", ""))[:2000],
+                "rule_gate_passed": rule_passed,
+            })
+        if seen != set(candidates):
+            raise ValueError("Sys1 decisions must cover every candidate in the run")
+        if model not in {"agnes-sys1-1.0", "rule-fallback"}:
+            raise ValueError("model must be agnes-sys1-1.0 or rule-fallback")
+        return self.append(run_id, "sys1.ranked", {"model": model, "decisions": normalized})
 
     def record_candidate_result(self, run_id: str, candidate_id: str, result: dict[str, Any]) -> dict[str, Any]:
         self.require_run(run_id)
@@ -412,6 +449,12 @@ class Ledger:
                 candidate = submissions.get(event["data"]["candidate_id"])
                 if candidate:
                     candidate.setdefault("evaluations", []).append(event["data"])
+        for event in events:
+            if event["event_type"] == "sys1.ranked":
+                for decision in event["data"]["decisions"]:
+                    candidate = submissions.get(decision["candidate_id"])
+                    if candidate:
+                        candidate["sys1"] = decision
         approvals = [event["data"] for event in events if event["event_type"] == "approval.recorded"]
         return {
             "run_id": run_id,
