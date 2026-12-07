@@ -1,0 +1,66 @@
+from __future__ import annotations
+
+import ast
+from dataclasses import dataclass
+
+
+ALLOWED_IMPORTS = {"torch", "triton", "triton.language"}
+FORBIDDEN_CALLS = {"compile", "eval", "exec", "open", "__import__", "input"}
+
+
+@dataclass(frozen=True)
+class GateResult:
+    passed: bool
+    reasons: tuple[str, ...]
+
+
+def check_candidate(code: str, entrypoint: str = "kernel") -> GateResult:
+    """Conservative syntax/security preflight; this does not establish correctness."""
+    try:
+        tree = ast.parse(code)
+    except SyntaxError as error:
+        return GateResult(False, (f"syntax error at line {error.lineno}: {error.msg}",))
+
+    reasons: list[str] = []
+    definitions = [node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    if not any(isinstance(node, ast.FunctionDef) and node.name == entrypoint for node in definitions):
+        reasons.append(f"required entrypoint `{entrypoint}` is missing")
+    if any(isinstance(node, ast.AsyncFunctionDef) for node in definitions):
+        reasons.append("async candidate functions are not supported")
+
+    jit_functions = [node for node in definitions if any(_is_jit_decorator(item) for item in node.decorator_list)]
+    if not jit_functions:
+        reasons.append("candidate must define at least one @triton.jit kernel")
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name not in ALLOWED_IMPORTS:
+                    reasons.append(f"import is not allowed: {alias.name}")
+        elif isinstance(node, ast.ImportFrom) and node.module not in ALLOWED_IMPORTS:
+            reasons.append(f"import is not allowed: {node.module or ''}")
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            if node.func.id in FORBIDDEN_CALLS:
+                reasons.append(f"call is not allowed: {node.func.id}")
+
+    for function in jit_functions:
+        for call in (node for node in ast.walk(function) if isinstance(node, ast.Call)):
+            if _is_tl_call(call, "load") and not _has_keyword(call, "mask"):
+                reasons.append(f"tl.load at line {call.lineno} must specify a mask")
+            if _is_tl_call(call, "store") and not _has_keyword(call, "mask"):
+                reasons.append(f"tl.store at line {call.lineno} must specify a mask")
+
+    unique_reasons = tuple(dict.fromkeys(reasons))
+    return GateResult(not unique_reasons, unique_reasons)
+
+
+def _is_jit_decorator(node: ast.expr) -> bool:
+    return isinstance(node, ast.Attribute) and node.attr == "jit" and isinstance(node.value, ast.Name) and node.value.id == "triton"
+
+
+def _is_tl_call(node: ast.Call, name: str) -> bool:
+    return isinstance(node.func, ast.Attribute) and node.func.attr == name and isinstance(node.func.value, ast.Name) and node.func.value.id == "tl"
+
+
+def _has_keyword(call: ast.Call, name: str) -> bool:
+    return any(keyword.arg == name for keyword in call.keywords)
