@@ -1,13 +1,18 @@
 from __future__ import annotations
 
 import sqlite3
+import json
+import inspect
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
 
 from kernelbench.api import create_app
 from kernelbench.config import Settings
+from kernelbench.colab_runner import ColabT4Runner, _colab_cli_script, _source_registered_for_inspection
+from kernelbench.colab_eval import _exec_source
 from kernelbench.gate import check_candidate
 from kernelbench.ledger import Ledger
 from kernelbench.models import (
@@ -59,7 +64,7 @@ def test_ledger_replay_is_reconstructed_from_append_only_events(tmp_path: Path) 
     assert replay["candidates"][0]["candidate_id"] == candidate["data"]["candidate_id"]
     assert replay["spec"]["model_roles"] == {
         "generator": "agnes-3.0-flash",
-        "planner": "agnes-3.0-pro",
+        "planner": "agnes-3.0-flash",
     }
     with sqlite3.connect(ledger.path) as db:
         with pytest.raises(sqlite3.IntegrityError, match="append-only"):
@@ -93,19 +98,16 @@ def test_only_verified_faster_candidate_can_be_approved(tmp_path: Path) -> None:
     assert ledger.get_run(run_id)["status"] == "approved"
 
 
-def test_api_records_modal_not_configured_failure_without_secrets(tmp_path: Path) -> None:
+def test_api_records_colab_not_configured_failure_without_secrets(tmp_path: Path) -> None:
     settings = Settings(
         database_path=tmp_path / "api.sqlite3",
         api_host="127.0.0.1",
         api_port=8765,
-        modal_app_name="test",
-        modal_image=None,
-        modal_gpu="T4",
-        sandbox_timeout_seconds=30,
-        sandbox_memory_mib=1024,
-        sandbox_cpu_cores=1,
+        colab_worker_url="",
+        colab_worker_token="",
+        execution_timeout_seconds=30,
         generator_model="agnes-3.0-flash",
-        planner_model="agnes-3.0-pro",
+        planner_model="agnes-3.0-flash",
         generator_selector="test-account/agnes-3.0-flash",
     )
     ledger = Ledger(settings.database_path)
@@ -126,6 +128,110 @@ def test_api_records_modal_not_configured_failure_without_secrets(tmp_path: Path
     assert "secret" not in result.text.lower()
 
 
+def test_colab_runner_posts_spec_with_bearer_token() -> None:
+    class Response:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def read(self):
+            return b'{"status":"passed","gpu_name":"Tesla T4","results":[]}'
+
+    settings = Settings(
+        database_path=Path("unused.sqlite3"),
+        api_host="127.0.0.1",
+        api_port=8765,
+        colab_worker_url="https://worker.example",
+        colab_worker_token="test-token",
+        execution_timeout_seconds=30,
+        generator_model="agnes-3.0-flash",
+        planner_model="agnes-3.0-flash",
+        generator_selector="test-account/agnes-3.0-flash",
+    )
+    with patch("kernelbench.colab_runner.urlopen", return_value=Response()) as open_url:
+        result = ColabT4Runner(settings).evaluate("run-1", spec(), candidate_code(), "candidate-1")
+
+    request = open_url.call_args.args[0]
+    payload = json.loads(request.data)
+    assert request.full_url == "https://worker.example/evaluate"
+    assert request.get_header("Authorization") == "Bearer test-token"
+    assert payload["spec"]["operator_id"] == "demo"
+    assert payload["candidate_id"] == "candidate-1"
+    assert result["execution_backend"] == "colab"
+    assert result["gpu_target"] == "T4"
+
+
+def test_readiness_requires_colab_t4_and_does_not_expose_token() -> None:
+    class Response:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def read(self):
+            return b'{"cuda_available":true,"gpu_name":"Tesla T4"}'
+
+    settings = Settings(
+        database_path=Path("unused.sqlite3"),
+        api_host="127.0.0.1",
+        api_port=8765,
+        colab_worker_url="https://worker.example",
+        colab_worker_token="private-test-token",
+        execution_timeout_seconds=30,
+        generator_model="agnes-3.0-flash",
+        planner_model="agnes-3.0-flash",
+        generator_selector="test-account/agnes-3.0-flash",
+    )
+    with patch("kernelbench.config.urlopen", return_value=Response()):
+        readiness = settings.readiness()
+
+    assert readiness["checks"]["colab_t4"]["configured"] is True
+    assert readiness["checks"]["colab_t4"]["gpu"] == "Tesla T4"
+    assert "private-test-token" not in json.dumps(readiness)
+
+
+def test_dynamic_source_is_available_to_triton_inspection() -> None:
+    namespace: dict[str, object] = {}
+    _exec_source("def candidate():\n    return 17\n", "<candidate>", namespace)
+
+    assert inspect.getsource(namespace["candidate"]) == "def candidate():\n    return 17\n"
+
+
+def test_colab_runner_wrapper_registers_dynamic_source() -> None:
+    namespace: dict[str, object] = {}
+    source = "def candidate():\n    return 23\n"
+    exec(_source_registered_for_inspection(source, "<candidate>"), namespace, namespace)
+
+    assert inspect.getsource(namespace["candidate"]) == source
+
+
+def test_colab_cli_script_decodes_job_once(capsys: pytest.CaptureFixture[str]) -> None:
+    job = {
+        "run_id": "run-1",
+        "candidate_id": "candidate-1",
+        "spec": {"shapes": [{"shape": [17], "seed": 4}], "reference_code": "def reference(x):\n    return x\n"},
+        "candidate_code": "def kernel(x):\n    return x\n",
+        "timeout_seconds": 30,
+    }
+    script = _colab_cli_script(
+        "def evaluate(job):\n    return {'status': 'passed', 'job': job}",
+        job,
+    )
+
+    exec(script, {})
+    result = json.loads(capsys.readouterr().out)
+
+    assert result["status"] == "passed"
+    assert result["job"] == job
+
+
 def test_model_roles_cannot_silently_change() -> None:
     with pytest.raises(ValueError, match="model_roles"):
         RunSpec.model_validate(
@@ -133,7 +239,7 @@ def test_model_roles_cannot_silently_change() -> None:
                 "operator_id": "demo",
                 "reference_code": "def reference(x): return x",
                 "shapes": [{"shape": [4]}],
-                "model_roles": {"generator": "agnes-3.0-pro", "planner": "agnes-3.0-pro"},
+                "model_roles": {"generator": "agnes-3.0-pro", "planner": "agnes-3.0-flash"},
             }
         )
 

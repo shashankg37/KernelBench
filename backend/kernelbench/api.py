@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException
 
 from .config import Settings
 from .ledger import Ledger, RunNotFoundError
+from .colab_runner import ColabCliT4Runner, ColabExecutionError, ColabNotConfiguredError, ColabT4Runner
 from .modal_runner import ModalExecutionError, ModalNotConfiguredError, ModalSandboxRunner
 from .models import (
     ApprovalRequest,
@@ -24,7 +25,14 @@ from .models import (
 def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -> FastAPI:
     active_settings = settings or Settings.from_env()
     active_ledger = ledger or Ledger(active_settings.database_path)
-    runner = ModalSandboxRunner(active_settings)
+    if active_settings.execution_backend == "colab_cli":
+        runner = ColabCliT4Runner(active_settings)
+    elif active_settings.execution_backend == "colab":
+        runner = ColabT4Runner(active_settings)
+    elif active_settings.execution_backend == "modal":
+        runner = ModalSandboxRunner(active_settings)
+    else:
+        raise ValueError("KERNELBENCH_EXECUTION_BACKEND must be 'colab', 'colab_cli', or 'modal'.")
     app = FastAPI(title="KernelBench backend", version="0.1.0")
     app.state.settings = active_settings
     app.state.ledger = active_ledger
@@ -100,14 +108,14 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
                 candidate_id,
             )
             result["elapsed_seconds"] = monotonic() - started
-        except ModalNotConfiguredError as error:
+        except (ColabNotConfiguredError, ModalNotConfiguredError) as error:
             active_ledger.record_candidate_result(
                 run_id,
                 candidate_id,
                 {"status": "not_configured", "reason": str(error), "elapsed_seconds": monotonic() - started},
             )
             raise HTTPException(status_code=503, detail=str(error)) from error
-        except ModalExecutionError as error:
+        except (ColabExecutionError, ModalExecutionError) as error:
             active_ledger.record_candidate_result(
                 run_id,
                 candidate_id,
@@ -120,11 +128,11 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
                 candidate_id,
                 {
                     "status": "execution_error",
-                    "reason": f"{type(error).__name__}: Modal execution failed",
+                    "reason": f"{type(error).__name__}: GPU execution failed",
                     "elapsed_seconds": monotonic() - started,
                 },
             )
-            raise HTTPException(status_code=502, detail="Modal execution failed; see the run ledger for a safe error summary") from error
+            raise HTTPException(status_code=502, detail="GPU execution failed; see the run ledger for a safe error summary") from error
         active_ledger.record_candidate_result(run_id, candidate_id, result)
         return result
 

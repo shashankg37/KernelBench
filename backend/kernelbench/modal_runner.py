@@ -26,7 +26,7 @@ class ModalSandboxRunner:
 
     def evaluate(self, run_id: str, spec: RunSpec, candidate_code: str, candidate_id: str) -> dict[str, Any]:
         if not self.settings.modal_image:
-            raise ModalNotConfiguredError("Set MODAL_IMAGE_NAME to a built, pinned PyTorch/CUDA/Triton image.")
+            raise ModalNotConfiguredError("Set KERNELBENCH_MODAL_IMAGE to a built, pinned PyTorch/CUDA/Triton image.")
         modal_config = Path(os.getenv("MODAL_CONFIG_PATH", str(Path.home() / ".modal.toml")))
         if not ((os.getenv("MODAL_TOKEN_ID") and os.getenv("MODAL_TOKEN_SECRET")) or modal_config.is_file()):
             raise ModalNotConfiguredError("Modal credentials are missing; run `modal setup` in this environment.")
@@ -86,9 +86,15 @@ class ModalSandboxRunner:
                     result["sandbox_id"] = sandbox.object_id
                     result["modal_gpu_requested"] = self.settings.modal_gpu
                     result["modal_image"] = self.settings.modal_image
+                    result["execution_backend"] = "modal"
+                    result["gpu_target"] = self.settings.modal_gpu
                     return result
                 except (IndexError, json.JSONDecodeError) as error:
                     raise ModalExecutionError("Modal runner returned no valid JSON result.") from error
             finally:
                 if sandbox is not None:
-                    sandbox.terminate()
+                    try:
+                        sandbox.terminate()
+                    except Exception:
+                        # Preserve the original execution error; Modal reports already-finished sandboxes here.
+                        pass

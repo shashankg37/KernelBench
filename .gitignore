@@ -1,4 +1,5 @@
 .venv/
+.venv-*/
 __pycache__/
 .pytest_cache/
 *.py[cod]
@@ -6,3 +7,5 @@ data/
 .env
 .agh/home/
 .agh/data/
+.agh/plugins/optimization/node_modules/
+.agh/plugins/optimization/dist/

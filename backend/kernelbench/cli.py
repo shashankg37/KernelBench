@@ -35,7 +35,7 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="kernelbench", description="KernelBench backend CLI")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("serve", help="Run the local API")
-    commands.add_parser("ready", help="Check configured model roles and Modal readiness")
+    commands.add_parser("ready", help="Check configured model roles and Colab T4 worker readiness")
     run = commands.add_parser("run", help="Create or inspect a run")
     run_actions = run.add_subparsers(dest="action", required=True)
     create = run_actions.add_parser("create")

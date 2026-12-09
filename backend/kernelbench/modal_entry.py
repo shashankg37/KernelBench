@@ -1,14 +1,26 @@
-"""Entrypoint copied into the prebuilt Modal image as kernelbench_modal_runner."""
+"""GPU evaluation entrypoint executed inside a Modal Sandbox."""
 
 from __future__ import annotations
 
 import json
+import linecache
 import statistics
 import subprocess
 import sys
 import traceback
 from pathlib import Path
 from typing import Any
+
+
+def _exec_source(source: str, filename: str, namespace: dict[str, Any]) -> None:
+    """Register dynamic source so Triton's JIT can inspect its kernel functions."""
+    linecache.cache[filename] = (
+        len(source),
+        None,
+        source.splitlines(keepends=True),
+        filename,
+    )
+    exec(compile(source, filename, "exec"), namespace, namespace)
 
 
 def _dtype(torch: Any, name: str) -> Any:
@@ -35,9 +47,9 @@ def evaluate(job: dict[str, Any]) -> dict[str, Any]:
 
     spec = job["spec"]
     namespace = {"torch": torch, "triton": triton, "tl": tl}
-    exec(compile(spec["reference_code"], "<reference>", "exec"), namespace, namespace)
+    _exec_source(spec["reference_code"], "<reference>", namespace)
     reference = namespace[spec["reference_entrypoint"]]
-    exec(compile(job["candidate_code"], "<candidate>", "exec"), namespace, namespace)
+    _exec_source(job["candidate_code"], "<candidate>", namespace)
     candidate = namespace[spec["candidate_entrypoint"]]
     if not callable(reference) or not callable(candidate):
         raise TypeError("reference and candidate entrypoints must be callable")

@@ -35,7 +35,7 @@
     "metadata": {
       "displayName": "KernelBench optimization",
       "summary": "Plan, verify, and benchmark Triton kernel candidates.",
-      "description": "An Agnes Harness workflow that uses KernelBench for isolated Modal execution and evidence-based kernel review."
+      "description": "An Agnes Harness workflow that uses KernelBench for Colab T4 execution and evidence-based kernel review."
     },
     "plugins": [
       {

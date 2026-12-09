@@ -1,6 +1,6 @@
 {
   "name": "KernelBench optimization",
-  "model": "agnes-account/agnes-3.0-pro",
+  "model": "agnes-account/agnes-3.0-flash",
   "providers": {
     "loop": {
       "provider": "kernelbench.optimization",

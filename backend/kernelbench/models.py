@@ -53,7 +53,7 @@ class RunSpec(BaseModel):
     model_roles: dict[str, str] = Field(
         default_factory=lambda: {
             "generator": "agnes-3.0-flash",
-            "planner": "agnes-3.0-pro",
+            "planner": "agnes-3.0-flash",
         }
     )
     model_routes: dict[str, str] = Field(
@@ -63,9 +63,9 @@ class RunSpec(BaseModel):
 
     @model_validator(mode="after")
     def fixed_model_roles(self) -> "RunSpec":
-        expected = {"generator": "agnes-3.0-flash", "planner": "agnes-3.0-pro"}
+        expected = {"generator": "agnes-3.0-flash", "planner": "agnes-3.0-flash"}
         if self.model_roles != expected:
-            raise ValueError("model_roles must use Agnes 3.0 Flash for generation and Agnes 3.0 Pro for planning")
+            raise ValueError("model_roles must use Agnes 3.0 Flash for generation and planning")
         if not {"generator", "planner"}.issubset(self.model_routes) or set(self.model_routes) - {"generator", "planner", "sys1"}:
             raise ValueError("model_routes must define generator and planner selectors, with optional sys1")
         if not self.model_routes.get("sys1", "disabled"):
@@ -108,14 +108,14 @@ class PlannerOutput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     round_index: int = Field(ge=0, le=49)
-    model: str = "agnes-3.0-pro"
+    model: str = "agnes-3.0-flash"
     output: str = Field(min_length=1, max_length=50_000)
 
     @field_validator("model")
     @classmethod
-    def planner_is_pro(cls, value: str) -> str:
-        if value != "agnes-3.0-pro":
-            raise ValueError("planning must use agnes-3.0-pro")
+    def planner_is_flash(cls, value: str) -> str:
+        if value != "agnes-3.0-flash":
+            raise ValueError("planning must use agnes-3.0-flash")
         return value
 
 
@@ -138,7 +138,7 @@ class ModelCall(BaseModel):
 
     @model_validator(mode="after")
     def model_matches_role(self) -> "ModelCall":
-        expected = {"generator": "agnes-3.0-flash", "planner": "agnes-3.0-pro", "sys1": "agnes-sys1-1.0"}[self.role]
+        expected = {"generator": "agnes-3.0-flash", "planner": "agnes-3.0-flash", "sys1": "agnes-sys1-1.0"}[self.role]
         if self.model != expected:
             raise ValueError(f"{self.role} calls must use {expected}")
         return self
