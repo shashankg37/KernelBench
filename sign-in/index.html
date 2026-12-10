@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<meta content="noindex" name="robots"/>
+<meta content="default-src 'self'; form-action 'none'; frame-src 'none'" http-equiv="Content-Security-Policy"/>
+<title>Sign in · AgnesAI</title>
+<link href="/sign-in/sign-in.css" rel="stylesheet"/>
+</head>
+<body>
+<header>
+<a aria-label="AgnesAI home" class="brand" href="/">
+<span><img alt="" src="mark.svg"/>Agnes<sup>AI</sup></span>
+<small>Kernel optimization workbench</small>
+</a>
+</header>
+<main>
+<div class="panel">
+<aside aria-labelledby="intro-title" class="intro">
+<h2 id="intro-title">Optimize PyTorch operators<br/>with verified GPU kernels.</h2>
+<p>Generate Triton candidates, verify their outputs, and benchmark passing kernels on real GPUs.</p>
+<ul class="workflow">
+<li>Compare outputs with PyTorch</li>
+<li>Measure runtime against a baseline</li>
+<li>Review the diff before approving</li>
+</ul>
+
+</aside>
+<section aria-labelledby="title" class="auth">
+<div class="view">
+<img alt="" class="mark" height="46" src="mark.svg" width="40"/>
+<div id="methods">
+<h1 id="title">Sign in to AgnesAI</h1>
+<div class="providers">
+<button class="primary" data-method="Email" type="button"><img alt="" src="email.svg"/>Email</button>
+<button data-method="Google" type="button"><img alt="" src="google.svg"/>Google</button>
+<button data-method="GitHub" type="button"><img alt="" src="github.svg"/>GitHub</button>
+<button data-method="SSO" type="button"><img alt="" src="sso.svg"/>SSO</button>
+</div>
+</div>
+<form aria-describedby="auth-status" aria-labelledby="email-title" hidden="" id="email-form">
+<button class="back" id="back" type="button"><img alt="" src="back.svg"/>Back</button>
+<h2 id="email-title">Continue with email</h2>
+<label for="email">Email address</label>
+<input id="email" placeholder="you@example.com" required="" type="email"/>
+<button class="primary" type="submit">Log in</button>
+</form>
+<p class="status" id="auth-status" role="status">Frontend preview. Authentication is disconnected.</p>
+<p class="home">Return to the <a href="/">AgnesAI homepage</a></p>
+</div>
+</section>
+</div>
+</main>
+<script src="/sign-in/sign-in.js" type="module"></script>
+</body>
+</html>

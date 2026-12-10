@@ -64,3 +64,7 @@ After Dev runs, Agnes 3.0 Flash can propose Playbook rules with Dev evidence lin
 ## Current boundary
 
 This foundation includes the single-run ledger/API/Colab T4 candidate evaluation path, the Agnes Harness multi-round Flash generation and Flash refinement loop, approval tools, Dev-only Playbook proposals, and paired held-out rule validation. The backend integration and Colab worker notebook are implemented; a live Colab session, ngrok URL, and shared token are required for GPU evaluations.
+
+## Frontend preview
+
+The AgnesAI landing page and sign-in preview are static files at the repository root. From the repository root, run `python -m http.server 4173` and open `http://127.0.0.1:4173/`. The sign-in page is a visual preview; provider authentication is not connected to the backend.

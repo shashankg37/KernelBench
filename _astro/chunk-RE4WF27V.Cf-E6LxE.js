@@ -1,0 +1,1 @@
+import{n as e}from"./chunk-AMVFOWMQ.Cgmb5DU3.js";import{m as t}from"./docs-mermaid.Bs-PfV-3.js";var n=class{static{t(this,`ImperativeState`)}constructor(e){this.init=e,this.records=this.init()}static{e(this,`ImperativeState`)}reset(){this.records=this.init()}};export{n as t};

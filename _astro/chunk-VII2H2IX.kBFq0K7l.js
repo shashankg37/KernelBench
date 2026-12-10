@@ -1,0 +1,1 @@
+import{n as e}from"./chunk-AMVFOWMQ.Cgmb5DU3.js";import{m as t}from"./docs-mermaid.Bs-PfV-3.js";function n(e,t){e.accDescr&&t.setAccDescription?.(e.accDescr),e.accTitle&&t.setAccTitle?.(e.accTitle),e.title&&t.setDiagramTitle?.(e.title)}t(n,`populateCommonDb`),e(n,`populateCommonDb`);export{n as t};
