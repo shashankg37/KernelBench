@@ -25,6 +25,13 @@ mkdir -p \
   "$plugin_root/node_modules/@agnes" \
   "$plugin_root/node_modules/@sinclair" \
   "$plugin_root/node_modules/@types"
+rm -rf -- \
+  "$plugin_root/node_modules/@agnes/plugin-runtime" \
+  "$plugin_root/node_modules/@agnes/extension-api" \
+  "$plugin_root/node_modules/@sinclair/typebox" \
+  "$plugin_root/node_modules/@types/node" \
+  "$plugin_root/node_modules/tsx" \
+  "$plugin_root/node_modules/typescript"
 ln -sfn "$harness_root/packages/plugin-runtime" "$plugin_root/node_modules/@agnes/plugin-runtime"
 ln -sfn "$harness_root/packages/extension-api" "$plugin_root/node_modules/@agnes/extension-api"
 ln -sfn "$harness_root/packages/plugin-runtime/node_modules/@sinclair/typebox" "$plugin_root/node_modules/@sinclair/typebox"
