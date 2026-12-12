@@ -6,9 +6,10 @@
   --surface: #0f160f;
   --panel: #0f150f;
   --muted: #a8b7a9;
-  background: #080d08;
+  --page-bg: #000;
+  background: var(--page-bg);
 }
-body[data-page] { padding-left: 230px; background: #080d08; min-width: 0; min-height: 100vh; }
+body[data-page] { padding-left: 230px; background: var(--page-bg); min-width: 0; min-height: 100vh; }
 body[data-page] > main { max-width: 1450px; padding: clamp(28px, 5vw, 76px) clamp(18px, 4vw, 60px); }
 .workbench-sidebar {
   position: fixed;
