@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; form-action 'self'">
+  <title>Workbench · KernelBench</title>
+  <link rel="stylesheet" href="/workbench/workbench.css">
+  <link rel="stylesheet" href="/workbench/console-shell.css?v=2">
+  <script type="module" src="/workbench/workbench.js"></script>
+</head>
+<body>
+  <aside class="console-sidebar" aria-label="Main navigation">
+    <a class="sidebar-brand" href="/workbench/dashboard.html"><img src="/kernelbench-logo.svg" alt="KernelBench"></a>
+    <div class="space-switch"><span class="space-avatar">K</span><span>KernelBench<br><small>Personal workspace</small></span><span class="chevron">⌄</span></div>
+    <nav class="sidebar-nav">
+      <a href="/workbench/dashboard.html"><span class="nav-icon">⌂</span>Home</a>
+      <p>Your work</p>
+      <a href="/workbench/dashboard.html#runs"><span class="nav-icon">▣</span>My runs</a>
+      <a class="selected" href="/workbench/"><span class="nav-icon">⌘</span>Run console</a>
+      <a href="/workbench/studio.html"><span class="nav-icon">▤</span>Workspace</a>
+      <a href="/workbench/#playbook"><span class="nav-icon">◇</span>Playbook</a>
+      <p>Teamspaces</p>
+      <a href="/workbench/dashboard.html"><span class="team-dot">K</span>KernelBench</a>
+    </nav>
+    <div class="sidebar-bottom"><a href="/">↗ <span>Landing page</span></a><span class="profile-dot">K</span></div>
+  </aside>
+  <header><a class="brand" href="/" aria-label="KernelBench home"><img src="/kernelbench-logo.svg" alt="KernelBench" width="126" height="32"></a><span class="divider"></span><span>Kernel workbench</span><a class="home-link" href="/workbench/dashboard.html">Dashboard</a><a class="home-link" href="/workbench/studio.html">Workspace</a><a class="home-link" href="/">Overview</a></header>
+  <main>
+    <div class="heading"><div><h1>From operator to evidence.</h1><p>Create a run, evaluate a candidate, and review the measured result.</p></div><button id="connection-refresh" type="button">Check connection</button></div>
+    <section class="connection" aria-label="Backend connection"><span id="connection" role="status">Connecting to KernelBench…</span><details><summary>Execution readiness</summary><pre id="readiness">Checking configuration…</pre></details></section>
+    <p id="status" role="status" aria-live="polite">Ready to create or open a run.</p>
+    <nav aria-label="Workbench sections"><a href="#setup">Run setup</a><a href="#workspace">Candidates &amp; review</a><a href="#replay">Replay</a><a href="#playbook">Playbook</a></nav>
+    <section id="setup" class="setup">
+      <div class="section-intro"><h2>Start with PyTorch</h2><p>The reference defines <code>reference(x)</code>. Candidates define <code>kernel(x)</code> and are checked before GPU execution.</p><p>Create a run, generate Triton candidates with Agnes 3.0 Flash, then benchmark and review the measured evidence.</p><form id="open-form"><label for="run-id">Open an existing run</label><div class="inline"><input id="run-id" placeholder="run-…" required maxlength="128"><button>Open run</button></div></form></div>
+      <form id="create-form" class="editor-form">
+        <div class="fields"><label>Operator ID<input name="operator_id" value="elementwise-relu" required maxlength="128"></label><label>Data type<select name="dtype"><option value="fp32">Float32</option><option value="fp16">Float16</option><option value="bf16">BFloat16</option></select></label><label>Dataset split<select name="split"><option value="user">User</option><option value="dev">Dev</option><option value="held_out">Held out</option></select></label></div>
+        <label for="reference">PyTorch reference</label><textarea id="reference" name="reference_code" rows="7" required maxlength="100000" spellcheck="false">import torch
+
+def reference(x):
+    return torch.relu(x)</textarea>
+        <div class="fields"><label>Shapes (JSON)<input name="shapes" value="[[1024], [4096]]" required></label><label>Iteration budget<input name="iteration_budget" type="number" min="1" max="50" value="3" required></label><label>GPU budget (seconds)<input name="gpu_time_budget_seconds" type="number" min="1" max="3600" value="300" required></label></div>
+        <label>Playbook rule IDs (comma separated, optional)<input name="playbook_rule_ids" placeholder="pb-…"></label>
+        <div class="form-footer"><span>Creates a ledger entry. GPU execution starts separately.</span><button class="primary">Create run</button></div>
+      </form>
+    </section>
+    <section id="workspace">
+      <div class="section-heading"><div><h2>Candidates &amp; review</h2><p id="run-summary">Create or open a run to begin.</p></div><button id="refresh-run" disabled>Refresh run</button></div>
+      <div id="run-content" hidden>
+        <details><summary>Run specification</summary><pre id="run-spec"></pre></details>
+        <div class="generation"><div><h3>Generate with Agnes 3.0 Flash</h3><p id="generation-summary">Generate three distinct Triton candidates from this run’s reference. Review their gates before starting GPU execution.</p><p id="generation-connection" role="status">Checking model connection…</p></div><button id="generate-candidates" class="primary" disabled>Generate candidates</button></div>
+        <div class="workspace-grid">
+          <form id="candidate-form"><h3>Submit source manually</h3><p>You can also paste a candidate from Agnes Harness. Submission runs the same pre-compile gate.</p><label for="candidate-code">Candidate Python / Triton code</label><textarea id="candidate-code" rows="12" required maxlength="100000" spellcheck="false" placeholder="def kernel(x):&#10;    …"></textarea><label>Strategy note<input name="strategy_note" maxlength="2000" placeholder="Describe the optimization"></label><label>Round index<input name="round_index" type="number" min="0" max="49" value="0" required></label><button>Submit candidate</button></form>
+          <div><h3>Evaluation results</h3><p>Only passing candidates can be evaluated. GPU configuration is reported above.</p><div id="candidates" class="candidate-list"></div></div>
+        </div>
+        <form id="approval-form" class="review"><h3>Human review</h3><p>Approval requires a passed evaluation and median speedup above 1×. The backend enforces this check.</p><div class="fields"><label>Candidate<select id="review-candidate"><option value="">No candidate selected</option></select></label><label>Decision<select name="decision"><option value="approve">Approve</option><option value="revise">Request revision</option><option value="reject">Reject</option></select></label><label>Reviewer<input name="reviewer" required maxlength="200" placeholder="Your name"></label></div><label>Review note<textarea name="note" rows="2" maxlength="5000"></textarea></label><button>Record decision</button><pre id="approvals">No decisions recorded.</pre></form>
+      </div>
+    </section>
+    <section id="replay"><div class="section-heading"><div><h2>Replay the evidence</h2><p>Read the recorded event stream without rerunning GPU work.</p></div><button id="load-replay" disabled>Load replay</button></div><div id="events"><p class="empty">Open a run to inspect its ledger.</p></div></section>
+    <section id="playbook"><div class="section-heading"><div><h2>Playbook</h2><p>Inspect learned rules. Copy an active or candidate rule ID into a new run.</p></div><button id="load-playbook">Refresh Playbook</button></div><div id="rules"><p class="empty">Loading rules…</p></div></section>
+  </main>
+  <footer>KernelBench <span>Correctness first. Evidence before approval.</span></footer>
+</body>
+</html>

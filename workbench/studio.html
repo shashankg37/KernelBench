@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'">
+  <title>Workspace · KernelBench</title>
+  <link rel="stylesheet" href="/workbench/platform.css">
+  <link rel="stylesheet" href="/workbench/studio.css?v=2">
+  <script type="module" src="/workbench/studio.js?v=2"></script>
+</head>
+<body class="studio-page">
+  <header class="studio-top"><a class="studio-logo" href="/workbench/dashboard.html"><img src="/kernelbench-logo.svg" alt="KernelBench"></a><span class="slash">/</span><a href="/workbench/dashboard.html">Personal</a><span class="slash">/</span><strong id="top-run-name">Workspace</strong><div class="studio-top-actions"><span id="studio-connection" class="machine-pill">Local preview</span><a href="/workbench/dashboard.html">Dashboard</a><a id="console-link" class="console-link" href="/workbench/">Run console ↗</a><span class="avatar">K</span></div></header>
+  <div class="studio-layout">
+    <nav class="activity-rail" aria-label="Workspace tools"><button class="active" title="Explorer" aria-label="Explorer">▣</button><button id="rail-search" title="Find files" aria-label="Find files">⌕</button><a href="/workbench/#setup" title="Run setup" aria-label="Run setup">⌘</a><a href="/workbench/dashboard.html" title="Dashboard" aria-label="Dashboard">⌂</a><span class="rail-spacer"></span><a href="/workbench/" title="Run console" aria-label="Run console">⚙</a></nav>
+    <aside class="explorer" aria-label="Run explorer"><div class="explorer-heading">EXPLORER <span>···</span></div><button class="explorer-folder" id="folder-toggle" aria-expanded="true"><span class="folder-arrow">⌄</span> THIS RUN</button><div id="file-list" class="file-list"><button class="active" data-file="reference">🐍 <span>reference.py</span></button><button data-file="candidate">🐍 <span>candidate.py</span></button><button data-file="evidence">▤ <span>evidence.json</span></button><button data-file="events">⌁ <span>run.log</span></button></div><div class="explorer-footer"><a href="/workbench/#setup">＋ New run</a></div></aside>
+    <main class="ide-main">
+      <div class="editor-toolbar"><div class="editor-tab"><span class="python-icon">🐍</span><span id="active-file-name">reference.py</span><span class="tab-close">×</span></div><div class="editor-actions"><span>⌗</span><span>◫</span><span>···</span></div></div>
+      <div class="editor-breadcrumb"><span id="breadcrumb-run">this_run</span> <span>›</span> <span id="breadcrumb-file">reference.py</span></div>
+      <div class="editor-surface"><div id="line-numbers" class="line-numbers" aria-hidden="true"></div><pre id="code-view" tabindex="0"><code>Open a run from the dashboard to inspect its source.</code></pre></div>
+      <section class="terminal" aria-label="Run terminal"><div class="terminal-tabs"><button data-terminal="events" class="active">TERMINAL</button><button data-terminal="output">OUTPUT</button><button data-terminal="problems">PROBLEMS</button><span class="terminal-right">⌁ KernelBench run <span>＋ &nbsp; ▣</span></span></div><div id="terminal-content" class="terminal-content" role="log" aria-live="polite"><span class="prompt">❯</span> Select a run to inspect its ledger.</div></section>
+      <div class="status-bar"><span>⌁ KernelBench</span><span id="status-run">No run selected</span><span class="status-right">Python &nbsp; · &nbsp; UTF-8 &nbsp; · &nbsp; Local workspace</span></div>
+    </main>
+    <aside class="agent-panel" aria-label="Optimization assistant"><div class="agent-heading"><div><span class="agent-spark">✦</span> KernelBench <small>RUN ASSISTANT</small></div><button id="agent-refresh" type="button" title="Refresh run" aria-label="Refresh run">↻</button></div><div class="agent-body"><p class="agent-intro">From PyTorch reference to a measured Triton kernel. Every step stays in the run ledger.</p><div class="agent-status"><span class="status-dot"></span><span id="agent-run-status">No run selected</span></div><div class="agent-steps"><div><span>01</span><strong>Operator input</strong><small id="step-operator">Select a run</small></div><div><span>02</span><strong>Candidate generation</strong><small id="step-candidates">Awaiting candidates</small></div><div><span>03</span><strong>GPU verification</strong><small id="step-evaluation">Awaiting evaluation</small></div><div><span>04</span><strong>Human review</strong><small id="step-approval">Awaiting decision</small></div></div><h2>Candidates</h2><div id="agent-candidates" class="agent-candidates"><p>No candidates to show.</p></div></div><div class="agent-compose"><p>Need to change this run?</p><a id="agent-console-link" href="/workbench/">Open run console ↗</a></div></aside>
+  </div>
+</body>
+</html>

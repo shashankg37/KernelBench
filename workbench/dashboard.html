@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'">
+  <title>Dashboard · KernelBench</title>
+  <link rel="stylesheet" href="/workbench/platform.css">
+  <script type="module" src="/workbench/dashboard.js"></script>
+</head>
+<body class="dashboard-page">
+  <aside class="platform-sidebar" aria-label="Main navigation">
+    <a class="sidebar-brand" href="/workbench/dashboard.html"><img src="/kernelbench-logo.svg" alt="KernelBench"></a>
+    <div class="space-switch"><span class="space-avatar">K</span><span>KernelBench<br><small>Personal workspace</small></span><span class="chevron">⌄</span></div>
+    <nav class="sidebar-nav">
+      <a class="selected" href="/workbench/dashboard.html"><span class="nav-icon">⌂</span>Home</a>
+      <p>Your work</p>
+      <a href="#runs"><span class="nav-icon">▣</span>My runs <span id="nav-run-count" class="nav-count">0</span></a>
+      <a href="/workbench/"><span class="nav-icon">⌘</span>Run console</a>
+      <a href="/workbench/studio.html"><span class="nav-icon">▤</span>Workspace</a>
+      <a href="/workbench/#playbook"><span class="nav-icon">◇</span>Playbook</a>
+      <p>Teamspaces</p>
+      <a href="/workbench/dashboard.html"><span class="team-dot">K</span>KernelBench</a>
+    </nav>
+    <div class="sidebar-bottom"><a href="/">↗ <span>Landing page</span></a><span class="profile-dot">K</span></div>
+  </aside>
+  <div class="platform-main">
+    <header class="platform-topbar"><div class="breadcrumb">KernelBench <span>/</span> Home</div><div class="topbar-actions"><span id="api-status" class="connection-pill">Checking backend</span><a class="avatar" href="/workbench/">K</a></div></header>
+    <main class="dashboard-content">
+      <div class="page-heading"><div><p class="eyebrow">OVERVIEW</p><h1>Home</h1><p>Optimize PyTorch operators, inspect every candidate, and promote measured kernels.</p></div><a class="gradient-button" href="/workbench/#setup"><span>＋</span> New run</a></div>
+      <div class="stat-grid" aria-label="Workspace summary">
+        <article class="stat-card"><div class="stat-icon">▤</div><span>Total runs</span><strong id="stat-runs">0</strong><small>Recorded in this browser</small></article>
+        <article class="stat-card"><div class="stat-icon">◈</div><span>Candidates</span><strong id="stat-candidates">0</strong><small>Across recent runs</small></article>
+        <article class="stat-card"><div class="stat-icon">✓</div><span>Approved</span><strong id="stat-approved">0</strong><small>Human decisions</small></article>
+        <article class="stat-card"><div class="stat-icon">⌁</div><span>GPU backend</span><strong id="stat-backend">—</strong><small id="backend-detail">Checking readiness</small></article>
+      </div>
+      <section id="runs" class="dashboard-section"><div class="section-header"><div><h2>My runs</h2><p>Recent run IDs saved in this browser. Open one to inspect its workspace.</p></div><button id="refresh-runs" type="button">↻ Refresh</button></div><div class="table-shell"><table><thead><tr><th>Run</th><th>Operator</th><th>Created</th><th>Candidates</th><th>Status</th><th></th></tr></thead><tbody id="run-rows"><tr><td colspan="6" class="empty-cell">Loading runs…</td></tr></tbody></table></div></section>
+      <section class="dashboard-section"><div class="section-header"><div><h2>Start building</h2><p>Move from a PyTorch reference to tested Triton candidates.</p></div></div><div class="start-grid"><a href="/workbench/#setup"><span class="start-icon">⌘</span><strong>Create a run</strong><span>Define shapes, dtype, tolerance, and the reference operator.</span><b>Open run console →</b></a><a href="/workbench/studio.html"><span class="start-icon">▤</span><strong>Open workspace</strong><span>Explore code, candidates, run events, and review evidence.</span><b>Open workspace →</b></a></div></section>
+    </main>
+  </div>
+</body>
+</html>
