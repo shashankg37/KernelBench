@@ -114,12 +114,16 @@ function renderRun(data) {
       ? `Best verified candidate so far: ${best.candidate_id} · ${medianSpeedup(best).toFixed(2)}× median speedup. Review the results before recording your decision.`
       : 'No verified candidate has exceeded the baseline yet.';
   }
-  $('#candidates').replaceChildren();
+  const list = $('#candidates');
+  list.replaceChildren();
+  const count = $('#candidate-count');
+  if (count) count.textContent = `${run.candidates.length} ${run.candidates.length === 1 ? 'candidate' : 'candidates'} across all rounds`;
+  const candidates = [...run.candidates].sort((a, b) => a.round_index - b.round_index);
   let shownRound;
-  for (const candidate of run.candidates) {
+  for (const candidate of candidates) {
     if (shownRound !== candidate.round_index) {
       shownRound = candidate.round_index;
-      $('#candidates').append(node('h3', `Round ${shownRound + 1}`, 'candidate-round'));
+      list.append(node('h3', `Round ${shownRound + 1}`, 'candidate-round'));
     }
     review?.add(new Option(candidate.candidate_id, candidate.candidate_id));
     const row = node('article', undefined, 'candidate');
@@ -128,7 +132,7 @@ function renderRun(data) {
     if (candidate.strategy_note) row.append(node('p', candidate.strategy_note));
     for (const reason of candidate.gate?.reasons || []) row.append(node('p', reason, 'gate-fail'));
     const latest = candidate.evaluations?.at(-1);
-    if (isEvaluation && !latest) row.append(node('p', candidate.gate?.passed ? 'Awaiting GPU evaluation.' : 'Excluded from GPU evaluation by the pre-compile gate.'));
+    if (!latest) row.append(node('p', candidate.gate?.passed ? 'Awaiting GPU evaluation.' : 'Excluded from GPU evaluation by the pre-compile gate.'));
     if (latest) {
       row.append(node('p', `Latest evaluation: ${latest.status.replaceAll('_', ' ')}`));
       if (latest.reason) {
@@ -159,8 +163,9 @@ function renderRun(data) {
     const detail = node('details');
     detail.append(node('summary', 'Candidate code & evidence'), node('pre', candidate.code), node('pre', json(isEvaluation ? latest || {} : candidate.gate || {})));
     row.append(detail);
-    if (isEvaluation) {
     const evaluate = node('button', 'Evaluate on GPU');
+    evaluate.type = 'button';
+    evaluate.setAttribute('aria-label', `Evaluate on GPU: ${candidate.candidate_id}`);
     evaluate.disabled = !candidate.gate?.passed;
     evaluate.addEventListener('click', () => action(evaluate, 'Evaluating on GPU. This may take several minutes; keep this page open.', async () => {
       let failure;
@@ -171,11 +176,10 @@ function renderRun(data) {
       status('Evaluation recorded. Review the correctness and timing evidence.');
     }));
     row.append(evaluate);
-    }
-    $('#candidates').append(row);
+    list.append(row);
   }
   if (review) review.value = selected || best?.candidate_id || '';
-  if (!run.candidates.length) $('#candidates').append(node('p', 'No candidates yet. Generate candidates to start the comparison.', 'empty'));
+  if (!candidates.length) list.append(node('p', 'No candidates yet. Generate candidates to start the comparison.', 'empty'));
   updateBatchEvaluation();
 }
 

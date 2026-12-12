@@ -5,12 +5,13 @@ const links = [
   ['setup', 'setup.html', 'New optimization', '+'],
   ['overview', 'dashboard.html', 'Overview', '▥'],
   ['runs', 'runs.html', 'My runs', '▤'],
+  ['workspace', 'studio.html', 'Workspace', '▦'],
   ['candidates', 'candidates.html', 'Candidates & review', '◇'],
   ['evaluation', 'evaluation.html', 'Evaluation & benchmarks', '↗'],
   ['replay', 'replay.html', 'Replay the evidence', '↺'],
   ['playbook', 'playbook.html', 'Playbook', '▧'],
 ];
-const requiresRun = new Set(['candidates', 'evaluation', 'replay']);
+const requiresRun = new Set(['workspace', 'candidates', 'evaluation', 'replay']);
 let runId = new URLSearchParams(location.search).get('run');
 try { runId ||= sessionStorage.getItem('kernelbench-active-run'); } catch {}
 
