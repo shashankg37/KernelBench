@@ -10,3 +10,6 @@ data/
 .agh/plugins/optimization/node_modules/
 .agh/plugins/optimization/dist/
 .agh/plugins/.kernelbench-optimization-dev.*/
+
+.env.*
+!.env.example

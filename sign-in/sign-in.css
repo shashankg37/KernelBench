@@ -74,5 +74,3 @@ button img { width: 18px; height: 18px; }
 @media (prefers-reduced-motion: reduce) {
   .logo-track { animation: none; }
 }
-
-.brand sup { font-size: .44em; vertical-align: super; margin-left: 2px; }

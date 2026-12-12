@@ -6,27 +6,28 @@
   <meta name="robots" content="noindex">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; form-action 'self'">
   <title>Workbench · KernelBench</title>
+  <link rel="icon" type="image/svg+xml" href="/sign-in/mark.svg?v=kernel-mark">
   <link rel="stylesheet" href="/workbench/workbench.css">
   <link rel="stylesheet" href="/workbench/console-shell.css?v=2">
   <script type="module" src="/workbench/workbench.js"></script>
 </head>
 <body>
   <aside class="console-sidebar" aria-label="Main navigation">
-    <a class="sidebar-brand" href="/workbench/dashboard.html"><img src="/kernelbench-logo.svg" alt="KernelBench"></a>
-    <div class="space-switch"><span class="space-avatar">K</span><span>KernelBench<br><small>Personal workspace</small></span><span class="chevron">⌄</span></div>
+    <a class="sidebar-brand" href="/workbench/dashboard.html"><img src="/kernelbench-logo.svg?v=kernel-mark" alt="KernelBench"></a>
+    <div class="space-switch"><span class="space-avatar"><img src="/sign-in/mark.svg?v=kernel-mark" width="30" height="30" alt=""></span><span>KernelBench<br><small>Personal workspace</small></span><span class="chevron">⌄</span></div>
     <nav class="sidebar-nav">
       <a href="/workbench/dashboard.html"><span class="nav-icon">⌂</span>Home</a>
       <p>Your work</p>
-      <a href="/workbench/dashboard.html#runs"><span class="nav-icon">▣</span>My runs</a>
+      <a href="/workbench/runs.html"><span class="nav-icon">▣</span>My runs</a>
       <a class="selected" href="/workbench/"><span class="nav-icon">⌘</span>Run console</a>
       <a href="/workbench/studio.html"><span class="nav-icon">▤</span>Workspace</a>
       <a href="/workbench/#playbook"><span class="nav-icon">◇</span>Playbook</a>
       <p>Teamspaces</p>
-      <a href="/workbench/dashboard.html"><span class="team-dot">K</span>KernelBench</a>
+      <a href="/workbench/dashboard.html"><span class="team-dot"><img src="/sign-in/mark.svg?v=kernel-mark" width="18" height="18" alt=""></span>KernelBench</a>
     </nav>
     <div class="sidebar-bottom"><a href="/">↗ <span>Landing page</span></a><span class="profile-dot">K</span></div>
   </aside>
-  <header><a class="brand" href="/" aria-label="KernelBench home"><img src="/kernelbench-logo.svg" alt="KernelBench" width="126" height="32"></a><span class="divider"></span><span>Kernel workbench</span><a class="home-link" href="/workbench/dashboard.html">Dashboard</a><a class="home-link" href="/workbench/studio.html">Workspace</a><a class="home-link" href="/">Overview</a></header>
+  <header><a class="brand" href="/" aria-label="KernelBench home"><img src="/kernelbench-logo.svg?v=kernel-mark" alt="KernelBench" width="126" height="32"></a><span class="divider"></span><span>Kernel workbench</span><a class="home-link" href="/workbench/dashboard.html">Dashboard</a><a class="home-link" href="/workbench/studio.html">Workspace</a><a class="home-link" href="/">Overview</a></header>
   <main>
     <div class="heading"><div><h1>From operator to evidence.</h1><p>Create a run, evaluate a candidate, and review the measured result.</p></div><button id="connection-refresh" type="button">Check connection</button></div>
     <section class="connection" aria-label="Backend connection"><span id="connection" role="status">Connecting to KernelBench…</span><details><summary>Execution readiness</summary><pre id="readiness">Checking configuration…</pre></details></section>

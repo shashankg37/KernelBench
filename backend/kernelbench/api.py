@@ -8,11 +8,14 @@ from fastapi import FastAPI, HTTPException
 
 from .config import Settings
 from .ledger import Ledger, RunNotFoundError
+from .overview import summarize
+from .generation import GenerationError, GenerationNotConfigured, generate, parse_candidates
 from .colab_runner import ColabCliT4Runner, ColabExecutionError, ColabNotConfiguredError, ColabT4Runner
 from .modal_runner import ModalExecutionError, ModalNotConfiguredError, ModalSandboxRunner
 from .models import (
     ApprovalRequest,
     CandidateSubmission,
+    GenerationRequest,
     ModelCall,
     PlaybookProposal,
     PlaybookValidation,
@@ -44,6 +47,10 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
     @app.get("/ready")
     def ready() -> dict[str, object]:
         return active_settings.readiness()
+
+    @app.get("/overview")
+    def get_overview() -> dict[str, Any]:
+        return summarize(active_ledger.list_runs(), active_ledger.get_playbook())
 
     @app.post("/runs", status_code=201)
     def create_run(spec: RunSpec) -> dict[str, Any]:
@@ -79,6 +86,38 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
             return next(item for item in active_ledger.get_run(run_id)["candidates"] if item["candidate_id"] == candidate_id)
         except RunNotFoundError as error:
             raise HTTPException(status_code=404, detail="Run not found") from error
+
+    @app.post("/runs/{run_id}/generate", status_code=201)
+    def generate_candidates(run_id: str, request: GenerationRequest) -> dict[str, Any]:
+        try:
+            run = active_ledger.get_run(run_id)
+        except RunNotFoundError as error:
+            raise HTTPException(status_code=404, detail="Run not found") from error
+        spec = RunSpec.model_validate(run["spec"])
+        if request.round_index >= spec.iteration_budget:
+            raise HTTPException(status_code=409, detail="Generation round exceeds this run's iteration budget")
+        if any(item["round_index"] == request.round_index for item in run["candidates"]):
+            raise HTTPException(status_code=409, detail="This round already has candidates; refresh the run and use the next round")
+        previous = [{key: item.get(key) for key in ("candidate_id", "round_index", "strategy_note", "gate", "evaluations")} for item in run["candidates"]]
+        rules = [rule for rule in active_ledger.get_playbook()["rules"] if rule["rule_id"] in spec.playbook_rule_ids]
+        try:
+            for attempt in range(3):
+                call = generate(active_settings, spec, request.round_index, previous, rules)
+                active_ledger.record_model_call(run_id, call)
+                try:
+                    candidates = parse_candidates(call.output)
+                    break
+                except GenerationError as error:
+                    if attempt == 2:
+                        raise
+                    previous = previous + [{"generation_retry": attempt + 1, "validation_error": str(error), "requirement": "Return exactly three nonempty, distinct, complete candidate implementations."}]
+        except GenerationNotConfigured as error:
+            raise HTTPException(status_code=503, detail=str(error)) from error
+        except GenerationError as error:
+            raise HTTPException(status_code=502, detail=str(error)) from error
+        for candidate in candidates:
+            active_ledger.add_candidate(run_id, CandidateSubmission(**candidate.model_dump(), round_index=request.round_index))
+        return active_ledger.get_run(run_id)
 
     @app.post("/runs/{run_id}/candidates/{candidate_id}/evaluate")
     def evaluate_candidate(run_id: str, candidate_id: str) -> dict[str, Any]:

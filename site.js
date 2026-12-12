@@ -1,17 +1,29 @@
+import './_astro/kernelbench-review-motion.js';
+
 const switches = document.querySelectorAll('.demo-switch button');
 
 const gpuPreview = document.querySelector('#benchmark .modal-stage');
 if (gpuPreview) {
-  const buttons = document.querySelectorAll('#benchmark [data-demo-gpus]');
-  const tiles = gpuPreview.querySelectorAll('.modal-hex-field i');
+  const buttons = [...document.querySelectorAll('#benchmark [data-demo-gpus]')];
+  const tiles = [...gpuPreview.querySelectorAll('.modal-hex-field i')].map(element => ({
+    element,
+    column: Number(element.style.getPropertyValue('--column')),
+    row: Number(element.style.getPropertyValue('--row')),
+  }));
   const device = gpuPreview.querySelector('.modal-device');
+  const centerRow = Math.max(...tiles.map(tile => tile.row)) / 2;
+  tiles.sort((a, b) => a.column - b.column ||
+    Math.abs(a.row - centerRow) - Math.abs(b.row - centerRow));
+  tiles.forEach(tile => tile.element.style.setProperty('--pulse-offset', `${tile.column * 90 - 2200}ms`));
 
   function selectGpuCount(selected) {
     const count = Number(selected.dataset.demoGpus);
     for (const button of buttons) {
       button.setAttribute('aria-pressed', String(button === selected));
     }
-    tiles.forEach((tile, index) => tile.toggleAttribute('data-active', index < count));
+    const step = Math.round(tiles.length * .24);
+    const activeCount = tiles.length - (buttons.length - 1 - buttons.indexOf(selected)) * step;
+    tiles.forEach(({ element }, index) => element.toggleAttribute('data-active', index < activeCount));
     device.textContent = `${count} × NVIDIA H200`;
   }
 

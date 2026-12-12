@@ -1,0 +1,101 @@
+"""Local frontend server with a same-origin bridge to KernelBench."""
+import argparse
+import json
+import os
+import socket
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import unquote, urlsplit
+from urllib.request import Request, urlopen
+
+ROOT = Path(__file__).resolve().parent
+
+
+class LocalServer(ThreadingHTTPServer):
+    allow_reuse_address = False
+
+    def server_bind(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+class FrontendHandler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, backend, **kwargs):
+        self.backend = backend.rstrip("/")
+        super().__init__(*args, directory=str(ROOT), **kwargs)
+
+    def do_GET(self):
+        if self.path.startswith("/api/"):
+            return self.proxy()
+        path = unquote(urlsplit(self.path).path)
+        allowed = {"/", "/index.html", "/site.js", "/styles.css", "/kernelbench-logo.svg",
+                   "/kernelbench-overrides.css", "/nav-menu.txt", "/nav-menu-mobile.txt"}
+        folders = ("/_astro/", "/favicon/", "/media/", "/reference-media/", "/sign-in/", "/workbench/")
+        if path not in allowed and not path.startswith(folders):
+            return self.send_error(404)
+        if any(part.startswith(".") for part in path.split("/") if part):
+            return self.send_error(404)
+        super().do_GET()
+
+    def list_directory(self, path):
+        self.send_error(404)
+
+    def do_HEAD(self):
+        self.send_error(405)
+
+    def do_POST(self):
+        if not self.path.startswith("/api/"):
+            return self.send_error(404)
+        # A browser on another origin must not mutate the local ledger.
+        origin = self.headers.get("Origin")
+        if origin and origin != "http://" + self.headers.get("Host", ""):
+            return self.send_error(403)
+        self.proxy()
+
+    def proxy(self):
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            return self.send_error(400)
+        if length < 0 or length > 1_000_000:
+            return self.send_error(413)
+        body = self.rfile.read(length) if self.command == "POST" else None
+        request = Request(self.backend + self.path[4:], data=body, method=self.command,
+                          headers={"Content-Type": "application/json", "Accept": "application/json"})
+        try:
+            with urlopen(request, timeout=3700) as response:
+                self.reply(response.status, response.read(), response.headers.get("Content-Type", "application/json"))
+        except HTTPError as error:
+            self.reply(error.code, error.read(), error.headers.get("Content-Type", "application/json"))
+        except (URLError, OSError):
+            self.reply(502, json.dumps({"detail": "KernelBench is unreachable. Start the backend and check KERNELBENCH_API_URL."}).encode())
+
+    def reply(self, status, body, content_type="application/json"):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=4173)
+    parser.add_argument("--backend", default=os.getenv("KERNELBENCH_API_URL", "http://127.0.0.1:8765"))
+    args = parser.parse_args()
+    url = urlsplit(args.backend)
+    if url.scheme not in {"http", "https"} or not url.netloc or url.query or url.fragment or url.username:
+        parser.error("--backend must be an HTTP(S) service URL without credentials, query, or fragment")
+    try:
+        server = LocalServer(("127.0.0.1", args.port), partial(FrontendHandler, backend=args.backend))
+    except OSError as error:
+        parser.exit(1, f"Cannot bind port {args.port}: {error}. Choose another port with --port.\n")
+    print(f"KernelBench: http://127.0.0.1:{args.port}/workbench/ -> {args.backend}", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        server.server_close()

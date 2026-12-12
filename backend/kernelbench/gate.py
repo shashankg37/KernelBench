@@ -23,6 +23,10 @@ def check_candidate(code: str, entrypoint: str = "kernel") -> GateResult:
 
     reasons: list[str] = []
     definitions = [node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    names = [node.name for node in definitions]
+    duplicate_names = sorted({name for name in names if names.count(name) > 1})
+    if duplicate_names:
+        reasons.append(f"top-level function names must be unique: {', '.join(duplicate_names)}")
     if not any(isinstance(node, ast.FunctionDef) and node.name == entrypoint for node in definitions):
         reasons.append(f"required entrypoint `{entrypoint}` is missing")
     if any(isinstance(node, ast.AsyncFunctionDef) for node in definitions):

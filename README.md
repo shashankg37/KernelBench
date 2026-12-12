@@ -67,4 +67,30 @@ This foundation includes the single-run ledger/API/Colab T4 candidate evaluation
 
 ## Frontend preview
 
-The AgnesAI landing page and sign-in preview are static files at the repository root. From the repository root, run `python -m http.server 4173` and open `http://127.0.0.1:4173/`. The sign-in page is a visual preview; provider authentication is not connected to the backend.
+The KernelBench landing page and sign-in preview are static files at the repository root. From the repository root, run `python -m http.server 4173` and open `http://127.0.0.1:4173/`. The sign-in page is a visual preview; provider authentication is not connected to the backend.
+
+## Connected frontend and model generation
+
+This combined checkout now contains the connected workbench and Python API. Its `.env` is the configuration source; the original pre-Colab settings are preserved locally in `.env.before-colab`. Both files are excluded from Git. The model key stays in the backend process.
+
+On this machine, Colab CLI 0.8.1 and KernelBench dependencies are installed in Ubuntu 24.04 WSL under the `agnes` user. Google ADC is stored in that user's Linux home. Start the backend from PowerShell:
+
+```powershell
+wsl -d Ubuntu-24.04 -u agnes -- bash /mnt/e/Hackathon/KernelBench-sync/scripts/serve-colab.sh /mnt/e/Hackathon/KernelBench-sync
+```
+
+Start the frontend from this repository root:
+
+```powershell
+python server.py --backend http://127.0.0.1:8766 --port 4174
+```
+
+Open `http://127.0.0.1:4174/workbench/`. Create a run from PyTorch source and shapes, generate three candidates, inspect their source and gates, evaluate a passing candidate, then review its correctness/timings and record approval. Replay reads the ledger without executing GPU work.
+
+`POST /runs/{id}/generate` accepts `{"round_index":0}`. Set `AGNES_API_KEY` in `.env`; `AGNES_API_BASE_URL` defaults to `https://apihub.agnes-ai.com/v1`, the [documented Agnes 3.0 Flash API](https://wiki.agnes-ai.com/en/docs/agnes-30-flash). This direct HTTP path is separate from the existing Agnes Harness plugin and account selector. Each model call is recorded before response validation. Invalid batches trigger at most two corrective retries and create no candidates unless the complete batch validates. All candidates then pass through the same pre-compile gate; duplicate top-level function names are rejected to prevent a wrapper from shadowing its Triton device function. Generation never evaluates or approves source automatically.
+
+Checks: `python -m pytest backend/tests -q` and `python -m unittest discover -s tests -q`. Set `KERNELBENCH_SOURCE` to this checkout's absolute path to include the real backend bridge contract check. These automated checks do not call model APIs or start GPU jobs.
+
+The full frontend flow was also verified live with Agnes 3.0 Flash and a Tesla T4: an unmodified model-generated affine ReLU candidate passed nine correctness checks and achieved 1.950×, 1.770×, and 2.891× speedups across three shapes. Test approval, replay, and persistence after reload were verified. See [the results and evidence](artifacts/model-flow-results.md).
+
+The platform-style dashboard is at `/workbench/dashboard.html`. It shows recent runs saved in this browser and refreshed from the backend. Open a run to see its source, candidate evidence, and event stream in `/workbench/studio.html?run=<id>`. The existing `/workbench/` run console handles creation, generation, evaluation, and approval. Use `python server.py --port 4174` with the backend running for connected data.

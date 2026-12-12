@@ -35,14 +35,3 @@ emailForm.addEventListener('submit', (event) => {
   emailForm.reset();
   status.textContent = 'No email was sent. Authentication is unavailable in this preview.';
 });
-
-const logoNames = ['usecase-logo-full-nvidia', 'cursor', 'usecase-logo-full-cisco', 'usecase-logo-full-runway', 'supercell', 'usecase-logo-full-stability', 'black-forest-labs'];
-const track = document.createElement('div');
-track.className = 'logo-track';
-for (const name of [...logoNames, ...logoNames]) {
-  const logo = new Image();
-  logo.src = '/reference-media/' + name + '.svg';
-  logo.alt = '';
-  track.append(logo);
-}
-document.querySelector('.logos').append(track);

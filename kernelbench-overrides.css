@@ -1,5 +1,16 @@
 .site-footer .brand-logo[data-astro-cid-jo6i4kqk]{width:225px;height:38px}
 
+/* The embedded mark has a dark raster backdrop; blend it into the header. */
+.site-header .logo-link img.logo { mix-blend-mode: screen; }
+
+/* Keep workflow text above the hero globe's extended fade. */
+#workflow { scroll-margin-top: 68px; }
+
+#workflow .section-heading {
+  position: relative;
+  z-index: 1;
+}
+
 /* Modal homepage palette, scoped to the landing page refresh. */
 .modal-landing {
   --gpu-green: #62de61;
@@ -32,7 +43,7 @@
   letter-spacing: -.045em;
 }
 
-.modal-copy p, .modal-cta p, .modal-evidence p {
+.modal-copy p, .modal-cta p {
   color: var(--gpu-muted);
   line-height: 1.65;
 }
@@ -70,8 +81,9 @@
 .modal-stage {
   position: relative;
   display: grid;
-  place-items: center;
-  min-height: clamp(284px, 36vw, 450px);
+  align-items: center;
+  justify-items: start;
+  padding: 16px;
   overflow: hidden;
   border: 1px solid var(--gpu-border);
   border-radius: 8px;
@@ -108,7 +120,48 @@
   background: #213b20;
 }
 
-.modal-hex-field i[data-active] { opacity: .85; animation: none; }
+.modal-hex-field {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  grid-area: 1 / 1;
+}
+
+.modal-hex-field i {
+  position: relative;
+  background: #594175;
+  opacity: 1;
+  animation: none;
+}
+
+.modal-hex-field i::before { background: #32223f; }
+
+.modal-hex-field i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #bc90ff;
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+}
+
+.modal-hex-field i[data-active]::after {
+  opacity: .7;
+  animation: benchmark-pulse 2.2s ease-in-out infinite;
+  animation-delay: var(--pulse-offset, 0ms);
+}
+
+.modal-stage .modal-terminal {
+  grid-area: 1 / 1;
+  margin-left: clamp(4px, 3vw, 42px);
+  box-sizing: border-box;
+  z-index: 1;
+}
+
+@keyframes benchmark-pulse {
+  0%, 100% { opacity: .58; }
+  38% { opacity: 1; }
+}
 
 .modal-terminal {
   position: relative;
@@ -130,34 +183,78 @@
   color: var(--gpu-muted);
 }
 
-.modal-terminal pre, .modal-evidence pre {
+.modal-terminal prere {
   overflow: auto;
   margin: 0;
   padding: 16px 14px;
   font: 12px/1.65 ui-monospace, monospace;
 }
 
-.modal-terminal code span, .modal-device, .modal-evidence ins, .modal-link {
+.modal-terminal code span, .modal-device {
   color: var(--gpu-green);
 }
 
-.modal-review { border-top: 1px solid var(--gpu-border); }
-.modal-link { display: inline-block; margin-top: 12px; }
-
-.modal-evidence {
-  border: 1px solid var(--gpu-border);
-  border-radius: 8px;
-  background: #131612;
+.modal-review {
+  padding-bottom: clamp(50px, 7vw, 90px);
+  border-top: 1px solid var(--gpu-border);
 }
 
-.modal-evidence details + details { border-top: 1px solid var(--gpu-border); }
-.modal-evidence summary { padding: 16px 20px; cursor: pointer; }
-.modal-evidence details[open] summary { color: var(--gpu-green); }
-.modal-evidence p { margin: 0; padding: 0 20px 16px; }
-.modal-evidence pre { margin: 0 16px 16px; background: #0a100a; }
-.modal-evidence del { color: #ffa29b; text-decoration: none; }
-.modal-evidence ins { text-decoration: none; }
+.review-motion-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: clamp(28px, 5vw, 60px);
+}
 
+.review-motion-card {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: radial-gradient(ellipse at center, #122315, transparent 64%);
+  text-decoration: none;
+  transition: background-color .2s ease, border-color .2s ease;
+}
+
+.review-motion-card canvas { display: block; width: 100%; height: auto; }
+.review-motion-card:is(:hover, :focus-visible) {
+  border-color: #314631;
+  background-color: #111810;
+}
+
+.review-motion-caption {
+  position: absolute;
+  inset: auto 8px 8px;
+  display: grid;
+  gap: 5px;
+  padding: 10px;
+  border: 1px solid #344231;
+  border-radius: 6px;
+  color: #e3e5e1;
+  background: #101710eb;
+  font: 11px/1.4 ui-monospace, monospace;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity .2s ease, transform .2s ease;
+}
+
+.review-motion-caption strong { text-transform: uppercase; }
+.review-motion-description { color: var(--gpu-muted); }
+.review-motion-card:is(:hover, :focus-visible) .review-motion-caption {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (hover: none) {
+  .review-motion-caption { position: static; opacity: 1; transform: none; }
+}
+
+@media (max-width: 680px) {
+  .review-motion-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .modal-stage .modal-terminal { max-width: 88%; }
+}
 .modal-cta {
   position: relative;
   isolation: isolate;
@@ -177,6 +274,14 @@
   grid-template-columns: repeat(24, minmax(0, 1fr));
   mask-image: radial-gradient(ellipse at bottom, black, transparent 72%);
 }
+
+.modal-cta-grid i, .modal-cta-grid i::before {
+  clip-path: none;
+  border-radius: 4px;
+}
+
+.modal-cta-grid i { background: #bc90ff; }
+.modal-cta-grid i::before { background: #332641; transform: scale(.92); }
 
 .modal-button {
   display: inline-flex;
@@ -203,5 +308,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .modal-hex-field i, .modal-cta-grid i { animation: none; }
+  .modal-cta-grid i { animation: none; }
+  .modal-hex-field i::after { transition: none; }
+  .modal-hex-field i[data-active]::after { animation: none; }
+  .review-motion-card, .review-motion-caption { transition: none; }
 }
+
+.site-header .logo-link img.logo { filter: contrast(1.8); }
+
+.hero[data-astro-cid-lcdefpme] .hero-showcase { height: 445px; }

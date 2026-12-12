@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 import platform
 import shutil
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.error import URLError
 from urllib.parse import urlparse
@@ -31,6 +31,8 @@ class Settings:
     sandbox_timeout_seconds: int = 300
     sandbox_cpu_cores: float = 4.0
     sandbox_memory_mib: int = 16384
+    generator_api_base_url: str = "https://apihub.agnes-ai.com/v1"
+    generator_api_key: str = field(default="", repr=False)
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -54,6 +56,8 @@ class Settings:
             sandbox_timeout_seconds=int(os.getenv("KERNELBENCH_SANDBOX_TIMEOUT", "300")),
             sandbox_cpu_cores=float(os.getenv("KERNELBENCH_SANDBOX_CPU", "4")),
             sandbox_memory_mib=int(os.getenv("KERNELBENCH_SANDBOX_MEMORY_MIB", "16384")),
+            generator_api_base_url=os.getenv("AGNES_API_BASE_URL", "https://apihub.agnes-ai.com/v1").rstrip("/"),
+            generator_api_key=os.getenv("AGNES_API_KEY", ""),
         )
 
     def readiness(self) -> dict[str, object]:
@@ -86,6 +90,14 @@ class Settings:
                     worker_error = f"Colab worker health check failed: {type(error).__name__}"
         cli_path = shutil.which(self.colab_cli_executable)
         cli_supported = platform.system() in {"Linux", "Darwin"}
+        cli_configured = (
+            bool(cli_path and cli_supported)
+            and self.colab_cli_auth in {"oauth2", "adc"}
+            and (
+                self.colab_cli_auth != "adc"
+                or Path(os.getenv("GOOGLE_APPLICATION_CREDENTIALS", "")).is_file()
+            )
+        )
         modal_token_configured = bool(
             (os.getenv("MODAL_TOKEN_ID") and os.getenv("MODAL_TOKEN_SECRET"))
             or Path(os.getenv("MODAL_CONFIG_PATH", str(Path.home() / ".modal.toml"))).is_file()
@@ -98,11 +110,16 @@ class Settings:
             modal_sdk_installed = False
         modal_configured = bool(self.modal_image and modal_token_configured and modal_sdk_installed)
         checks = {
+            "http_generation": {
+                "configured": bool(self.generator_api_key) and self.generator_model == "agnes-3.0-flash",
+                "model": self.generator_model,
+                "note": "Set AGNES_API_KEY in the backend environment to generate from the workbench.",
+            },
             "agnes_generator_model": {
-                "configured": self.generator_model == "agnes-3.0-flash" and self.generator_selector.endswith("/agnes-3.0-flash"),
+                "configured": self.generator_model == "agnes-3.0-flash" and (bool(self.generator_api_key) or self.generator_selector.endswith("/agnes-3.0-flash")),
                 "model": self.generator_model,
                 "route_selector_configured": bool(self.generator_selector),
-                "note": "Set AGNES_GENERATOR_SELECTOR to the exact Agnes Harness route/model selector ending in /agnes-3.0-flash.",
+                "note": "Set AGNES_API_KEY for HTTP generation, or AGNES_GENERATOR_SELECTOR for the Agnes Harness route ending in /agnes-3.0-flash.",
             },
             "agnes_planner_model": {
                 "configured": self.planner_model == "agnes-3.0-flash",
@@ -124,12 +141,7 @@ class Settings:
                 "note": "Start the Colab notebook with a T4 GPU, expose its worker URL, and set KERNELBENCH_COLAB_WORKER_URL and KERNELBENCH_COLAB_WORKER_TOKEN.",
             },
             "colab_cli_t4": {
-                "configured": bool(cli_path and cli_supported)
-                and self.colab_cli_auth in {"oauth2", "adc"}
-                and (
-                    self.colab_cli_auth != "adc"
-                    or Path(os.getenv("GOOGLE_APPLICATION_CREDENTIALS", "")).is_file()
-                ),
+                "configured": cli_configured,
                 "executable_found": bool(cli_path),
                 "platform_supported": cli_supported,
                 "auth_method": self.colab_cli_auth,
@@ -148,7 +160,7 @@ class Settings:
             "execution_backend": {
                 "configured": (
                     worker_ready if self.execution_backend == "colab"
-                    else bool(cli_path and cli_supported) if self.execution_backend == "colab_cli"
+                    else cli_configured if self.execution_backend == "colab_cli"
                     else modal_configured if self.execution_backend == "modal"
                     else False
                 ),

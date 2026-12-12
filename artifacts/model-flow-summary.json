@@ -1,0 +1,16 @@
+{
+  "run_id": "run-8b9d866ab6e1",
+  "candidate_id": "run-8b9d866ab6e1-candidate-a574c52e",
+  "model_call_event_id": 25,
+  "model": "agnes-3.0-flash",
+  "gpu": "Tesla T4",
+  "torch": "2.14.1+cu130",
+  "triton": "3.8.0",
+  "cuda": "13.0",
+  "elapsed_seconds": 24.657742892999522,
+  "speedups": [
+    1.9503221155409967,
+    1.7702389259967155,
+    2.890830488433138
+  ]
+}

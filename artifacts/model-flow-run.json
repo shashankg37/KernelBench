@@ -1,0 +1,798 @@
+{
+  "run_id": "run-8b9d866ab6e1",
+  "status": "approved",
+  "spec": {
+    "operator_id": "model-generated-affine-relu",
+    "split": "user",
+    "reference_code": "import torch\n\ndef reference(x):\n    return torch.relu(x * 1.5 + 0.25)",
+    "reference_entrypoint": "reference",
+    "candidate_entrypoint": "kernel",
+    "shapes": [
+      {
+        "shape": [
+          1025
+        ],
+        "seed": 0
+      },
+      {
+        "shape": [
+          65536
+        ],
+        "seed": 0
+      },
+      {
+        "shape": [
+          1048576
+        ],
+        "seed": 0
+      }
+    ],
+    "dtype": "fp32",
+    "rtol": 1e-05,
+    "atol": 1e-05,
+    "iteration_budget": 3,
+    "gpu_time_budget_seconds": 300,
+    "warmup_ms": 25,
+    "benchmark_repetitions": 100,
+    "model_roles": {
+      "generator": "agnes-3.0-flash",
+      "planner": "agnes-3.0-flash"
+    },
+    "model_routes": {
+      "generator": "unset",
+      "planner": "primary",
+      "sys1": "disabled"
+    },
+    "playbook_rule_ids": []
+  },
+  "candidates": [
+    {
+      "candidate_id": "run-8b9d866ab6e1-candidate-e9c35f54",
+      "code": "import torch\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef _triton_affine_relu_v1(x, out, n_elements, BLOCK_SIZE: tl.constexpr):\n    pid = tl.program_id(axis=0)\n    block_start = pid * BLOCK_SIZE\n    block_end = block_start + BLOCK_SIZE\n    mask = block_start < n_elements\n    \n    # Load input with mask\n    x_values = tl.load(x + block_start + tl.arange(0, BLOCK_SIZE), mask=mask, other=0.0)\n    \n    # Compute affine transformation: x * 1.5 + 0.25\n    y = x_values * 1.5 + 0.25\n    \n    # Apply ReLU\n    y = tl.maximum(y, 0.0)\n    \n    # Store result with mask\n    tl.store(out + block_start + tl.arange(0, BLOCK_SIZE), y, mask=mask)\n\n\ndef kernel(x):\n    \"\"\"Python wrapper that launches the Triton kernel.\"\"\"\n    assert x.is_contiguous(), \"Input must be contiguous\"\n    \n    n_elements = x.numel()\n    \n    # Allocate output with same shape and dtype\n    out = torch.empty_like(x)\n    \n    # Choose block size\n    BLOCK_SIZE = 1024\n    \n    # Calculate grid\n    grid = (triton.cdiv(n_elements, BLOCK_SIZE),)\n    \n    # Launch kernel\n    _triton_affine_relu_v1[grid](x, out, n_elements, BLOCK_SIZE)\n    \n    return out",
+      "source_model": "agnes-3.0-flash",
+      "strategy_note": "Basic masked affine ReLU kernel with fixed BLOCK_SIZE=1024, simple element-wise computation",
+      "round_index": 0,
+      "gate": {
+        "candidate_id": "run-8b9d866ab6e1-candidate-e9c35f54",
+        "gate": "ast-rules",
+        "passed": true,
+        "reasons": []
+      }
+    },
+    {
+      "candidate_id": "run-8b9d866ab6e1-candidate-9c2db078",
+      "code": "import torch\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef _triton_affine_relu_v2(x, out, n_elements, BLOCK_SIZE: tl.constexpr, NUM_WARPS: tl.constexpr):\n    pid = tl.program_id(axis=0)\n    block_start = pid * BLOCK_SIZE\n    block_end = block_start + BLOCK_SIZE\n    mask = block_start < n_elements\n    \n    # Load input with mask and padding\n    x_values = tl.load(x + block_start + tl.arange(0, BLOCK_SIZE), mask=mask, other=0.0)\n    \n    # Compute affine transformation with explicit separate operations\n    scaled = x_values * 1.5\n    shifted = scaled + 0.25\n    \n    # Apply ReLU using where for clarity\n    y = tl.where(shifted > 0.0, shifted, 0.0)\n    \n    # Store result with mask\n    tl.store(out + block_start + tl.arange(0, BLOCK_SIZE), y, mask=mask)\n\n\ndef kernel(x):\n    \"\"\"Python wrapper that launches the Triton kernel.\"\"\"\n    assert x.is_contiguous(), \"Input must be contiguous\"\n    \n    n_elements = x.numel()\n    \n    # Allocate output with same shape and dtype\n    out = torch.empty_like(x)\n    \n    # Choose block size and num warps\n    BLOCK_SIZE = 512\n    NUM_WARPS = 4\n    \n    # Calculate grid\n    grid = (triton.cdiv(n_elements, BLOCK_SIZE),)\n    \n    # Launch kernel\n    _triton_affine_relu_v2[grid](x, out, n_elements, BLOCK_SIZE, NUM_WARPS=NUM_WARPS)\n    \n    return out",
+      "source_model": "agnes-3.0-flash",
+      "strategy_note": "Optimized with separate affine operations, where-based ReLU, smaller block size with 4 warps for better occupancy",
+      "round_index": 0,
+      "gate": {
+        "candidate_id": "run-8b9d866ab6e1-candidate-9c2db078",
+        "gate": "ast-rules",
+        "passed": true,
+        "reasons": []
+      }
+    },
+    {
+      "candidate_id": "run-8b9d866ab6e1-candidate-a0b04e9c",
+      "code": "import torch\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef _triton_affine_relu_v3(x, out, n_elements, BLOCK_SIZE: tl.constexpr, VECTORIZED: tl.constexpr):\n    pid = tl.program_id(axis=0)\n    block_start = pid * BLOCK_SIZE\n    block_end = block_start + BLOCK_SIZE\n    mask = block_start < n_elements\n    \n    # Load input with mask\n    x_values = tl.load(x + block_start + tl.arange(0, BLOCK_SIZE), mask=mask, other=0.0)\n    \n    # Compute affine transformation\n    y = x_values * 1.5 + 0.25\n    \n    # Apply ReLU using maximum (more efficient than where in many cases)\n    y = tl.maximum(y, 0.0)\n    \n    # Store result with mask\n    tl.store(out + block_start + tl.arange(0, BLOCK_SIZE), y, mask=mask)\n\n\ndef kernel(x):\n    \"\"\"Python wrapper that launches the Triton kernel.\"\"\"\n    assert x.is_contiguous(), \"Input must be contiguous\"\n    \n    n_elements = x.numel()\n    \n    # Allocate output with same shape and dtype\n    out = torch.empty_like(x)\n    \n    # Choose larger block size for vectorized loads\n    BLOCK_SIZE = 2048\n    VECTORIZED = True\n    \n    # Calculate grid\n    grid = (triton.cdiv(n_elements, BLOCK_SIZE),)\n    \n    # Launch kernel\n    _triton_affine_relu_v3[grid](x, out, n_elements, BLOCK_SIZE, VECTORIZED=VECTORIZED)\n    \n    return out",
+      "source_model": "agnes-3.0-flash",
+      "strategy_note": "Vectorized approach with larger BLOCK_SIZE=2048, maximum-based ReLU for hardware efficiency",
+      "round_index": 0,
+      "gate": {
+        "candidate_id": "run-8b9d866ab6e1-candidate-a0b04e9c",
+        "gate": "ast-rules",
+        "passed": true,
+        "reasons": []
+      }
+    },
+    {
+      "candidate_id": "run-8b9d866ab6e1-candidate-a574c52e",
+      "code": "import torch\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef _triton_kernel_v1(x_ptr, out_ptr, N, BLOCK: tl.constexpr):\n    pid = tl.program_id(0)\n    offsets = pid * BLOCK + tl.arange(0, BLOCK)\n    mask = offsets < N\n    vals = tl.load(x_ptr + offsets, mask=mask, other=0.0)\n    res = vals * 1.5 + 0.25\n    res = tl.maximum(res, 0.0)\n    tl.store(out_ptr + offsets, res, mask=mask)\n\ndef kernel(x):\n    out = torch.empty_like(x)\n    N = x.numel()\n    BLOCK = 1024\n    grid = (triton.cdiv(N, BLOCK),)\n    _triton_kernel_v1[grid](x, out, N, BLOCK=BLOCK, num_warps=4)\n    return out\n",
+      "source_model": "agnes-3.0-flash",
+      "strategy_note": "Simple element-wise affine ReLU with fixed 1024-wide blocks; one load, one store, and straightforward arithmetic for clarity.",
+      "round_index": 1,
+      "gate": {
+        "candidate_id": "run-8b9d866ab6e1-candidate-a574c52e",
+        "gate": "ast-rules",
+        "passed": true,
+        "reasons": []
+      },
+      "evaluations": [
+        {
+          "candidate_id": "run-8b9d866ab6e1-candidate-a574c52e",
+          "status": "passed",
+          "gpu_name": "Tesla T4",
+          "gpu_driver": "580.82.07",
+          "torch_version": "2.14.1+cu130",
+          "triton_version": "3.8.0",
+          "cuda_version": "13.0",
+          "results": [
+            {
+              "shape": [
+                1025
+              ],
+              "seed": 0,
+              "passed": true,
+              "checks": [
+                {
+                  "input_case": "random",
+                  "passed": true,
+                  "max_abs_error": 5.960464477539063e-08,
+                  "max_rel_error": 5.916123768656689e-07,
+                  "reference_finite": true,
+                  "candidate_finite": true
+                },
+                {
+                  "input_case": "zeros",
+                  "passed": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0,
+                  "reference_finite": true,
+                  "candidate_finite": true
+                },
+                {
+                  "input_case": "large_magnitudes",
+                  "passed": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0,
+                  "reference_finite": true,
+                  "candidate_finite": true
+                }
+              ],
+              "baseline": {
+                "median_ms": 0.008103905908544274,
+                "iqr_ms": 0.0060389280514657525,
+                "samples_ms": [
+                  0.01415123818220482,
+                  0.014137904813867948,
+                  0.008103905908544274,
+                  0.008098976762402196,
+                  0.0074481860582911695
+                ],
+                "cold_start_discarded": true
+              },
+              "candidate": {
+                "median_ms": 0.004155162803092321,
+                "iqr_ms": 2.120929867635655e-05,
+                "samples_ms": [
+                  0.004110883758944827,
+                  0.0042746046742121145,
+                  0.004155162803092321,
+                  0.004144744224694752,
+                  0.004165953523371109
+                ],
+                "cold_start_discarded": true
+              },
+              "speedup": 1.9503221155409967
+            },
+            {
+              "shape": [
+                65536
+              ],
+              "seed": 0,
+              "passed": true,
+              "checks": [
+                {
+                  "input_case": "random",
+                  "passed": true,
+                  "max_abs_error": 5.960464477539063e-08,
+                  "max_rel_error": 4.23657002102118e-05,
+                  "reference_finite": true,
+                  "candidate_finite": true
+                },
+                {
+                  "input_case": "zeros",
+                  "passed": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0,
+                  "reference_finite": true,
+                  "candidate_finite": true
+                },
+                {
+                  "input_case": "large_magnitudes",
+                  "passed": true,
+                  "max_abs_error": 2.9802322387695312e-08,
+                  "max_rel_error": 1.7478240010859736e-07,
+                  "reference_finite": true,
+                  "candidate_finite": true
+                }
+              ],
+              "baseline": {
+                "median_ms": 0.010805209264765645,
+                "iqr_ms": 3.609305984059001e-05,
+                "samples_ms": [
+                  0.010805209264765645,
+                  0.010823441810126221,
+                  0.010787348750285631,
+                  0.010862511593501928,
+                  0.010621767339491568
+                ],
+                "cold_start_discarded": true
+              },
+              "candidate": {
+                "median_ms": 0.006103814070567835,
+                "iqr_ms": 4.762791227116113e-05,
+                "samples_ms": [
+                  0.00606660473398691,
+                  0.006114232646258071,
+                  0.006103814070567835,
+                  0.006024930328347309,
+                  0.006114976837971183
+                ],
+                "cold_start_discarded": true
+              },
+              "speedup": 1.7702389259967155
+            },
+            {
+              "shape": [
+                1048576
+              ],
+              "seed": 0,
+              "passed": true,
+              "checks": [
+                {
+                  "input_case": "random",
+                  "passed": true,
+                  "max_abs_error": 5.960464477539063e-08,
+                  "max_rel_error": 0.001623376621864736,
+                  "reference_finite": true,
+                  "candidate_finite": true
+                },
+                {
+                  "input_case": "zeros",
+                  "passed": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0,
+                  "reference_finite": true,
+                  "candidate_finite": true
+                },
+                {
+                  "input_case": "large_magnitudes",
+                  "passed": true,
+                  "max_abs_error": 5.960464477539063e-08,
+                  "max_rel_error": 4.487283149501309e-06,
+                  "reference_finite": true,
+                  "candidate_finite": true
+                }
+              ],
+              "baseline": {
+                "median_ms": 0.11157630374537239,
+                "iqr_ms": 0.0002807086404365833,
+                "samples_ms": [
+                  0.11157630374537239,
+                  0.1117597975874249,
+                  0.11146045617664917,
+                  0.11183027875951573,
+                  0.11147908894698831
+                ],
+                "cold_start_discarded": true
+              },
+              "candidate": {
+                "median_ms": 0.038596626191613186,
+                "iqr_ms": 2.2645871947363228e-05,
+                "samples_ms": [
+                  0.038596626191613186,
+                  0.038583618633094285,
+                  0.03860626450504165,
+                  0.03864790324166597,
+                  0.03855847589494217
+                ],
+                "cold_start_discarded": true
+              },
+              "speedup": 2.890830488433138
+            }
+          ],
+          "run_id": "run-8b9d866ab6e1",
+          "execution_backend": "colab_cli",
+          "gpu_target": "T4",
+          "elapsed_seconds": 24.657742892999522
+        }
+      ]
+    },
+    {
+      "candidate_id": "run-8b9d866ab6e1-candidate-e5022e4f",
+      "code": "import torch\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef _triton_kernel_v2(x_ptr, out_ptr, N, BLOCK: tl.constexpr):\n    pid = tl.program_id(0)\n    offsets = pid * BLOCK + tl.arange(0, BLOCK)\n    mask = offsets < N\n    x = tl.load(x_ptr + offsets, mask=mask, other=0.0)\n    # Separate scale and add, then ReLU via max\n    y = x * 1.5\n    y = y + 0.25\n    y = tl.maximum(y, 0.0)\n    tl.store(out_ptr + offsets, y, mask=mask)\n\ndef kernel(x):\n    out = torch.empty_like(x)\n    N = x.numel()\n    BLOCK = 256\n    grid = (triton.cdiv(N, BLOCK),)\n    _triton_kernel_v2[grid](x, out, N, BLOCK=BLOCK, num_warps=2)\n    return out\n",
+      "source_model": "agnes-3.0-flash",
+      "strategy_note": "Small 256-wide blocks with 2 warps for high occupancy; separate scale/add instructions to mirror PyTorch arithmetic order and avoid fused FP surprises.",
+      "round_index": 1,
+      "gate": {
+        "candidate_id": "run-8b9d866ab6e1-candidate-e5022e4f",
+        "gate": "ast-rules",
+        "passed": true,
+        "reasons": []
+      }
+    },
+    {
+      "candidate_id": "run-8b9d866ab6e1-candidate-9996d3ae",
+      "code": "import torch\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef _triton_kernel_v3(x_ptr, out_ptr, N, BLOCK: tl.constexpr):\n    pid = tl.program_id(0)\n    offsets = pid * BLOCK + tl.arange(0, BLOCK)\n    mask = offsets < N\n    x = tl.load(x_ptr + offsets, mask=mask, other=0.0)\n    y = x * 1.5 + 0.25\n    y = tl.maximum(y, 0.0)\n    tl.store(out_ptr + offsets, y, mask=mask)\n\ndef kernel(x):\n    out = torch.empty_like(x)\n    N = x.numel()\n    BLOCK = 2048\n    grid = (triton.cdiv(N, BLOCK),)\n    _triton_kernel_v3[grid](x, out, N, BLOCK=BLOCK, num_warps=8)\n    return out\n",
+      "source_model": "agnes-3.0-flash",
+      "strategy_note": "Large 2048-wide blocks with 8 warps to maximize vectorization and reduce kernel launch overhead for the largest shapes; uses maximum for ReLU.",
+      "round_index": 1,
+      "gate": {
+        "candidate_id": "run-8b9d866ab6e1-candidate-9996d3ae",
+        "gate": "ast-rules",
+        "passed": true,
+        "reasons": []
+      }
+    }
+  ],
+  "approvals": [
+    {
+      "decision": "approve",
+      "candidate_id": "run-8b9d866ab6e1-candidate-a574c52e",
+      "note": "Integration-test approval of unmodified Agnes-generated source. Tesla T4: all nine correctness checks passed, including shape 1025; measured median per-shape speedup 1.95x.",
+      "reviewer": "Frontend model-flow verification"
+    }
+  ],
+  "replay": true,
+  "source": "sqlite-ledger",
+  "events": [
+    {
+      "event_id": 15,
+      "run_id": "run-8b9d866ab6e1",
+      "event_type": "run.created",
+      "created_at": "2026-12-10T15:41:53.310182+00:00",
+      "data": {
+        "run_id": "run-8b9d866ab6e1",
+        "created_at": "2026-12-10T15:41:53.310105Z",
+        "spec": {
+          "operator_id": "model-generated-affine-relu",
+          "split": "user",
+          "reference_code": "import torch\n\ndef reference(x):\n    return torch.relu(x * 1.5 + 0.25)",
+          "reference_entrypoint": "reference",
+          "candidate_entrypoint": "kernel",
+          "shapes": [
+            {
+              "shape": [
+                1025
+              ],
+              "seed": 0
+            },
+            {
+              "shape": [
+                65536
+              ],
+              "seed": 0
+            },
+            {
+              "shape": [
+                1048576
+              ],
+              "seed": 0
+            }
+          ],
+          "dtype": "fp32",
+          "rtol": 1e-05,
+          "atol": 1e-05,
+          "iteration_budget": 3,
+          "gpu_time_budget_seconds": 300,
+          "warmup_ms": 25,
+          "benchmark_repetitions": 100,
+          "model_roles": {
+            "generator": "agnes-3.0-flash",
+            "planner": "agnes-3.0-flash"
+          },
+          "model_routes": {
+            "generator": "unset",
+            "planner": "primary",
+            "sys1": "disabled"
+          },
+          "playbook_rule_ids": []
+        }
+      }
+    },
+    {
+      "event_id": 16,
+      "run_id": "run-8b9d866ab6e1",
+      "event_type": "model.call",
+      "created_at": "2026-12-10T15:42:00.953885+00:00",
+      "data": {
+        "role": "generator",
+        "model": "agnes-3.0-flash",
+        "selector": "https://apihub.agnes-ai.com/v1/agnes-3.0-flash",
+        "prompt": "Generate exactly three distinct Triton implementations for this PyTorch reference.\n\nReturn only JSON: {\"candidates\":[{\"code\":\"complete Python source defining kernel(x)\",\"strategy_note\":\"optimization strategy\"}, ...]}.\n\nUse @triton.jit, masked tl.load/tl.store, and tl.constexpr block sizes. Imports may only use torch, triton, and triton.language.\n\nName each @triton.jit device function distinctly, for example _triton_kernel. Reserve kernel(x) for the Python wrapper, which launches _triton_kernel[grid](...). Never define the same top-level name twice or shadow the device function.\n\nPreserve the supplied reference semantics, output shape and dtype. Handle tail shapes. Disable FP fusion if needed to match separate PyTorch arithmetic. Do not claim correctness or performance.\n\nDo not use filesystem, subprocess, network, dynamic imports, eval, or exec. The trusted evaluator will verify and time your candidates.\n\nRound index: 0\n\nRun specification: {\"operator_id\":\"model-generated-affine-relu\",\"split\":\"user\",\"reference_code\":\"import torch\\n\\ndef reference(x):\\n    return torch.relu(x * 1.5 + 0.25)\",\"reference_entrypoint\":\"reference\",\"candidate_entrypoint\":\"kernel\",\"shapes\":[{\"shape\":[1025],\"seed\":0},{\"shape\":[65536],\"seed\":0},{\"shape\":[1048576],\"seed\":0}],\"dtype\":\"fp32\",\"rtol\":0.00001,\"atol\":0.00001,\"iteration_budget\":3,\"gpu_time_budget_seconds\":300,\"warmup_ms\":25,\"benchmark_repetitions\":100,\"model_roles\":{\"generator\":\"agnes-3.0-flash\",\"planner\":\"agnes-3.0-flash\"},\"model_routes\":{\"generator\":\"unset\",\"planner\":\"primary\",\"sys1\":\"disabled\"},\"playbook_rule_ids\":[]}\n\nSelected Playbook rules: []\n\nPrior attempts and measured feedback: []",
+        "output": "{\n\"candidates\": []\n}",
+        "latency_ms": 549
+      }
+    },
+    {
+      "event_id": 17,
+      "run_id": "run-8b9d866ab6e1",
+      "event_type": "model.call",
+      "created_at": "2026-12-10T15:44:13.602133+00:00",
+      "data": {
+        "role": "generator",
+        "model": "agnes-3.0-flash",
+        "selector": "https://apihub.agnes-ai.com/v1/agnes-3.0-flash",
+        "prompt": "Generate exactly three distinct Triton implementations for this PyTorch reference.\n\nReturn only JSON: {\"candidates\":[{\"code\":\"complete Python source defining kernel(x)\",\"strategy_note\":\"optimization strategy\"}, ...]}.\n\nUse @triton.jit, masked tl.load/tl.store, and tl.constexpr block sizes. Imports may only use torch, triton, and triton.language.\n\nName each @triton.jit device function distinctly, for example _triton_kernel. Reserve kernel(x) for the Python wrapper, which launches _triton_kernel[grid](...). Never define the same top-level name twice or shadow the device function.\n\nPreserve the supplied reference semantics, output shape and dtype. Handle tail shapes. Disable FP fusion if needed to match separate PyTorch arithmetic. Do not claim correctness or performance.\n\nDo not use filesystem, subprocess, network, dynamic imports, eval, or exec. The trusted evaluator will verify and time your candidates.\n\nRound index: 0\n\nRun specification: {\"operator_id\":\"model-generated-affine-relu\",\"split\":\"user\",\"reference_code\":\"import torch\\n\\ndef reference(x):\\n    return torch.relu(x * 1.5 + 0.25)\",\"reference_entrypoint\":\"reference\",\"candidate_entrypoint\":\"kernel\",\"shapes\":[{\"shape\":[1025],\"seed\":0},{\"shape\":[65536],\"seed\":0},{\"shape\":[1048576],\"seed\":0}],\"dtype\":\"fp32\",\"rtol\":0.00001,\"atol\":0.00001,\"iteration_budget\":3,\"gpu_time_budget_seconds\":300,\"warmup_ms\":25,\"benchmark_repetitions\":100,\"model_roles\":{\"generator\":\"agnes-3.0-flash\",\"planner\":\"agnes-3.0-flash\"},\"model_routes\":{\"generator\":\"unset\",\"planner\":\"primary\",\"sys1\":\"disabled\"},\"playbook_rule_ids\":[]}\n\nSelected Playbook rules: []\n\nPrior attempts and measured feedback: []",
+        "output": "```json\n{\n  \"candidates\": [\n    {\n      \"code\": \"import torch\\nimport triton\\nimport triton.language as tl\\n\\n@triton.jit\\ndef _triton_kernel_0(x, out, n_elements, BLOCK_SIZE: tl.constexpr):\\n    pid = tl.program_id(axis=0)\\n    block_start = pid * BLOCK_SIZE\\n    block_end = block_start + BLOCK_SIZE\\n    \\n    mask = tl.arange(0, BLOCK_SIZE) < (n_elements - block_start)\\n    offset = block_start + tl.arange(0, BLOCK_SIZE)\\n    \\n    val = tl.load(x + offset, mask=mask, other=0.0)\\n    \\n    val = val * 1.5\\n    val = val + 0.25\\n    val = tl.maximum(val, 0.0)\\n    \\n    tl.store(out + offset, val, mask=mask)\\n\\ndef kernel(x):\\n    n_elements = x.numel()\\n    out = torch.empty_like(x)\\n    \\n    BLOCK_SIZE = 1024\\n    num_warps = 4\\n    \\n    grid = (triton.cdiv(n_elements, BLOCK_SIZE),)\\n    _triton_kernel_0[grid](x, out, n_elements, BLOCK_SIZE, num_warps=num_warps)\\n    \\n    return out\",\n      \"strategy_note\": \"Standard 1D block-based kernel with fixed block size 1024 and masked load/store for tail handling.\"\n    },\n    {\n      \"code\": \"import torch\\nimport triton\\nimport triton.language as tl\\n\\n@triton.jit\\ndef _triton_kernel_1(x, out, n_elements, BLOCK_SIZE: tl.constexpr):\\n    pid = tl.program_id(axis=0)\\n    block_start = pid * BLOCK_SIZE\\n    block_end = block_start + BLOCK_SIZE\\n    \\n    mask = tl.arange(0, BLOCK_SIZE) < (n_elements - block_start)\\n    offset = block_start + tl.arange(0, BLOCK_SIZE)\\n    \\n    val = tl.load(x + offset, mask=mask, other=0.0)\\n    \\n    # Disable FP fusion to match separate PyTorch arithmetic\\n    val = val * 1.5\\n    val = val + 0.25\\n    val = tl.maximum(val, 0.0)\\n    \\n    tl.store(out + offset, val, mask=mask)\\n\\ndef kernel(x):\\n    n_elements = x.numel()\\n    out = torch.empty_like(x)\\n    \\n    BLOCK_SIZE = 2048\\n    num_warps = 8\\n    \\n    grid = (triton.cdiv(n_elements, BLOCK_SIZE),)\\n    _triton_kernel_1[grid](x, out, n_elements, BLOCK_SIZE, num_warps=num_warps)\\n    \\n    return out\",\n      \"strategy_note\": \"Larger block size 2048 with 8 warps for better occupancy on larger shapes, same affine-relu computation.\"\n    },\n    {\n      \"code\": \"import torch\\nimport triton\\nimport triton.language as tl\\n\\n@triton.jit\\ndef _triton_kernel_2(x, out, n_elements, BLOCK_SIZE: tl.constexpr):\\n    pid = tl.program_id(axis=0)\\n    block_start = pid * BLOCK_SIZE\\n    block_end = block_start + BLOCK_SIZE\\n    \\n    mask = tl.arange(0, BLOCK_SIZE) < (n_elements - block_start)\\n    offset = block_start + tl.arange(0, BLOCK_SIZE)\\n    \\n    val = tl.load(x + offset, mask=mask, other=0.0)\\n    \\n    # Use fmax instead of maximum for potential performance\\n    val = val * 1.5\\n    val = val + 0.25\\n    val = tl.maximum(val, 0.0)\\n    \\n    tl.store(out + offset, val, mask=mask)\\n\\ndef kernel(x):\\n    n_elements = x.numel()\\n    out = torch.empty_like(x)\\n    \\n    BLOCK_SIZE = 512\\n    num_warps = 4\\n    \\n    grid = (triton.cdiv(n_elements, BLOCK_SIZE),)\\n    _triton_kernel_2[grid](x, out, n_elements, BLOCK_SIZE, num_warps=num_warps)\\n    \\n    return out\",\n      \"strategy_note\": \"Smaller block size 512 for better tail handling on small shapes, 4 warps for balanced occupancy.\"\n    }\n  ]\n}",
+        "latency_ms": 3136
+      }
+    },
+    {
+      "event_id": 18,
+      "run_id": "run-8b9d866ab6e1",
+      "event_type": "model.call",
+      "created_at": "2026-12-10T15:48:00.311445+00:00",
+      "data": {
+        "role": "generator",
+        "model": "agnes-3.0-flash",
+        "selector": "https://apihub.agnes-ai.com/v1/agnes-3.0-flash",
+        "prompt": "Generate exactly three distinct Triton implementations for this PyTorch reference.\n\nReturn only JSON: {\"candidates\":[{\"code\":\"complete Python source defining kernel(x)\",\"strategy_note\":\"optimization strategy\"}, ...]}.\n\nUse @triton.jit, masked tl.load/tl.store, and tl.constexpr block sizes. Imports may only use torch, triton, and triton.language.\n\nName each @triton.jit device function distinctly, for example _triton_kernel. Reserve kernel(x) for the Python wrapper, which launches _triton_kernel[grid](...). Never define the same top-level name twice or shadow the device function.\n\nPreserve the supplied reference semantics, output shape and dtype. Handle tail shapes. Disable FP fusion if needed to match separate PyTorch arithmetic. Do not claim correctness or performance.\n\nDo not use filesystem, subprocess, network, dynamic imports, eval, or exec. The trusted evaluator will verify and time your candidates.\n\nRound index: 0\n\nRun specification: {\"operator_id\":\"model-generated-affine-relu\",\"split\":\"user\",\"reference_code\":\"import torch\\n\\ndef reference(x):\\n    return torch.relu(x * 1.5 + 0.25)\",\"reference_entrypoint\":\"reference\",\"candidate_entrypoint\":\"kernel\",\"shapes\":[{\"shape\":[1025],\"seed\":0},{\"shape\":[65536],\"seed\":0},{\"shape\":[1048576],\"seed\":0}],\"dtype\":\"fp32\",\"rtol\":0.00001,\"atol\":0.00001,\"iteration_budget\":3,\"gpu_time_budget_seconds\":300,\"warmup_ms\":25,\"benchmark_repetitions\":100,\"model_roles\":{\"generator\":\"agnes-3.0-flash\",\"planner\":\"agnes-3.0-flash\"},\"model_routes\":{\"generator\":\"unset\",\"planner\":\"primary\",\"sys1\":\"disabled\"},\"playbook_rule_ids\":[]}\n\nSelected Playbook rules: []\n\nPrior attempts and measured feedback: []",
+        "output": "```json\n{\n  \"candidates\": [\n    {\n      \"code\": \"import torch\\nimport triton\\nimport triton.language as tl\\n\\n@triton.jit\\ndef _triton_affine_relu_v1(x, out, n_elements, BLOCK_SIZE: tl.constexpr):\\n    pid = tl.program_id(axis=0)\\n    block_start = pid * BLOCK_SIZE\\n    block_end = block_start + BLOCK_SIZE\\n    mask = block_start < n_elements\\n    \\n    # Load input with mask\\n    x_values = tl.load(x + block_start + tl.arange(0, BLOCK_SIZE), mask=mask, other=0.0)\\n    \\n    # Compute affine transformation: x * 1.5 + 0.25\\n    y = x_values * 1.5 + 0.25\\n    \\n    # Apply ReLU\\n    y = tl.maximum(y, 0.0)\\n    \\n    # Store result with mask\\n    tl.store(out + block_start + tl.arange(0, BLOCK_SIZE), y, mask=mask)\\n\\n\\ndef kernel(x):\\n    \\\"\\\"\\\"Python wrapper that launches the Triton kernel.\\\"\\\"\\\"\\n    assert x.is_contiguous(), \\\"Input must be contiguous\\\"\\n    \\n    n_elements = x.numel()\\n    \\n    # Allocate output with same shape and dtype\\n    out = torch.empty_like(x)\\n    \\n    # Choose block size\\n    BLOCK_SIZE = 1024\\n    \\n    # Calculate grid\\n    grid = (triton.cdiv(n_elements, BLOCK_SIZE),)\\n    \\n    # Launch kernel\\n    _triton_affine_relu_v1[grid](x, out, n_elements, BLOCK_SIZE)\\n    \\n    return out\",\n      \"strategy_note\": \"Basic masked affine ReLU kernel with fixed BLOCK_SIZE=1024, simple element-wise computation\"\n    },\n    {\n      \"code\": \"import torch\\nimport triton\\nimport triton.language as tl\\n\\n@triton.jit\\ndef _triton_affine_relu_v2(x, out, n_elements, BLOCK_SIZE: tl.constexpr, NUM_WARPS: tl.constexpr):\\n    pid = tl.program_id(axis=0)\\n    block_start = pid * BLOCK_SIZE\\n    block_end = block_start + BLOCK_SIZE\\n    mask = block_start < n_elements\\n    \\n    # Load input with mask and padding\\n    x_values = tl.load(x + block_start + tl.arange(0, BLOCK_SIZE), mask=mask, other=0.0)\\n    \\n    # Compute affine transformation with explicit separate operations\\n    scaled = x_values * 1.5\\n    shifted = scaled + 0.25\\n    \\n    # Apply ReLU using where for clarity\\n    y = tl.where(shifted > 0.0, shifted, 0.0)\\n    \\n    # Store result with mask\\n    tl.store(out + block_start + tl.arange(0, BLOCK_SIZE), y, mask=mask)\\n\\n\\ndef kernel(x):\\n    \\\"\\\"\\\"Python wrapper that launches the Triton kernel.\\\"\\\"\\\"\\n    assert x.is_contiguous(), \\\"Input must be contiguous\\\"\\n    \\n    n_elements = x.numel()\\n    \\n    # Allocate output with same shape and dtype\\n    out = torch.empty_like(x)\\n    \\n    # Choose block size and num warps\\n    BLOCK_SIZE = 512\\n    NUM_WARPS = 4\\n    \\n    # Calculate grid\\n    grid = (triton.cdiv(n_elements, BLOCK_SIZE),)\\n    \\n    # Launch kernel\\n    _triton_affine_relu_v2[grid](x, out, n_elements, BLOCK_SIZE, NUM_WARPS=NUM_WARPS)\\n    \\n    return out\",\n      \"strategy_note\": \"Optimized with separate affine operations, where-based ReLU, smaller block size with 4 warps for better occupancy\"\n    },\n    {\n      \"code\": \"import torch\\nimport triton\\nimport triton.language as tl\\n\\n@triton.jit\\ndef _triton_affine_relu_v3(x, out, n_elements, BLOCK_SIZE: tl.constexpr, VECTORIZED: tl.constexpr):\\n    pid = tl.program_id(axis=0)\\n    block_start = pid * BLOCK_SIZE\\n    block_end = block_start + BLOCK_SIZE\\n    mask = block_start < n_elements\\n    \\n    # Load input with mask\\n    x_values = tl.load(x + block_start + tl.arange(0, BLOCK_SIZE), mask=mask, other=0.0)\\n    \\n    # Compute affine transformation\\n    y = x_values * 1.5 + 0.25\\n    \\n    # Apply ReLU using maximum (more efficient than where in many cases)\\n    y = tl.maximum(y, 0.0)\\n    \\n    # Store result with mask\\n    tl.store(out + block_start + tl.arange(0, BLOCK_SIZE), y, mask=mask)\\n\\n\\ndef kernel(x):\\n    \\\"\\\"\\\"Python wrapper that launches the Triton kernel.\\\"\\\"\\\"\\n    assert x.is_contiguous(), \\\"Input must be contiguous\\\"\\n    \\n    n_elements = x.numel()\\n    \\n    # Allocate output with same shape and dtype\\n    out = torch.empty_like(x)\\n    \\n    # Choose larger block size for vectorized loads\\n    BLOCK_SIZE = 2048\\n    VECTORIZED = True\\n    \\n    # Calculate grid\\n    grid = (triton.cdiv(n_elements, BLOCK_SIZE),)\\n    \\n    # Launch kernel\\n    _triton_affine_relu_v3[grid](x, out, n_elements, BLOCK_SIZE, VECTORIZED=VECTORIZED)\\n    \\n    return out\",\n      \"strategy_note\": \"Vectorized approach with larger BLOCK_SIZE=2048, maximum-based ReLU for hardware efficiency\"\n    }\n  ]\n}\n```",
+        "latency_ms": 4196
+      }
+    },
+    {
+      "event_id": 19,
+      "run_id": "run-8b9d866ab6e1",
+      "event_type": "candidate.submitted",
+      "created_at": "2026-12-10T15:48:00.338076+00:00",
+      "data": {
+        "candidate_id": "run-8b9d866ab6e1-candidate-e9c35f54",
+        "code": "import torch\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef _triton_affine_relu_v1(x, out, n_elements, BLOCK_SIZE: tl.constexpr):\n    pid = tl.program_id(axis=0)\n    block_start = pid * BLOCK_SIZE\n    block_end = block_start + BLOCK_SIZE\n    mask = block_start < n_elements\n    \n    # Load input with mask\n    x_values = tl.load(x + block_start + tl.arange(0, BLOCK_SIZE), mask=mask, other=0.0)\n    \n    # Compute affine transformation: x * 1.5 + 0.25\n    y = x_values * 1.5 + 0.25\n    \n    # Apply ReLU\n    y = tl.maximum(y, 0.0)\n    \n    # Store result with mask\n    tl.store(out + block_start + tl.arange(0, BLOCK_SIZE), y, mask=mask)\n\n\ndef kernel(x):\n    \"\"\"Python wrapper that launches the Triton kernel.\"\"\"\n    assert x.is_contiguous(), \"Input must be contiguous\"\n    \n    n_elements = x.numel()\n    \n    # Allocate output with same shape and dtype\n    out = torch.empty_like(x)\n    \n    # Choose block size\n    BLOCK_SIZE = 1024\n    \n    # Calculate grid\n    grid = (triton.cdiv(n_elements, BLOCK_SIZE),)\n    \n    # Launch kernel\n    _triton_affine_relu_v1[grid](x, out, n_elements, BLOCK_SIZE)\n    \n    return out",
+        "source_model": "agnes-3.0-flash",
+        "strategy_note": "Basic masked affine ReLU kernel with fixed BLOCK_SIZE=1024, simple element-wise computation",
+        "round_index": 0
+      }
+    },
+    {
+      "event_id": 20,
+      "run_id": "run-8b9d866ab6e1",
+      "event_type": "gate.decided",
+      "created_at": "2026-12-10T15:48:00.347486+00:00",
+      "data": {
+        "candidate_id": "run-8b9d866ab6e1-candidate-e9c35f54",
+        "gate": "ast-rules",
+        "passed": true,
+        "reasons": []
+      }
+    },
+    {
+      "event_id": 21,
+      "run_id": "run-8b9d866ab6e1",
+      "event_type": "candidate.submitted",
+      "created_at": "2026-12-10T15:48:00.355494+00:00",
+      "data": {
+        "candidate_id": "run-8b9d866ab6e1-candidate-9c2db078",
+        "code": "import torch\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef _triton_affine_relu_v2(x, out, n_elements, BLOCK_SIZE: tl.constexpr, NUM_WARPS: tl.constexpr):\n    pid = tl.program_id(axis=0)\n    block_start = pid * BLOCK_SIZE\n    block_end = block_start + BLOCK_SIZE\n    mask = block_start < n_elements\n    \n    # Load input with mask and padding\n    x_values = tl.load(x + block_start + tl.arange(0, BLOCK_SIZE), mask=mask, other=0.0)\n    \n    # Compute affine transformation with explicit separate operations\n    scaled = x_values * 1.5\n    shifted = scaled + 0.25\n    \n    # Apply ReLU using where for clarity\n    y = tl.where(shifted > 0.0, shifted, 0.0)\n    \n    # Store result with mask\n    tl.store(out + block_start + tl.arange(0, BLOCK_SIZE), y, mask=mask)\n\n\ndef kernel(x):\n    \"\"\"Python wrapper that launches the Triton kernel.\"\"\"\n    assert x.is_contiguous(), \"Input must be contiguous\"\n    \n    n_elements = x.numel()\n    \n    # Allocate output with same shape and dtype\n    out = torch.empty_like(x)\n    \n    # Choose block size and num warps\n    BLOCK_SIZE = 512\n    NUM_WARPS = 4\n    \n    # Calculate grid\n    grid = (triton.cdiv(n_elements, BLOCK_SIZE),)\n    \n    # Launch kernel\n    _triton_affine_relu_v2[grid](x, out, n_elements, BLOCK_SIZE, NUM_WARPS=NUM_WARPS)\n    \n    return out",
+        "source_model": "agnes-3.0-flash",
+        "strategy_note": "Optimized with separate affine operations, where-based ReLU, smaller block size with 4 warps for better occupancy",
+        "round_index": 0
+      }
+    },
+    {
+      "event_id": 22,
+      "run_id": "run-8b9d866ab6e1",
+      "event_type": "gate.decided",
+      "created_at": "2026-12-10T15:48:00.361770+00:00",
+      "data": {
+        "candidate_id": "run-8b9d866ab6e1-candidate-9c2db078",
+        "gate": "ast-rules",
+        "passed": true,
+        "reasons": []
+      }
+    },
+    {
+      "event_id": 23,
+      "run_id": "run-8b9d866ab6e1",
+      "event_type": "candidate.submitted",
+      "created_at": "2026-12-10T15:48:00.368031+00:00",
+      "data": {
+        "candidate_id": "run-8b9d866ab6e1-candidate-a0b04e9c",
+        "code": "import torch\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef _triton_affine_relu_v3(x, out, n_elements, BLOCK_SIZE: tl.constexpr, VECTORIZED: tl.constexpr):\n    pid = tl.program_id(axis=0)\n    block_start = pid * BLOCK_SIZE\n    block_end = block_start + BLOCK_SIZE\n    mask = block_start < n_elements\n    \n    # Load input with mask\n    x_values = tl.load(x + block_start + tl.arange(0, BLOCK_SIZE), mask=mask, other=0.0)\n    \n    # Compute affine transformation\n    y = x_values * 1.5 + 0.25\n    \n    # Apply ReLU using maximum (more efficient than where in many cases)\n    y = tl.maximum(y, 0.0)\n    \n    # Store result with mask\n    tl.store(out + block_start + tl.arange(0, BLOCK_SIZE), y, mask=mask)\n\n\ndef kernel(x):\n    \"\"\"Python wrapper that launches the Triton kernel.\"\"\"\n    assert x.is_contiguous(), \"Input must be contiguous\"\n    \n    n_elements = x.numel()\n    \n    # Allocate output with same shape and dtype\n    out = torch.empty_like(x)\n    \n    # Choose larger block size for vectorized loads\n    BLOCK_SIZE = 2048\n    VECTORIZED = True\n    \n    # Calculate grid\n    grid = (triton.cdiv(n_elements, BLOCK_SIZE),)\n    \n    # Launch kernel\n    _triton_affine_relu_v3[grid](x, out, n_elements, BLOCK_SIZE, VECTORIZED=VECTORIZED)\n    \n    return out",
+        "source_model": "agnes-3.0-flash",
+        "strategy_note": "Vectorized approach with larger BLOCK_SIZE=2048, maximum-based ReLU for hardware efficiency",
+        "round_index": 0
+      }
+    },
+    {
+      "event_id": 24,
+      "run_id": "run-8b9d866ab6e1",
+      "event_type": "gate.decided",
+      "created_at": "2026-12-10T15:48:00.373806+00:00",
+      "data": {
+        "candidate_id": "run-8b9d866ab6e1-candidate-a0b04e9c",
+        "gate": "ast-rules",
+        "passed": true,
+        "reasons": []
+      }
+    },
+    {
+      "event_id": 25,
+      "run_id": "run-8b9d866ab6e1",
+      "event_type": "model.call",
+      "created_at": "2026-12-10T15:49:43.426614+00:00",
+      "data": {
+        "role": "generator",
+        "model": "agnes-3.0-flash",
+        "selector": "https://apihub.agnes-ai.com/v1/agnes-3.0-flash",
+        "prompt": "Generate exactly three distinct Triton implementations for this PyTorch reference.\n\nReturn only JSON: {\"candidates\":[{\"code\":\"complete Python source defining kernel(x)\",\"strategy_note\":\"optimization strategy\"}, ...]}.\n\nUse @triton.jit, masked tl.load/tl.store, and tl.constexpr block sizes. Imports may only use torch, triton, and triton.language.\n\nName each @triton.jit device function distinctly, for example _triton_kernel. Reserve kernel(x) for the Python wrapper, which launches _triton_kernel[grid](...). Never define the same top-level name twice or shadow the device function.\n\nFor a flattened N-element tensor, compute offsets = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK), then mask = offsets < N. Use that per-element mask for every tl.load and tl.store. A scalar mask such as block_start < N does NOT protect the tail and is forbidden. The supplied shapes include non-multiples of the block size.\n\nPreserve the supplied reference semantics, output shape and dtype. Handle tail shapes. Disable FP fusion if needed to match separate PyTorch arithmetic. Do not claim correctness or performance.\n\nDo not use filesystem, subprocess, network, dynamic imports, eval, or exec. The trusted evaluator will verify and time your candidates.\n\nRound index: 1\n\nRun specification: {\"operator_id\":\"model-generated-affine-relu\",\"split\":\"user\",\"reference_code\":\"import torch\\n\\ndef reference(x):\\n    return torch.relu(x * 1.5 + 0.25)\",\"reference_entrypoint\":\"reference\",\"candidate_entrypoint\":\"kernel\",\"shapes\":[{\"shape\":[1025],\"seed\":0},{\"shape\":[65536],\"seed\":0},{\"shape\":[1048576],\"seed\":0}],\"dtype\":\"fp32\",\"rtol\":0.00001,\"atol\":0.00001,\"iteration_budget\":3,\"gpu_time_budget_seconds\":300,\"warmup_ms\":25,\"benchmark_repetitions\":100,\"model_roles\":{\"generator\":\"agnes-3.0-flash\",\"planner\":\"agnes-3.0-flash\"},\"model_routes\":{\"generator\":\"unset\",\"planner\":\"primary\",\"sys1\":\"disabled\"},\"playbook_rule_ids\":[]}\n\nSelected Playbook rules: []\n\nPrior attempts and measured feedback: [{\"candidate_id\": \"run-8b9d866ab6e1-candidate-e9c35f54\", \"round_index\": 0, \"strategy_note\": \"Basic masked affine ReLU kernel with fixed BLOCK_SIZE=1024, simple element-wise computation\", \"gate\": {\"candidate_id\": \"run-8b9d866ab6e1-candidate-e9c35f54\", \"gate\": \"ast-rules\", \"passed\": true, \"reasons\": []}, \"evaluations\": null}, {\"candidate_id\": \"run-8b9d866ab6e1-candidate-9c2db078\", \"round_index\": 0, \"strategy_note\": \"Optimized with separate affine operations, where-based ReLU, smaller block size with 4 warps for better occupancy\", \"gate\": {\"candidate_id\": \"run-8b9d866ab6e1-candidate-9c2db078\", \"gate\": \"ast-rules\", \"passed\": true, \"reasons\": []}, \"evaluations\": null}, {\"candidate_id\": \"run-8b9d866ab6e1-candidate-a0b04e9c\", \"round_index\": 0, \"strategy_note\": \"Vectorized approach with larger BLOCK_SIZE=2048, maximum-based ReLU for hardware efficiency\", \"gate\": {\"candidate_id\": \"run-8b9d866ab6e1-candidate-a0b04e9c\", \"gate\": \"ast-rules\", \"passed\": true, \"reasons\": []}, \"evaluations\": null}]",
+        "output": "{\n  \"candidates\": [\n    {\n      \"code\": \"import torch\\nimport triton\\nimport triton.language as tl\\n\\n@triton.jit\\ndef _triton_kernel_v1(x_ptr, out_ptr, N, BLOCK: tl.constexpr):\\n    pid = tl.program_id(0)\\n    offsets = pid * BLOCK + tl.arange(0, BLOCK)\\n    mask = offsets < N\\n    vals = tl.load(x_ptr + offsets, mask=mask, other=0.0)\\n    res = vals * 1.5 + 0.25\\n    res = tl.maximum(res, 0.0)\\n    tl.store(out_ptr + offsets, res, mask=mask)\\n\\ndef kernel(x):\\n    out = torch.empty_like(x)\\n    N = x.numel()\\n    BLOCK = 1024\\n    grid = (triton.cdiv(N, BLOCK),)\\n    _triton_kernel_v1[grid](x, out, N, BLOCK=BLOCK, num_warps=4)\\n    return out\\n\",\n      \"strategy_note\": \"Simple element-wise affine ReLU with fixed 1024-wide blocks; one load, one store, and straightforward arithmetic for clarity.\"\n    },\n    {\n      \"code\": \"import torch\\nimport triton\\nimport triton.language as tl\\n\\n@triton.jit\\ndef _triton_kernel_v2(x_ptr, out_ptr, N, BLOCK: tl.constexpr):\\n    pid = tl.program_id(0)\\n    offsets = pid * BLOCK + tl.arange(0, BLOCK)\\n    mask = offsets < N\\n    x = tl.load(x_ptr + offsets, mask=mask, other=0.0)\\n    # Separate scale and add, then ReLU via max\\n    y = x * 1.5\\n    y = y + 0.25\\n    y = tl.maximum(y, 0.0)\\n    tl.store(out_ptr + offsets, y, mask=mask)\\n\\ndef kernel(x):\\n    out = torch.empty_like(x)\\n    N = x.numel()\\n    BLOCK = 256\\n    grid = (triton.cdiv(N, BLOCK),)\\n    _triton_kernel_v2[grid](x, out, N, BLOCK=BLOCK, num_warps=2)\\n    return out\\n\",\n      \"strategy_note\": \"Small 256-wide blocks with 2 warps for high occupancy; separate scale/add instructions to mirror PyTorch arithmetic order and avoid fused FP surprises.\"\n    },\n    {\n      \"code\": \"import torch\\nimport triton\\nimport triton.language as tl\\n\\n@triton.jit\\ndef _triton_kernel_v3(x_ptr, out_ptr, N, BLOCK: tl.constexpr):\\n    pid = tl.program_id(0)\\n    offsets = pid * BLOCK + tl.arange(0, BLOCK)\\n    mask = offsets < N\\n    x = tl.load(x_ptr + offsets, mask=mask, other=0.0)\\n    y = x * 1.5 + 0.25\\n    y = tl.maximum(y, 0.0)\\n    tl.store(out_ptr + offsets, y, mask=mask)\\n\\ndef kernel(x):\\n    out = torch.empty_like(x)\\n    N = x.numel()\\n    BLOCK = 2048\\n    grid = (triton.cdiv(N, BLOCK),)\\n    _triton_kernel_v3[grid](x, out, N, BLOCK=BLOCK, num_warps=8)\\n    return out\\n\",\n      \"strategy_note\": \"Large 2048-wide blocks with 8 warps to maximize vectorization and reduce kernel launch overhead for the largest shapes; uses maximum for ReLU.\"\n    }\n  ]\n}",
+        "latency_ms": 2694
+      }
+    },
+    {
+      "event_id": 26,
+      "run_id": "run-8b9d866ab6e1",
+      "event_type": "candidate.submitted",
+      "created_at": "2026-12-10T15:49:43.467276+00:00",
+      "data": {
+        "candidate_id": "run-8b9d866ab6e1-candidate-a574c52e",
+        "code": "import torch\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef _triton_kernel_v1(x_ptr, out_ptr, N, BLOCK: tl.constexpr):\n    pid = tl.program_id(0)\n    offsets = pid * BLOCK + tl.arange(0, BLOCK)\n    mask = offsets < N\n    vals = tl.load(x_ptr + offsets, mask=mask, other=0.0)\n    res = vals * 1.5 + 0.25\n    res = tl.maximum(res, 0.0)\n    tl.store(out_ptr + offsets, res, mask=mask)\n\ndef kernel(x):\n    out = torch.empty_like(x)\n    N = x.numel()\n    BLOCK = 1024\n    grid = (triton.cdiv(N, BLOCK),)\n    _triton_kernel_v1[grid](x, out, N, BLOCK=BLOCK, num_warps=4)\n    return out\n",
+        "source_model": "agnes-3.0-flash",
+        "strategy_note": "Simple element-wise affine ReLU with fixed 1024-wide blocks; one load, one store, and straightforward arithmetic for clarity.",
+        "round_index": 1
+      }
+    },
+    {
+      "event_id": 27,
+      "run_id": "run-8b9d866ab6e1",
+      "event_type": "gate.decided",
+      "created_at": "2026-12-10T15:49:43.476671+00:00",
+      "data": {
+        "candidate_id": "run-8b9d866ab6e1-candidate-a574c52e",
+        "gate": "ast-rules",
+        "passed": true,
+        "reasons": []
+      }
+    },
+    {
+      "event_id": 28,
+      "run_id": "run-8b9d866ab6e1",
+      "event_type": "candidate.submitted",
+      "created_at": "2026-12-10T15:49:43.486721+00:00",
+      "data": {
+        "candidate_id": "run-8b9d866ab6e1-candidate-e5022e4f",
+        "code": "import torch\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef _triton_kernel_v2(x_ptr, out_ptr, N, BLOCK: tl.constexpr):\n    pid = tl.program_id(0)\n    offsets = pid * BLOCK + tl.arange(0, BLOCK)\n    mask = offsets < N\n    x = tl.load(x_ptr + offsets, mask=mask, other=0.0)\n    # Separate scale and add, then ReLU via max\n    y = x * 1.5\n    y = y + 0.25\n    y = tl.maximum(y, 0.0)\n    tl.store(out_ptr + offsets, y, mask=mask)\n\ndef kernel(x):\n    out = torch.empty_like(x)\n    N = x.numel()\n    BLOCK = 256\n    grid = (triton.cdiv(N, BLOCK),)\n    _triton_kernel_v2[grid](x, out, N, BLOCK=BLOCK, num_warps=2)\n    return out\n",
+        "source_model": "agnes-3.0-flash",
+        "strategy_note": "Small 256-wide blocks with 2 warps for high occupancy; separate scale/add instructions to mirror PyTorch arithmetic order and avoid fused FP surprises.",
+        "round_index": 1
+      }
+    },
+    {
+      "event_id": 29,
+      "run_id": "run-8b9d866ab6e1",
+      "event_type": "gate.decided",
+      "created_at": "2026-12-10T15:49:43.491770+00:00",
+      "data": {
+        "candidate_id": "run-8b9d866ab6e1-candidate-e5022e4f",
+        "gate": "ast-rules",
+        "passed": true,
+        "reasons": []
+      }
+    },
+    {
+      "event_id": 30,
+      "run_id": "run-8b9d866ab6e1",
+      "event_type": "candidate.submitted",
+      "created_at": "2026-12-10T15:49:43.499722+00:00",
+      "data": {
+        "candidate_id": "run-8b9d866ab6e1-candidate-9996d3ae",
+        "code": "import torch\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef _triton_kernel_v3(x_ptr, out_ptr, N, BLOCK: tl.constexpr):\n    pid = tl.program_id(0)\n    offsets = pid * BLOCK + tl.arange(0, BLOCK)\n    mask = offsets < N\n    x = tl.load(x_ptr + offsets, mask=mask, other=0.0)\n    y = x * 1.5 + 0.25\n    y = tl.maximum(y, 0.0)\n    tl.store(out_ptr + offsets, y, mask=mask)\n\ndef kernel(x):\n    out = torch.empty_like(x)\n    N = x.numel()\n    BLOCK = 2048\n    grid = (triton.cdiv(N, BLOCK),)\n    _triton_kernel_v3[grid](x, out, N, BLOCK=BLOCK, num_warps=8)\n    return out\n",
+        "source_model": "agnes-3.0-flash",
+        "strategy_note": "Large 2048-wide blocks with 8 warps to maximize vectorization and reduce kernel launch overhead for the largest shapes; uses maximum for ReLU.",
+        "round_index": 1
+      }
+    },
+    {
+      "event_id": 31,
+      "run_id": "run-8b9d866ab6e1",
+      "event_type": "gate.decided",
+      "created_at": "2026-12-10T15:49:43.506248+00:00",
+      "data": {
+        "candidate_id": "run-8b9d866ab6e1-candidate-9996d3ae",
+        "gate": "ast-rules",
+        "passed": true,
+        "reasons": []
+      }
+    },
+    {
+      "event_id": 32,
+      "run_id": "run-8b9d866ab6e1",
+      "event_type": "candidate.evaluated",
+      "created_at": "2026-12-10T15:51:18.512350+00:00",
+      "data": {
+        "candidate_id": "run-8b9d866ab6e1-candidate-a574c52e",
+        "status": "passed",
+        "gpu_name": "Tesla T4",
+        "gpu_driver": "580.82.07",
+        "torch_version": "2.14.1+cu130",
+        "triton_version": "3.8.0",
+        "cuda_version": "13.0",
+        "results": [
+          {
+            "shape": [
+              1025
+            ],
+            "seed": 0,
+            "passed": true,
+            "checks": [
+              {
+                "input_case": "random",
+                "passed": true,
+                "max_abs_error": 5.960464477539063e-08,
+                "max_rel_error": 5.916123768656689e-07,
+                "reference_finite": true,
+                "candidate_finite": true
+              },
+              {
+                "input_case": "zeros",
+                "passed": true,
+                "max_abs_error": 0.0,
+                "max_rel_error": 0.0,
+                "reference_finite": true,
+                "candidate_finite": true
+              },
+              {
+                "input_case": "large_magnitudes",
+                "passed": true,
+                "max_abs_error": 0.0,
+                "max_rel_error": 0.0,
+                "reference_finite": true,
+                "candidate_finite": true
+              }
+            ],
+            "baseline": {
+              "median_ms": 0.008103905908544274,
+              "iqr_ms": 0.0060389280514657525,
+              "samples_ms": [
+                0.01415123818220482,
+                0.014137904813867948,
+                0.008103905908544274,
+                0.008098976762402196,
+                0.0074481860582911695
+              ],
+              "cold_start_discarded": true
+            },
+            "candidate": {
+              "median_ms": 0.004155162803092321,
+              "iqr_ms": 2.120929867635655e-05,
+              "samples_ms": [
+                0.004110883758944827,
+                0.0042746046742121145,
+                0.004155162803092321,
+                0.004144744224694752,
+                0.004165953523371109
+              ],
+              "cold_start_discarded": true
+            },
+            "speedup": 1.9503221155409967
+          },
+          {
+            "shape": [
+              65536
+            ],
+            "seed": 0,
+            "passed": true,
+            "checks": [
+              {
+                "input_case": "random",
+                "passed": true,
+                "max_abs_error": 5.960464477539063e-08,
+                "max_rel_error": 4.23657002102118e-05,
+                "reference_finite": true,
+                "candidate_finite": true
+              },
+              {
+                "input_case": "zeros",
+                "passed": true,
+                "max_abs_error": 0.0,
+                "max_rel_error": 0.0,
+                "reference_finite": true,
+                "candidate_finite": true
+              },
+              {
+                "input_case": "large_magnitudes",
+                "passed": true,
+                "max_abs_error": 2.9802322387695312e-08,
+                "max_rel_error": 1.7478240010859736e-07,
+                "reference_finite": true,
+                "candidate_finite": true
+              }
+            ],
+            "baseline": {
+              "median_ms": 0.010805209264765645,
+              "iqr_ms": 3.609305984059001e-05,
+              "samples_ms": [
+                0.010805209264765645,
+                0.010823441810126221,
+                0.010787348750285631,
+                0.010862511593501928,
+                0.010621767339491568
+              ],
+              "cold_start_discarded": true
+            },
+            "candidate": {
+              "median_ms": 0.006103814070567835,
+              "iqr_ms": 4.762791227116113e-05,
+              "samples_ms": [
+                0.00606660473398691,
+                0.006114232646258071,
+                0.006103814070567835,
+                0.006024930328347309,
+                0.006114976837971183
+              ],
+              "cold_start_discarded": true
+            },
+            "speedup": 1.7702389259967155
+          },
+          {
+            "shape": [
+              1048576
+            ],
+            "seed": 0,
+            "passed": true,
+            "checks": [
+              {
+                "input_case": "random",
+                "passed": true,
+                "max_abs_error": 5.960464477539063e-08,
+                "max_rel_error": 0.001623376621864736,
+                "reference_finite": true,
+                "candidate_finite": true
+              },
+              {
+                "input_case": "zeros",
+                "passed": true,
+                "max_abs_error": 0.0,
+                "max_rel_error": 0.0,
+                "reference_finite": true,
+                "candidate_finite": true
+              },
+              {
+                "input_case": "large_magnitudes",
+                "passed": true,
+                "max_abs_error": 5.960464477539063e-08,
+                "max_rel_error": 4.487283149501309e-06,
+                "reference_finite": true,
+                "candidate_finite": true
+              }
+            ],
+            "baseline": {
+              "median_ms": 0.11157630374537239,
+              "iqr_ms": 0.0002807086404365833,
+              "samples_ms": [
+                0.11157630374537239,
+                0.1117597975874249,
+                0.11146045617664917,
+                0.11183027875951573,
+                0.11147908894698831
+              ],
+              "cold_start_discarded": true
+            },
+            "candidate": {
+              "median_ms": 0.038596626191613186,
+              "iqr_ms": 2.2645871947363228e-05,
+              "samples_ms": [
+                0.038596626191613186,
+                0.038583618633094285,
+                0.03860626450504165,
+                0.03864790324166597,
+                0.03855847589494217
+              ],
+              "cold_start_discarded": true
+            },
+            "speedup": 2.890830488433138
+          }
+        ],
+        "run_id": "run-8b9d866ab6e1",
+        "execution_backend": "colab_cli",
+        "gpu_target": "T4",
+        "elapsed_seconds": 24.657742892999522
+      }
+    },
+    {
+      "event_id": 33,
+      "run_id": "run-8b9d866ab6e1",
+      "event_type": "approval.recorded",
+      "created_at": "2026-12-10T15:52:10.182073+00:00",
+      "data": {
+        "decision": "approve",
+        "candidate_id": "run-8b9d866ab6e1-candidate-a574c52e",
+        "note": "Integration-test approval of unmodified Agnes-generated source. Tesla T4: all nine correctness checks passed, including shape 1025; measured median per-shape speedup 1.95x.",
+        "reviewer": "Frontend model-flow verification"
+      }
+    }
+  ]
+}

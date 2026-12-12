@@ -432,6 +432,15 @@ class Ledger:
 
     def get_run(self, run_id: str) -> dict[str, Any]:
         events = self.events(run_id)
+        return self._project_run(run_id, events)
+
+    def list_runs(self) -> list[dict[str, Any]]:
+        grouped: dict[str, list[dict[str, Any]]] = {}
+        for event in self.events():
+            grouped.setdefault(event["run_id"], []).append(event)
+        return [self._project_run(run_id, events) for run_id, events in grouped.items()]
+
+    def _project_run(self, run_id: str, events: list[dict[str, Any]]) -> dict[str, Any]:
         if not events:
             raise RunNotFoundError(run_id)
         submissions = {

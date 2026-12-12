@@ -95,6 +95,12 @@ class CandidateSubmission(BaseModel):
         return value
 
 
+class GenerationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    round_index: int = Field(default=0, ge=0, le=49)
+
+
 class ApprovalRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
