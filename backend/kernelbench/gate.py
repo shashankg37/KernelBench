@@ -33,6 +33,8 @@ def check_candidate(code: str, entrypoint: str = "kernel") -> GateResult:
         reasons.append("async candidate functions are not supported")
 
     jit_functions = [node for node in definitions if any(_is_jit_decorator(item) for item in node.decorator_list)]
+    if any(function.name == entrypoint for function in jit_functions):
+        reasons.append(f"entrypoint `{entrypoint}` must be a plain Python function without @triton.jit")
     if not jit_functions:
         reasons.append("candidate must define at least one @triton.jit kernel")
 

@@ -66,7 +66,11 @@ class BridgeTest(unittest.TestCase):
 
     def test_static_routes_and_private_files(self):
         with urlopen(self.url + '/workbench/?run=run-example') as response:
+            self.assertIn(b'id="recent-activity"', response.read())
+        with urlopen(self.url + '/workbench/candidates.html?run=run-example') as response:
             self.assertIn(b'Candidates &amp; review', response.read())
+        with urlopen(self.url + '/workbench/evaluation.html?run=run-example') as response:
+            self.assertIn(b'Evaluation &amp; benchmarks', response.read())
         for path in ['/server.py', '/.git/config', '/workbench/../.git/config', '/tests/test_bridge.py', '/_astro/']:
             with self.assertRaises(HTTPError) as result:
                 urlopen(self.url + path)

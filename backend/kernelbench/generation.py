@@ -63,7 +63,7 @@ def generate(settings: Settings, spec: RunSpec, round_index: int, prior: list, r
         "Generate exactly three distinct Triton implementations for this PyTorch reference.",
         'Return only JSON: {"candidates":[{"code":"complete Python source defining kernel(x)","strategy_note":"optimization strategy"}, ...]}.',
         "Use @triton.jit, masked tl.load/tl.store, and tl.constexpr block sizes. Imports may only use torch, triton, and triton.language.",
-        "Name each @triton.jit device function distinctly, for example _triton_kernel. Reserve kernel(x) for the Python wrapper, which launches _triton_kernel[grid](...). Never define the same top-level name twice or shadow the device function.",
+        "Decorate only device functions with @triton.jit. Define kernel(x) as a plain Python function with NO decorators. It must allocate a separate output tensor, launch the device function via _triton_kernel[grid](...), and return that output. Do not modify x in place. Never define the same top-level name twice or shadow the device function.",
         "For a flattened N-element tensor, compute offsets = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK), then mask = offsets < N. Use that per-element mask for every tl.load and tl.store. A scalar mask such as block_start < N does NOT protect the tail and is forbidden. The supplied shapes include non-multiples of the block size.",
         "Preserve the supplied reference semantics, output shape and dtype. Handle tail shapes. Disable FP fusion if needed to match separate PyTorch arithmetic. Do not claim correctness or performance.",
         "Do not use filesystem, subprocess, network, dynamic imports, eval, or exec. The trusted evaluator will verify and time your candidates.",

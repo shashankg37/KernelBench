@@ -264,6 +264,13 @@ def test_precompile_gate_accepts_masked_triton_candidate() -> None:
     assert check_candidate(candidate_code()).passed is True
 
 
+def test_precompile_gate_rejects_jit_decorated_python_entrypoint() -> None:
+    code = candidate_code().replace("def kernel(x):", "@triton.jit\ndef kernel(x):")
+    result = check_candidate(code)
+    assert not result.passed
+    assert any("plain Python function" in reason for reason in result.reasons)
+
+
 def test_playbook_requires_dev_evidence_and_heldout_gain_without_regressions(tmp_path: Path) -> None:
     ledger = Ledger(tmp_path / "playbook.sqlite3")
     dev_id = ledger.create_run(spec().model_copy(update={"split": "dev"}))["run_id"]

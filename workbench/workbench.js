@@ -1,5 +1,19 @@
 const $ = (selector) => document.querySelector(selector);
+const page = document.body.dataset.page;
+const isEvaluation = page === 'evaluation';
 let run = null;
+const runUrl = (page, id) => `/workbench/${page}.html?run=${encodeURIComponent(id)}`;
+function medianSpeedup(candidate) {
+  const evaluation = candidate.evaluations?.at(-1);
+  if (evaluation?.status !== 'passed') return null;
+  const speeds = evaluation.results.map(result => result.speedup).filter(Number.isFinite).sort((a, b) => a - b);
+  if (!speeds.length) return null;
+  const mid = Math.floor(speeds.length / 2);
+  return speeds.length % 2 ? speeds[mid] : (speeds[mid - 1] + speeds[mid]) / 2;
+}
+async function evaluateCandidate(candidate) {
+  return api(`${runPath()}/candidates/${encodeURIComponent(candidate.candidate_id)}/evaluate`, {});
+}
 let busy = false;
 let generationReady = false;
 const json = (value) => JSON.stringify(value, null, 2);
@@ -7,6 +21,7 @@ const runPath = () => `/runs/${encodeURIComponent(run.run_id)}`;
 const nextRound = () => Math.max(-1, ...run.candidates.map((candidate) => candidate.round_index)) + 1;
 
 function updateGeneration() {
+  if (!$('#generate-candidates')) return;
   const exhausted = run && nextRound() >= run.spec.iteration_budget;
   $('#generate-candidates').disabled = busy || !run || !generationReady || exhausted;
   $('#generation-summary').textContent = exhausted
@@ -63,9 +78,15 @@ async function action(button, message, work) {
     busy = false;
     button.textContent = label;
     buttons.forEach((item, index) => { item.disabled = disabled[index]; });
-    if (run) { $('#refresh-run').disabled = false; $('#load-replay').disabled = false; }
+    if (run && $('#refresh-run')) $('#refresh-run').disabled = false;
+    updateBatchEvaluation();
     updateGeneration();
   }
+}
+
+function updateBatchEvaluation() {
+  const button = $('#evaluate-all');
+  if (button) button.disabled = busy || !run?.candidates.some(candidate => candidate.gate?.passed && !candidate.evaluations?.length);
 }
 
 function renderRun(data) {
@@ -77,25 +98,45 @@ function renderRun(data) {
   } catch { /* Browser storage is optional. */ }
   updateGeneration();
   $('#run-content').hidden = false;
-  $('#run-id').value = run.run_id;
+  document.dispatchEvent(new CustomEvent('kernelbench:run', { detail: run.run_id }));
   $('#run-summary').textContent = `${run.spec.operator_id} · ${run.run_id} · ${run.status.replaceAll('_', ' ')}`;
-  $('#run-spec').textContent = json(run.spec);
-  $('#approvals').textContent = run.approvals.length ? json(run.approvals) : 'No decisions recorded.';
-  const selected = $('#review-candidate').value;
-  $('#review-candidate').replaceChildren(new Option('No candidate selected', ''));
+  $('#baseline-code').textContent = run.spec.reference_code;
+  $('#baseline-meta').textContent = `${run.spec.dtype.toUpperCase()} · ${run.spec.shapes.map(item => item.shape.join(' × ')).join(', ')}`;
+  if ($('#evaluation-link')) $('#evaluation-link').href = runUrl('evaluation', run.run_id);
+  const review = $('#review-candidate');
+  const selected = review?.value;
+  const best = run.candidates.filter(candidate => candidate.gate?.passed && medianSpeedup(candidate) > 1)
+    .sort((a, b) => medianSpeedup(b) - medianSpeedup(a))[0];
+  if (review) {
+    review.replaceChildren(new Option('Choose a candidate', ''));
+    $('#approvals').textContent = run.approvals.length ? json(run.approvals) : 'No decisions recorded.';
+    $('#recommendation').textContent = best
+      ? `Best verified candidate so far: ${best.candidate_id} · ${medianSpeedup(best).toFixed(2)}× median speedup. Review the results before recording your decision.`
+      : 'No verified candidate has exceeded the baseline yet.';
+  }
   $('#candidates').replaceChildren();
+  let shownRound;
   for (const candidate of run.candidates) {
-    $('#review-candidate').add(new Option(candidate.candidate_id, candidate.candidate_id));
+    if (shownRound !== candidate.round_index) {
+      shownRound = candidate.round_index;
+      $('#candidates').append(node('h3', `Round ${shownRound + 1}`, 'candidate-round'));
+    }
+    review?.add(new Option(candidate.candidate_id, candidate.candidate_id));
     const row = node('article', undefined, 'candidate');
     row.append(node('h4', candidate.candidate_id));
     row.append(node('span', candidate.gate?.passed ? 'Pre-compile gate passed' : 'Pre-compile gate rejected', candidate.gate?.passed ? 'gate-pass' : 'gate-fail'));
     if (candidate.strategy_note) row.append(node('p', candidate.strategy_note));
     for (const reason of candidate.gate?.reasons || []) row.append(node('p', reason, 'gate-fail'));
     const latest = candidate.evaluations?.at(-1);
+    if (isEvaluation && !latest) row.append(node('p', candidate.gate?.passed ? 'Awaiting GPU evaluation.' : 'Excluded from GPU evaluation by the pre-compile gate.'));
     if (latest) {
-      row.append(node('p', `Latest evaluation: ${latest.status}`));
-      if (latest.reason) row.append(node('p', latest.reason));
-      if (latest.results?.length) {
+      row.append(node('p', `Latest evaluation: ${latest.status.replaceAll('_', ' ')}`));
+      if (latest.reason) {
+        const reason = latest.reason.replace(/\x1b\[[0-9;]*m/g, '');
+        const diagnostic = reason.split('\n').reverse().find(line => /^\s*\w+(Error|Exception):/.test(line));
+        row.append(node('p', diagnostic?.trim() || reason.split('\n')[0].slice(0, 230), 'gate-fail'));
+      }
+      if (isEvaluation && latest.results?.length) {
         const wrap = node('div', undefined, 'table-wrap');
         const table = node('table');
         const caption = node('caption', 'Per-shape GPU benchmark');
@@ -106,36 +147,36 @@ function renderRun(data) {
         }
         head.append(heading);
         const body = node('tbody');
-        const number = (value) => typeof value === 'number' && Number.isFinite(value) ? value.toFixed(3) : '—';
+        const number = (value, digits = 6) => Number.isFinite(value) ? value.toFixed(digits) : '—';
         for (const result of latest.results) {
           const tr = node('tr');
-          for (const value of [result.shape?.join(' × '), result.passed ? 'Passed' : 'Failed', number(result.baseline?.median_ms), number(result.candidate?.median_ms), number(result.speedup)]) tr.append(node('td', value));
+          for (const value of [result.shape?.join(' × '), result.passed ? 'Passed' : 'Failed', number(result.baseline?.median_ms), number(result.candidate?.median_ms), number(result.speedup, 2)]) tr.append(node('td', value));
           body.append(tr);
         }
         table.append(caption, head, body); wrap.append(table); row.append(wrap);
       }
     }
     const detail = node('details');
-    detail.append(node('summary', 'Candidate code & evidence'), node('pre', candidate.code), node('pre', json({ gate: candidate.gate, evaluations: candidate.evaluations || [] })));
+    detail.append(node('summary', 'Candidate code & evidence'), node('pre', candidate.code), node('pre', json(isEvaluation ? latest || {} : candidate.gate || {})));
     row.append(detail);
+    if (isEvaluation) {
     const evaluate = node('button', 'Evaluate on GPU');
     evaluate.disabled = !candidate.gate?.passed;
     evaluate.addEventListener('click', () => action(evaluate, 'Evaluating on GPU. This may take several minutes; keep this page open.', async () => {
       let failure;
-      try { await api(`${runPath()}/candidates/${encodeURIComponent(candidate.candidate_id)}/evaluate`, {}); }
+      try { await evaluateCandidate(candidate); }
       catch (error) { failure = error; }
       await refreshRun();
       if (failure) throw failure;
       status('Evaluation recorded. Review the correctness and timing evidence.');
     }));
     row.append(evaluate);
+    }
     $('#candidates').append(row);
   }
-  $('#review-candidate').value = selected;
-  if (!run.candidates.length) $('#candidates').append(node('p', 'No candidates yet. Submit the first candidate to inspect its gate result.', 'empty'));
-  renderEvents(run.events);
-  const url = new URL(location.href); url.searchParams.set('run', run.run_id);
-  history.replaceState(null, '', url);
+  if (review) review.value = selected || best?.candidate_id || '';
+  if (!run.candidates.length) $('#candidates').append(node('p', 'No candidates yet. Generate candidates to start the comparison.', 'empty'));
+  updateBatchEvaluation();
 }
 
 async function refreshRun() { renderRun(await api(runPath())); }
@@ -152,23 +193,15 @@ function renderEvents(events) {
   }
 }
 
-async function checkConnection() {
+async function checkGeneration() {
   try {
-    await api('/health');
-    $('#connection').textContent = 'KernelBench connected · checking execution readiness…';
     const readiness = await api('/ready');
     generationReady = Boolean(readiness.checks?.http_generation?.configured);
-    $('#generation-connection').textContent = generationReady ? 'Agnes model connection configured.' : 'Model generation is not configured on the backend.';
-    updateGeneration();
-    $('#connection').textContent = readiness.ready ? 'KernelBench connected · execution ready' : 'KernelBench connected · execution setup incomplete';
-    $('#readiness').textContent = json(readiness);
-  } catch (error) {
-    generationReady = false;
-    $('#generation-connection').textContent = 'Model connection unavailable. Check the backend connection.';
-    updateGeneration();
-    $('#connection').textContent = 'Backend connection unavailable';
-    $('#readiness').textContent = error.message;
+    $('#generation-connection').textContent = generationReady ? '' : 'Model generation is unavailable. You can submit a candidate manually.';
+  } catch {
+    $('#generation-connection').textContent = 'Model generation is unavailable right now.';
   }
+  updateGeneration();
 }
 
 async function loadPlaybook() {
@@ -182,7 +215,7 @@ async function loadPlaybook() {
   if (!data.rules.length) $('#rules').append(node('p', 'No Playbook rules yet. Rules proposed from Dev runs will appear here.', 'empty'));
 }
 
-$('#create-form').addEventListener('submit', (event) => {
+$('#create-form')?.addEventListener('submit', (event) => {
   event.preventDefault();
   const form = event.currentTarget;
   action(form.querySelector('button'), 'Creating the run…', async () => {
@@ -195,20 +228,23 @@ $('#create-form').addEventListener('submit', (event) => {
       iteration_budget: Number(fields.iteration_budget), gpu_time_budget_seconds: Number(fields.gpu_time_budget_seconds),
       playbook_rule_ids: fields.playbook_rule_ids.split(',').map((id) => id.trim()).filter(Boolean),
     });
-    renderRun(data); status(`Created ${data.run_id}. Submit a candidate next.`);
-    $('#workspace').scrollIntoView();
+    location.assign(runUrl('candidates', data.run_id));
   });
 });
 
-$('#open-form').addEventListener('submit', (event) => {
+$('#open-form')?.addEventListener('submit', (event) => {
   event.preventDefault();
   action(event.currentTarget.querySelector('button'), 'Opening run…', async () => {
-    renderRun(await api(`/runs/${encodeURIComponent($('#run-id').value.trim())}`));
-    status('Run loaded from the ledger.');
+    const id = $('#run-id').value.trim();
+    if (page === 'replay') location.assign(runUrl('replay', id));
+    else {
+      const existing = await api(`/runs/${encodeURIComponent(id)}`);
+      location.assign(runUrl('candidates', existing.run_id));
+    }
   });
 });
 
-$('#candidate-form').addEventListener('submit', (event) => {
+$('#candidate-form')?.addEventListener('submit', (event) => {
   event.preventDefault();
   const form = event.currentTarget;
   action(form.querySelector('button'), 'Submitting candidate and checking the pre-compile gate…', async () => {
@@ -219,7 +255,7 @@ $('#candidate-form').addEventListener('submit', (event) => {
   });
 });
 
-$('#approval-form').addEventListener('submit', (event) => {
+$('#approval-form')?.addEventListener('submit', (event) => {
   event.preventDefault();
   const form = event.currentTarget;
   action(form.querySelector('button'), 'Recording reviewer decision…', async () => {
@@ -231,7 +267,7 @@ $('#approval-form').addEventListener('submit', (event) => {
   });
 });
 
-$('#generate-candidates').addEventListener('click', () => action($('#generate-candidates'), 'Generating three Triton candidates with Agnes 3.0 Flash. This may take a few minutes…', async () => {
+$('#generate-candidates')?.addEventListener('click', () => action($('#generate-candidates'), 'Generating three Triton candidates with Agnes 3.0 Flash. This may take a few minutes…', async () => {
   const round = nextRound();
   let generated;
   try { generated = await api(`${runPath()}/generate`, { round_index: round }); }
@@ -241,11 +277,45 @@ $('#generate-candidates').addEventListener('click', () => action($('#generate-ca
   status(`Generated three candidates; ${passed} passed the pre-compile gate. Inspect their source, then evaluate a passing candidate on GPU.`);
 }));
 
-$('#connection-refresh').addEventListener('click', () => action($('#connection-refresh'), 'Checking connection…', async () => { await checkConnection(); status('Connection check complete.'); }));
-$('#refresh-run').addEventListener('click', () => action($('#refresh-run'), 'Refreshing run…', async () => { await refreshRun(); status('Run refreshed.'); }));
-$('#load-replay').addEventListener('click', () => action($('#load-replay'), 'Loading recorded evidence…', async () => { renderEvents((await api(`${runPath()}/replay`)).events); status('Replay loaded. No GPU work was rerun.'); }));
-$('#load-playbook').addEventListener('click', () => action($('#load-playbook'), 'Loading Playbook…', async () => { await loadPlaybook(); status('Playbook refreshed.'); }));
-
-await Promise.allSettled([checkConnection(), loadPlaybook().catch((error) => { $('#rules').textContent = error.message; })]);
 const initialRun = new URL(location.href).searchParams.get('run');
-if (initialRun) await action($('#refresh-run'), 'Opening linked run…', async () => { renderRun(await api(`/runs/${encodeURIComponent(initialRun)}`)); status('Run loaded from the ledger.'); });
+$('#refresh-run')?.addEventListener('click', () => action($('#refresh-run'), 'Refreshing run…', refreshRun));
+
+async function loadReplay() {
+  const data = await api(`/runs/${encodeURIComponent(initialRun)}/replay`);
+  renderEvents(data.events);
+  status('Replay loaded.');
+}
+
+$('#load-replay')?.addEventListener('click', () => action($('#load-replay'), 'Loading recorded evidence…', loadReplay));
+$('#load-playbook')?.addEventListener('click', () => action($('#load-playbook'), 'Loading Playbook…', loadPlaybook));
+$('#evaluate-all')?.addEventListener('click', () => action($('#evaluate-all'), 'Starting GPU comparisons…', async () => {
+  const eligible = run.candidates.filter(candidate => candidate.gate?.passed && !candidate.evaluations?.length);
+  let failures = 0;
+  for (const [index, candidate] of eligible.entries()) {
+    status(`Evaluating candidate ${index + 1} of ${eligible.length} on GPU. Keep this page open.`);
+    try { await evaluateCandidate(candidate); }
+    catch { failures += 1; }
+    await refreshRun();
+  }
+  status(failures ? `${failures} evaluation requests failed. See recorded results below or retry a candidate.` : 'GPU comparisons recorded. Review the results below.', Boolean(failures));
+}));
+
+if (page === 'playbook') {
+  try { await loadPlaybook(); } catch (error) { $('#rules').textContent = error.message; }
+}
+if (page === 'replay' && initialRun) {
+  $('#run-id').value = initialRun;
+  $('#load-replay').disabled = false;
+  await action($('#load-replay'), 'Loading recorded evidence…', loadReplay);
+}
+if (page === 'candidates' || isEvaluation) {
+  if (!initialRun) status('Choose a run from My runs to continue.');
+  else {
+    const open = action($('#refresh-run'), 'Opening run…', async () => {
+      renderRun(await api(`/runs/${encodeURIComponent(initialRun)}`));
+      status('');
+    });
+    if (page === 'candidates') await Promise.all([open, checkGeneration()]);
+    else await open;
+  }
+}

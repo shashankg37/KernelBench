@@ -1,5 +1,5 @@
 const $ = s => document.querySelector(s);
-const isRuns = document.body.dataset.page === 'My Runs';
+const isRuns = document.body.dataset.page === 'runs';
 let overview, filter = 'all', sort = 'recent', busy = false;
 const node = (tag,text,cls) => { const el=document.createElement(tag); if(text!==undefined) el.textContent=text; if(cls) el.className=cls; return el; };
 const set = (id,text) => { const el=document.getElementById(id); if(el) el.textContent=text; };
@@ -8,7 +8,7 @@ const date = value => new Date(value).toLocaleString('en-IN',{timeZone:'Asia/Kol
 const speed = value => Number.isFinite(value)?`${value.toFixed(2)}×`:'—';
 const attention = r => ['failed','rejected','revision_requested','failed_verification'].includes(r.status)||(r.status==='evaluated'&&!r.verified_kernels);
 const matches = (r,f) => f==='all'||(f==='verified'?r.verified_kernels>0:f==='attention'?attention(r):r.status===f);
-function openLink(run){ const a=node('a',undefined,'row-open'); a.href=`/workbench/studio.html?run=${encodeURIComponent(run.run_id)}`; a.setAttribute('aria-label',`Open ${run.operator_id} run ${run.run_id}`); a.append(icon('arrow')); return a; }
+function openLink(run){ const a=node('a',undefined,'row-open'); a.href=`/workbench/candidates.html?run=${encodeURIComponent(run.run_id)}`; a.setAttribute('aria-label',`Open ${run.operator_id} run ${run.run_id}`); a.append(icon('arrow')); return a; }
 function renderRuns(){
  if(!overview)return;
  const query=($('#run-search')?.value||'').trim().toLowerCase();
@@ -16,7 +16,7 @@ function renderRuns(){
  matching.sort((a,b)=>sort==='speedup'?(b.best_speedup??-1)-(a.best_speedup??-1):sort==='oldest'?a.updated_at.localeCompare(b.updated_at):b.updated_at.localeCompare(a.updated_at));
  const rows=isRuns?matching:matching.slice(0,6),body=$('#run-rows'); body.replaceChildren();
  for(const run of rows){
-  const tr=node('tr'),operator=node('td'),link=node('a',run.operator_id); link.href=`/workbench/studio.html?run=${encodeURIComponent(run.run_id)}`; operator.append(link,node('span',run.run_id.slice(0,14),'run-id'));
+  const tr=node('tr'),operator=node('td'),link=node('a',run.operator_id); link.href=`/workbench/candidates.html?run=${encodeURIComponent(run.run_id)}`; operator.append(link,node('span',run.run_id.slice(0,14),'run-id'));
   const state=node('td'),label=run.approved?'Approved':run.verified_kernels?'Verified':attention(run)?'Needs attention':({created:'Created',candidate_submitted:'Candidates ready'}[run.status]||run.status.replaceAll('_',' '));
   state.append(node('span',label,`badge ${run.approved||run.verified_kernels?'success':attention(run)?'warning':'purple'}`));
   const action=node('td'); action.append(openLink(run));
