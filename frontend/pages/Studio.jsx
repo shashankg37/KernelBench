@@ -55,7 +55,7 @@ export default function Studio({ initial }) {
       <nav className={"activity-rail"} aria-label={"Workspace tools"}>
         <button className={"active"} title={"Explorer"} aria-label={"Explorer"}>{"▣"}</button>
         <button id="rail-search" onClick={() => { setExpanded(true); setFindFile(true); }} title={"Find files"} aria-label={"Find files"}>{"⌕"}</button>
-        <a href={"/workbench/setup.html"} title={"Run setup"} aria-label={"Run setup"}>{"⌘"}</a>
+        <a href={"/workbench/setup"} title={"Run setup"} aria-label={"Run setup"}>{"⌘"}</a>
         <a href={"/workbench/"} title={"Dashboard"} aria-label={"Dashboard"}>{"⌂"}</a>
         <span className={"rail-spacer"} />
         <a href={"/workbench/"} title={"Run console"} aria-label={"Run console"}>{"⚙"}</a>
@@ -88,7 +88,7 @@ export default function Studio({ initial }) {
           </button>
         </div>
         <div className={"explorer-footer"}>
-          <a href={"/workbench/setup.html"}>{"＋ New run"}</a>
+          <a href={"/workbench/setup"}>{"＋ New run"}</a>
         </div>
       </aside>
       <main className={"ide-main"}>

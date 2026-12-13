@@ -68,8 +68,9 @@ class BridgeTest(unittest.TestCase):
         with urlopen(self.url + '/workbench/?run=run-example') as response:
             self.assertIn(b'id="recent-activity"', response.read())
         with urlopen(self.url + '/workbench/candidates.html?run=run-example') as response:
+            self.assertEqual(response.geturl(), self.url + '/workbench/candidates?run=run-example')
             self.assertIn(b'Candidates &amp; review', response.read())
-        with urlopen(self.url + '/workbench/evaluation.html?run=run-example') as response:
+        with urlopen(self.url + '/workbench/evaluation?run=run-example') as response:
             self.assertIn(b'Evaluation &amp; benchmarks', response.read())
         for path in ['/server.py', '/.git/config', '/workbench/../.git/config', '/tests/test_bridge.py', '/_astro/']:
             with self.assertRaises(HTTPError) as result:

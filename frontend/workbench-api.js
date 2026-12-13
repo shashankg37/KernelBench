@@ -1,4 +1,4 @@
-export const runUrl = (page, id) => `/workbench/${page}.html?run=${encodeURIComponent(id)}`;
+export const runUrl = (page, id) => `/workbench/${page}?run=${encodeURIComponent(id)}`;
 export const runPath = id => `/runs/${encodeURIComponent(id)}`;
 export const pretty = value => JSON.stringify(value, null, 2);
 

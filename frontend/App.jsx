@@ -77,7 +77,7 @@ function Sidebar({ page, activeRun }) {
       </a>
       <nav aria-label="Workbench">
         {Object.entries(pages).filter(([, entry]) => entry.label).map(([id, entry]) => {
-          const path = id === 'home' ? '/workbench/' : '/' + entry.url;
+          const path = id === 'home' ? '/workbench/' : '/' + entry.url.replace(/\.html$/, '');
           const query = entry.run && runId ? '?run=' + encodeURIComponent(runId) : '';
           return (
             <a key={id} href={path + query} title={entry.label} aria-label={entry.label}
@@ -106,7 +106,7 @@ export default function App({ page }) {
     const destination = page === 'home' ? legacy[location.hash] || (runId && 'candidates')
       : page === 'overview' && location.hash === '#runs' ? 'runs' : null;
     if (destination) {
-      location.replace(runId ? runUrl(destination, runId) : '/workbench/' + destination + '.html');
+      location.replace(runId ? runUrl(destination, runId) : '/workbench/' + destination);
       return;
     }
     const timer = setTimeout(() => setShowSkeleton(true), skeletonDelay);

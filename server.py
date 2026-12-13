@@ -11,6 +11,12 @@ from urllib.parse import unquote, urlsplit
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent
+WORKBENCH_PAGES = frozenset(
+    f"/workbench/{page}" for page in (
+        "setup", "dashboard", "runs", "studio", "candidates", "evaluation", "replay", "playbook"
+    )
+)
+WORKBENCH_HOME_ALIASES = {"/workbench", "/workbench/index", "/workbench/index.html"}
 
 
 class LocalServer(ThreadingHTTPServer):
@@ -30,7 +36,18 @@ class FrontendHandler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path.startswith("/api/"):
             return self.proxy()
-        path = unquote(urlsplit(self.path).path)
+        url = urlsplit(self.path)
+        path = unquote(url.path)
+        clean_path = path.removesuffix(".html")
+        if path in WORKBENCH_HOME_ALIASES or (clean_path != path and clean_path in WORKBENCH_PAGES):
+            target = "/workbench/" if path in WORKBENCH_HOME_ALIASES else clean_path
+            self.send_response(308)
+            self.send_header("Location", target + (f"?{url.query}" if url.query else ""))
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if path in WORKBENCH_PAGES:
+            self.path = path + ".html"
         allowed = {"/", "/index.html", "/site.js", "/styles.css", "/kernelbench-logo.svg",
                    "/kernelbench-overrides.css", "/nav-menu.txt", "/nav-menu-mobile.txt"}
         folders = ("/_astro/", "/favicon/", "/media/", "/reference-media/", "/sign-in/", "/workbench/")

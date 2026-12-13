@@ -12,7 +12,7 @@ export default function Runs({ initial }) {
           <h1>{"My Runs"}</h1>
           <p>{"Your complete optimization history, from first input to approval."}</p>
         </div>
-        <a className={"primary"} href={"/workbench/setup.html"}>
+        <a className={"primary"} href={"/workbench/setup"}>
           <svg aria-hidden={"true"}>
             <use href={"/workbench/dashboard-icons.svg#plus"} />
           </svg>

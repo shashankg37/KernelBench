@@ -4,9 +4,9 @@ export default function Home({ initial }) {
   const runs = initial.overview?.runs ?? [];
   return <main id="main">
     <div className="heading"><div><h1>Workbench</h1><p>Start an optimization or pick up a recent run.</p></div></div>
-    <a className="flow-primary" href="/workbench/setup.html">New optimization →</a>
+    <a className="flow-primary" href="/workbench/setup">New optimization →</a>
     <section id="history">
-      <div className="section-heading"><h2>Activity</h2><a href="/workbench/runs.html">View all runs →</a></div>
+      <div className="section-heading"><h2>Activity</h2><a href="/workbench/runs">View all runs →</a></div>
       <div id="recent-activity" aria-live="polite">
         {initial.error ? <p>Run history is unavailable. {initial.error}</p>
           : initial.loading ? <p>Loading run history…</p>

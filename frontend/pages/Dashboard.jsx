@@ -25,7 +25,7 @@ export default function Dashboard({ initial }) {
           <h1>{"Optimization overview"}</h1>
           <p>{"Every experiment, verified kernel, and improvement. One clear view."}</p>
         </div>
-        <a className={"primary"} href={"/workbench/setup.html"}>
+        <a className={"primary"} href={"/workbench/setup"}>
           <svg aria-hidden={"true"}>
             <use href={"/workbench/dashboard-icons.svg#plus"} />
           </svg>
@@ -113,7 +113,7 @@ export default function Dashboard({ initial }) {
           </div>
           <div className={"panel-footer"}>
             <span id="activity-count" role="status">{overview && `Showing ${rows.length} of ${overview.total_runs} runs`}</span>
-            <a href={"/workbench/runs.html"}>{"View all optimization runs →"}</a>
+            <a href={"/workbench/runs"}>{"View all optimization runs →"}</a>
           </div>
         </section>
         <aside className={"support-column"}>
@@ -167,7 +167,7 @@ export default function Dashboard({ initial }) {
             <div id={"playbook-rules"} className={"playbook-content"}>{data.loading ? 'Loading Playbook…' : !overview ? 'Playbook data unavailable.' : overview.latest_rules.length
               ? overview.latest_rules.map(rule => <div className="rule" key={rule.rule_id}><strong>{rule.pattern}</strong><p>{rule.applies_when}</p><span className="badge">{rule.status}</span></div>)
               : <div className="playbook-empty"><strong>The next improvement starts here.</strong><span>No Playbook rules yet. Validated lessons from optimization runs will appear here.</span></div>}</div>
-            <a className={"panel-link"} href={"/workbench/playbook.html"}>{"Open Playbook →"}</a>
+            <a className={"panel-link"} href={"/workbench/playbook"}>{"Open Playbook →"}</a>
           </section>
         </aside>
       </div>
