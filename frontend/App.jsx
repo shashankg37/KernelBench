@@ -9,17 +9,18 @@ import Runs from './pages/Runs';
 import Setup from './pages/Setup';
 import SignIn from './pages/SignIn';
 import Studio from './pages/Studio';
+import { api, loadPage, runUrl } from './workbench-api';
 
 export const pages = {
-  home: { url: 'workbench/index.html', View: Home, script: 'home.js', label: 'Home', icon: '⌂' },
-  setup: { url: 'workbench/setup.html', View: Setup, script: 'workbench.js', label: 'New optimization', icon: '+' },
-  overview: { url: 'workbench/dashboard.html', View: Dashboard, script: 'dashboard.js', label: 'Overview', icon: '▥' },
-  runs: { url: 'workbench/runs.html', View: Runs, script: 'dashboard.js', label: 'My runs', icon: '▤' },
-  workspace: { url: 'workbench/studio.html', View: Studio, script: 'studio.js', label: 'Workspace', icon: '▦', run: true },
-  candidates: { url: 'workbench/candidates.html', View: Candidates, script: 'workbench.js', label: 'Candidates & review', icon: '◇', run: true },
-  evaluation: { url: 'workbench/evaluation.html', View: Evaluation, script: 'workbench.js', label: 'Evaluation & benchmarks', icon: '↗', run: true },
-  replay: { url: 'workbench/replay.html', View: Replay, script: 'workbench.js', label: 'Replay the evidence', icon: '↺', run: true },
-  playbook: { url: 'workbench/playbook.html', View: Playbook, script: 'workbench.js', label: 'Playbook', icon: '▧' },
+  home: { url: 'workbench/index.html', View: Home, label: 'Home', icon: '⌂' },
+  setup: { url: 'workbench/setup.html', View: Setup, label: 'New optimization', icon: '+' },
+  overview: { url: 'workbench/dashboard.html', View: Dashboard, label: 'Overview', icon: '▥' },
+  runs: { url: 'workbench/runs.html', View: Runs, label: 'My runs', icon: '▤' },
+  workspace: { url: 'workbench/studio.html', View: Studio, label: 'Workspace', icon: '▦', run: true },
+  candidates: { url: 'workbench/candidates.html', View: Candidates, label: 'Candidates & review', icon: '◇', run: true },
+  evaluation: { url: 'workbench/evaluation.html', View: Evaluation, label: 'Evaluation & benchmarks', icon: '↗', run: true },
+  replay: { url: 'workbench/replay.html', View: Replay, label: 'Replay the evidence', icon: '↺', run: true },
+  playbook: { url: 'workbench/playbook.html', View: Playbook, label: 'Playbook', icon: '▧' },
   signin: { url: 'sign-in/index.html', View: SignIn },
 };
 
@@ -56,7 +57,7 @@ function SignOut() {
   }}>Sign out</button>;
 }
 
-function Sidebar({ page }) {
+function Sidebar({ page, activeRun }) {
   const [runId, setRunId] = useState(null);
   useEffect(() => {
     function remember(id) {
@@ -64,13 +65,10 @@ function Sidebar({ page }) {
       try { sessionStorage.setItem(activeRunKey, id); } catch {}
     }
 
-    let initial = new URLSearchParams(location.search).get('run');
+    let initial = activeRun;
     try { initial ||= sessionStorage.getItem(activeRunKey); } catch {}
     if (initial) remember(initial);
-    const onRun = event => remember(event.detail);
-    document.addEventListener('kernelbench:run', onRun);
-    return () => document.removeEventListener('kernelbench:run', onRun);
-  }, []);
+  }, [activeRun]);
 
   return (
     <aside className="workbench-sidebar">
@@ -97,37 +95,38 @@ function Sidebar({ page }) {
 }
 
 export default function App({ page }) {
-  const { View, script } = pages[page];
+  const { View } = pages[page];
+  const [initial, setInitial] = useState({ loading: true });
   const [showSkeleton, setShowSkeleton] = useState(false);
   useEffect(() => {
-    if (!script) return;
+    if (page === 'signin') return;
     let active = true;
+    const runId = new URLSearchParams(location.search).get('run');
+    const legacy = { '#setup': 'setup', '#workspace': 'candidates', '#replay': 'replay', '#playbook': 'playbook' };
+    const destination = page === 'home' ? legacy[location.hash] || (runId && 'candidates')
+      : page === 'overview' && location.hash === '#runs' ? 'runs' : null;
+    if (destination) {
+      location.replace(runId ? runUrl(destination, runId) : '/workbench/' + destination + '.html');
+      return;
+    }
     const timer = setTimeout(() => setShowSkeleton(true), skeletonDelay);
-    // The existing run controllers bind to the React-rendered forms and result containers.
-    fetch('/api/auth/me', { cache: 'no-store', signal: AbortSignal.timeout(15000) }).then(response => {
+    api('/auth/me').then(async () => {
       if (!active) return;
-      if (response.status === 401) {
-        location.replace('/sign-in/');
-        return;
-      }
-      if (!response.ok) throw new Error('Unable to verify your session.');
-      return import('/workbench/' + script + '?v=delayed-skeleton');
+      const data = await loadPage(page, runId);
+      if (active) setInitial({ ...data, runId, loading: false });
     }).catch(error => {
-      if (!active) return;
-      console.error(error);
-      const status = document.querySelector('#status, #api-status, #studio-connection');
-      if (status) status.textContent = 'Workbench controls could not load. Refresh to try again.';
+      if (active) setInitial({ error: error.message, runId, loading: false });
     }).finally(() => {
       clearTimeout(timer);
       if (active) setShowSkeleton(false);
     });
     return () => { active = false; clearTimeout(timer); };
-  }, [script]);
+  }, [page]);
 
   return <>
-    {page !== 'signin' && page !== 'workspace' && <Sidebar page={page} />}
-    {script && <PageSkeleton page={page} visible={showSkeleton} />}
-    <View />
+    {page !== 'signin' && page !== 'workspace' && <Sidebar page={page} activeRun={initial.runId} />}
+    {page !== 'signin' && <PageSkeleton page={page} visible={showSkeleton} />}
+    <View initial={initial} />
     {page === 'workspace' && <div className="workspace-signout"><SignOut /></div>}
   </>;
 }

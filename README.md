@@ -69,7 +69,7 @@ This foundation includes the single-run ledger/API/Colab T4 candidate evaluation
 
 The KernelBench landing page and sign-in preview are static files at the repository root. From the repository root, run `python -m http.server 4173` and open `http://127.0.0.1:4173/`. The sign-in page is a visual preview; provider authentication is not connected to the backend.
 
-Sign-in and the workbench use React. Edit their components in `frontend/` and run `npm ci` followed by `npm run build` to regenerate the HTML and `workbench/react-app.js`. The Python servers serve those generated files directly. Use `server.py` when workbench views need the backend API.
+Sign-in and all nine workbench pages use React for rendering, state, and interactions. Edit their components in `frontend/` and run `npm ci` followed by `npm run build` to regenerate the pre-rendered HTML and `workbench/react-app.js`. The `.html` routes are kept for bookmarks and deep links. The Python servers serve the generated files directly. Use `server.py` when workbench views need the backend API.
 
 ## Connected frontend and model generation
 

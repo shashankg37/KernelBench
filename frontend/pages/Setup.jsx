@@ -1,4 +1,38 @@
-export default function Setup() {
+import useAction from '../useAction';
+import { api, runPath, runUrl } from '../workbench-api';
+
+export default function Setup({ initial }) {
+  const action = useAction();
+  const disabled = initial.loading || !!initial.error || action.busy;
+  function openRun(event) {
+    event.preventDefault();
+    const id = new FormData(event.currentTarget).get('run_id').trim();
+    action.perform('Opening run…', async () => {
+      const run = await api(runPath(id));
+      location.assign(runUrl('candidates', run.run_id));
+    });
+  }
+  function createRun(event) {
+    event.preventDefault();
+    const fields = Object.fromEntries(new FormData(event.currentTarget));
+    action.perform('Creating the run…', async () => {
+      let shapes;
+      try { shapes = JSON.parse(fields.shapes); }
+      catch { throw new Error('Shapes must be JSON, for example [[1024], [32, 64]].'); }
+      if (!Array.isArray(shapes) || !shapes.length || shapes.length > 32 ||
+          !shapes.every(shape => Array.isArray(shape) && shape.length && shape.length <= 8 &&
+            shape.every(n => Number.isSafeInteger(n) && n > 0))) {
+        throw new Error('Provide 1–32 shapes with 1–8 positive integer dimensions each.');
+      }
+      const run = await api('/runs', {
+        ...fields, shapes: shapes.map(shape => ({ shape })),
+        iteration_budget: Number(fields.iteration_budget),
+        gpu_time_budget_seconds: Number(fields.gpu_time_budget_seconds),
+        playbook_rule_ids: fields.playbook_rule_ids.split(',').map(id => id.trim()).filter(Boolean),
+      });
+      location.assign(runUrl('candidates', run.run_id));
+    });
+  }
   return <>
     <main id={"main"}>
       <div className={"heading"}>
@@ -7,7 +41,7 @@ export default function Setup() {
           <p>{"Define a PyTorch baseline and configure your optimization run."}</p>
         </div>
       </div>
-      <p id={"status"} role={"status"} />
+      <p id="status" role="status" className={initial.error || action.error ? "error" : undefined}>{initial.error || action.message}</p>
       <section id={"setup"} className={"setup"}>
         <div className={"section-intro"}>
           <h2>{"Start with PyTorch"}</h2>
@@ -18,15 +52,15 @@ export default function Setup() {
             <code>{"kernel(x)"}</code>
             {" and are checked before GPU execution."}
           </p>
-          <form id={"open-form"}>
+          <form id="open-form" onSubmit={openRun}>
             <label htmlFor={"run-id"}>{"Open an existing run"}</label>
             <div className={"inline"}>
-              <input id={"run-id"} placeholder={"run-…"} required maxLength={"128"} />
-              <button>{"Open run"}</button>
+              <input name="run_id" id="run-id" placeholder={"run-…"} required maxLength={"128"} />
+              <button disabled={disabled}>Open run</button>
             </div>
           </form>
         </div>
-        <form id={"create-form"} className={"editor-form"}>
+        <form id="create-form" className="editor-form" onSubmit={createRun}>
           <div className={"fields"}>
             <label>
               {"Operator ID"}
@@ -71,7 +105,7 @@ export default function Setup() {
           </label>
           <div className={"form-footer"}>
             <span>{"Creates a ledger entry. GPU execution starts separately."}</span>
-            <button className={"primary"}>{"Create run"}</button>
+            <button className="primary" disabled={disabled}>Create run</button>
           </div>
         </form>
       </section>

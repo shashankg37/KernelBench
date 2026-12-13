@@ -1,4 +1,8 @@
-export default function Runs() {
+import { useOverview, OverviewStatus, RunTable, date } from './overview-data';
+
+export default function Runs({ initial }) {
+  const data = useOverview(initial, 'runs');
+  const { overview, rows, filter, setFilter, sort, setSort, query, setQuery } = data;
   return <>
     <a className={"skip-link"} href={"#main"}>{"Skip to content"}</a>
     <main id={"main"}>
@@ -15,15 +19,7 @@ export default function Runs() {
           {"New optimization"}
         </a>
       </div>
-      <div className={"system-strip"}>
-        <span id={"api-status"} role={"status"}>{"Connecting to optimization system…"}</span>
-        <button id={"refresh"} className={"quiet"}>
-          <svg aria-hidden={"true"}>
-            <use href={"/workbench/dashboard-icons.svg#refresh"} />
-          </svg>
-          {" Refresh"}
-        </button>
-      </div>
+      <OverviewStatus data={data} />
       <section className={"panel all-runs"}>
         <div className={"runs-toolbar"}>
           <label className={"search-field"}>
@@ -31,11 +27,11 @@ export default function Runs() {
               <use href={"/workbench/dashboard-icons.svg#search"} />
             </svg>
             <span className={"sr-only"}>{"Search runs"}</span>
-            <input id={"run-search"} type={"search"} placeholder={"Search operator or run ID"} />
+            <input value={query} onChange={event => setQuery(event.target.value)} id="run-search" type={"search"} placeholder={"Search operator or run ID"} />
           </label>
           <label>
             <span className={"sr-only"}>{"Filter status"}</span>
-            <select id={"run-status"}>
+            <select id="run-status" value={filter} onChange={event => setFilter(event.target.value)}>
               <option value={"all"}>{"All statuses"}</option>
               <option value={"approved"}>{"Approved"}</option>
               <option value={"verified"}>{"Verified"}</option>
@@ -46,42 +42,21 @@ export default function Runs() {
           </label>
           <label>
             <span className={"sr-only"}>{"Sort runs"}</span>
-            <select id={"run-sort"}>
+            <select id="run-sort" value={sort} onChange={event => setSort(event.target.value)}>
               <option value={"recent"}>{"Latest activity"}</option>
               <option value={"speedup"}>{"Best speedup"}</option>
               <option value={"oldest"}>{"Oldest first"}</option>
             </select>
           </label>
         </div>
-        <div className={"table-scroll"}>
-          <table>
-            <caption className={"sr-only"}>{"Optimization runs"}</caption>
-            <thead>
-              <tr>
-                <th>{"Operator / Run"}</th>
-                <th>{"Status"}</th>
-                <th>{"Candidates"}</th>
-                <th>{"Best speedup"}</th>
-                <th>{"Last activity"}</th>
-                <th>
-                  <span className={"sr-only"}>{"Open"}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody id={"run-rows"}>
-              <tr>
-                <td colSpan={"6"} className={"empty"}>{"Loading optimization activity…"}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <RunTable data={data} />
         <div className={"panel-footer"}>
-          <span id={"activity-count"} role={"status"} />
-          <button className={"quiet"} id={"clear-filters"}>{"Clear filters"}</button>
+          <span id="activity-count" role="status">{overview && `Showing ${rows.length} of ${overview.total_runs} runs`}</span>
+          <button className={"quiet"} id="clear-filters" onClick={() => { setQuery(""); setFilter("all"); setSort("recent"); }}>{"Clear filters"}</button>
         </div>
       </section>
       <footer className={"page-footer"}>
-        <span id={"last-updated"}>{"Waiting for system snapshot"}</span>
+        <span id={"last-updated"}>{overview ? 'Snapshot updated ' + date(overview.as_of) : 'Waiting for system snapshot'}</span>
         <span>{"KernelBench optimization system"}</span>
       </footer>
     </main>
