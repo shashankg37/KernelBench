@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import OptimizationAnimation from '../OptimizationAnimation';
 
 const preview = '';
-const providers = ['Email'];
+const providers = ['Email', 'GitHub', 'Google'];
 const mark = '/sign-in/mark.svg?v=kernel-mark';
 
 export default function SignIn() {
@@ -23,7 +24,7 @@ export default function SignIn() {
       setStatus(preview);
       setShowEmail(true);
     } else {
-      setStatus(method + ' sign-in is unavailable in this preview.');
+      setStatus(method + ' sign-in is coming soon. Please continue with email.');
     }
   }
 
@@ -39,11 +40,7 @@ export default function SignIn() {
         <aside aria-labelledby="intro-title" className="intro">
           <h2 id="intro-title">Optimize PyTorch operators<br />with verified GPU kernels.</h2>
           <p>Generate Triton candidates, verify their outputs, and benchmark passing kernels on real GPUs.</p>
-          <ul className="workflow">
-            <li>Compare outputs with PyTorch</li>
-            <li>Measure runtime against a baseline</li>
-            <li>Review the diff before approving</li>
-          </ul>
+          <OptimizationAnimation />
         </aside>
         <section aria-labelledby={showEmail ? 'email-title' : 'title'} className="auth">
           <div className="view">
@@ -92,9 +89,10 @@ export default function SignIn() {
                 <div className="providers">
                   {providers.map(method => (
                     <button key={method} ref={method === 'Email' ? emailButton : null}
-                      className={method === 'Email' ? 'primary' : undefined}
+                      className={method === 'Email' ? 'primary' : 'provider-mock'}
+                      aria-describedby={method === 'Email' ? undefined : 'auth-status'}
                       type="button" onClick={() => choose(method)}>
-                      <img alt="" src={`/sign-in/${method.toLowerCase()}.svg`} />{method}
+                      <img alt="" src={`/sign-in/${method.toLowerCase()}.svg`} />{method === 'Email' ? 'Email' : `Continue with ${method}`}
                     </button>
                   ))}
                 </div>

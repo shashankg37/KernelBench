@@ -13,7 +13,7 @@
   --line: #292929;
   --muted: #c8c8c8;
   --accent: #c078ff;
-  --gradient: linear-gradient(205deg, #bb8bff 8.49%, #75f6ff 91.51%);
+  --button-green: #7fee64;
 }
 
 * { box-sizing: border-box; }
@@ -47,12 +47,15 @@ main { min-height: calc(100svh - 56px); display: grid; align-items: center; just
 .mark { display: block; margin-bottom: 24px; }
 .auth h1, .auth h2 { font-size: 19px; line-height: 24px; font-weight: 600; letter-spacing: -.02em; }
 #methods, #email-form { width: 100%; }
-.providers { width: min(252px, 100%); display: grid; gap: 12px; margin: 24px auto 0; }
+.providers { width: 100%; display: grid; gap: 12px; margin: 24px auto 0; }
 button { min-height: 38px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 14px; border: 1px solid #333; border-radius: 100px; background: transparent; color: inherit; cursor: pointer; }
 button:hover { background: #191919; }
 button img { width: 18px; height: 18px; }
-.primary { min-height: 36px; background: var(--gradient); border-color: transparent; color: #080808; font-weight: 500; }
-.primary:hover { background: var(--gradient); filter: brightness(1.12); }
+.primary { min-height: 36px; background: var(--button-green); border-color: transparent; color: #080808; font-weight: 500; }
+.primary:hover { background: var(--button-green); filter: brightness(1.12); }
+.providers button { min-height: 44px; }
+.provider-mock { background: #121710; border-color: #252b23; color: #e3e5e1; font-weight: 500; }
+.provider-mock:hover { background: #1b2218; border-color: #394532; }
 .status { min-height: 48px; display: grid; place-items: center; margin-top: 12px; color: var(--muted); font-size: 12px; }
 .home { margin-top: 4px; }
 .home a { text-decoration: none; }
@@ -74,3 +77,28 @@ button img { width: 18px; height: 18px; }
 @media (prefers-reduced-motion: reduce) {
   .logo-track { animation: none; }
 }
+
+/* Reference stage keeps its original 699 x 540 coordinate system. */
+.intro { padding: 40px 32px; }
+.intro h2 { font-size: clamp(28px, 3vw, 38px); }
+.signin-compute { width: min(100%, 440px); margin: 20px auto 0; }
+.signin-compute-flow {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 699 / 540;
+  overflow: hidden;
+  border-radius: 7px;
+  background: #10130f;
+  font-family: Consolas, 'Courier New', monospace;
+}
+.signin-compute-flow .stage-inner {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 699px;
+  height: 540px;
+  transform-origin: 0 0;
+}
+.signin-compute-flow canvas { position: absolute; inset: 0; width: 699px; height: 540px; pointer-events: none; }
+.signin-compute-flow .flow-text { position: absolute; inset: 0; pointer-events: none; }
+.signin-compute-flow .flow-text span { position: absolute; color: transparent; transform: translateY(-50%); white-space: pre; }
+.signin-compute figcaption { margin-top: 8px; font-size: 12px; color: #a9b7a9; }

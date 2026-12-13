@@ -25,6 +25,17 @@ export const pages = {
 };
 
 const activeRunKey = 'kernelbench-active-run';
+const navigationOrder = [
+  'home',
+  'overview',
+  'runs',
+  'setup',
+  'candidates',
+  'evaluation',
+  'workspace',
+  'replay',
+  'playbook',
+];
 const skeletonDelay = 400;
 
 function PageSkeleton({ page, visible }) {
@@ -76,7 +87,8 @@ function Sidebar({ page, activeRun }) {
         <img src="/kernelbench-logo.svg?v=kernel-mark" alt="KernelBench" />
       </a>
       <nav aria-label="Workbench">
-        {Object.entries(pages).filter(([, entry]) => entry.label).map(([id, entry]) => {
+        {navigationOrder.map(id => {
+          const entry = pages[id];
           const path = id === 'home' ? '/workbench/' : '/' + entry.url.replace(/\.html$/, '');
           const query = entry.run && runId ? '?run=' + encodeURIComponent(runId) : '';
           return (
