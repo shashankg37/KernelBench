@@ -12,7 +12,7 @@ Activate from the project workspace with:
 node /path/to/agnes-harness/agnes.mjs dev .agh/plugins/optimization
 ```
 
-Select provider `kernelbench.optimization` as the loop in the Agnes Harness profile. The planner produces the validated run specification and refinement strategies; the Flash child agent writes three candidates per round; Python applies the pre-compile gate and the Colab T4 runner verifies/benchmarks them. Review and approval stay separate from optimization.
+Select provider `kernelbench.optimization` as the loop in the Agnes Harness profile. The planner produces the validated run specification and refinement strategies; the Flash child agent writes three candidates per round; Python applies the pre-compile gate and the Colab T4 runner verifies/benchmarks them. When `KERNELBENCH_SYS1_ENABLED=true` and a granted `AGNES_SYS1_ROUTE` is configured, the loop calls Sys1 after verification and asks it to rank only candidates that passed the deterministic source gate and GPU correctness checks. The prompt includes measured timing and error evidence. Sys1 cannot change verification outcomes. If the call is unavailable or invalid, the loop records a measured-speedup fallback ordering. Review and approval stay separate from optimization.
 
 The packaged Harness skill is at `skills/kernelbench-optimization/SKILL.md`. It documents execution boundaries, evidence requirements, and the Dev/held-out split. The package manifest is `agnes.plugin.json`.
 

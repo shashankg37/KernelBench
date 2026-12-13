@@ -60,6 +60,7 @@ Configures model access, the selected GPU execution backend, database location, 
 | CUR-13 | Held-out Playbook validation | Paired control and Playbook runs must be held-out, match on the same operator and settings, and use distinct held-out operators across pairs. Validation records metrics and an activation decision. | Implemented, user-orchestrated |
 | CUR-14 | Readiness and configuration | Readiness reports model/backend configuration and backend-specific setup state. Secrets are omitted from readiness responses. | Implemented |
 | CUR-15 | Workbench views | The web workbench supports setup, candidates, evaluation evidence, approval, replay, run listing, Playbook inspection and a Studio-style run view. | Implemented |
+| CUR-16 | Post-verification ranking in Agnes Harness | When enabled and configured, Agnes Sys1 ranks candidates only after the deterministic source gate and GPU verification. Only candidates passing correctness are sent for ranking; measured GPU evidence accompanies their source. Decisions are stored in the ledger and displayed in candidate review. | Implemented, optional |
 
 ## 6. GPU evaluation contract
 
@@ -94,13 +95,13 @@ Run-level GPU, driver, CUDA, PyTorch and Triton metadata are returned by evaluat
 
 The following are not represented as shipped capabilities in this current-state document:
 
-1. **Automated autonomous optimization loop.** The build supports multiple rounds and stores planner output, but it does not automatically orchestrate all ranking, next-action selection, planner invocation, refinement and stopping decisions end to end.
+1. **Standalone UI optimization loop.** The Agnes Harness extension runs plan, generate, gate, evaluate, rank, refine and finish stages. The standalone workbench UI generates and evaluates candidates but does not run this complete autonomous loop.
 2. **Strict budget enforcement.** Iteration budget is enforced for generation. GPU-time budget is recorded in the run specification but is not a demonstrated cumulative stop mechanism across all evaluations. No-improvement stopping is not automated.
 3. **Frozen benchmark suite and experiment runner.** A repeatable built-in suite of frozen Dev and sealed held-out operators, seeds and shapes is not currently delivered as an automated evaluation campaign.
 4. **Baseline study matrix.** Single-shot and best-of-N equal-budget comparison reports, gate ablations, model-role bake-offs and automatic held-out learning-curve reports are not complete product workflows.
 5. **Verifier soundness suite.** Evaluation checks are implemented, but the complete PRD suite of deliberately wrong kernels and its stated 100% acceptance result have not been established as a maintained, comprehensive deliverable.
 6. **Parallel generation.** The service requests a batch of three candidates; it does not promise parallel model requests.
-7. **Candidate ranking and refinement policy.** Sys1 scoring can be configured in the broader integration, but the current product does not provide a fully automated, always-present ranked optimization loop with rule-based fallback decisions at every stage.
+7. **Standalone UI Sys1 ranking.** The standalone workbench UI does not call Sys1; it orders verified candidates by measured speedup. Post-verification Sys1 ranking is available in the Agnes Harness loop when enabled and configured.
 8. **Compile and resource telemetry.** Structured compile errors and evaluator failures are returned, but compile time, gate compile-time savings, GPU-time accounting, and full OOM/timeout feedback routing into an autonomous planner are incomplete.
 9. **Force-run workflow from the UI.** Candidates remain visible in the ledger when rejected, but a polished force-run control and its policy workflow are not established as a complete UI feature.
 10. **Export and reports.** Downloadable run JSON and Markdown reports are not a completed end-user workflow.
@@ -108,6 +109,8 @@ The following are not represented as shipped capabilities in this current-state 
 12. **Trace feedback Layer B.** MCP-based trace ingestion, failure clustering and verified fixes for external AI agents remain roadmap work.
 
 These items are candidates for future scope. Their order and acceptance criteria should be agreed separately; the original target PRD remains the source for the broader vision.
+
+Candidate ranking is available in the Agnes Harness optimization loop when Sys1 is enabled and its side-call route is configured. Only GPU-verified passing candidates are sent to Sys1. If Sys1 is unavailable or returns invalid output, the loop records a deterministic fallback ordered by measured median speedup. The standalone workbench path remains independent and uses the measured-speedup ordering.
 
 ## 10. Current product acceptance criteria
 

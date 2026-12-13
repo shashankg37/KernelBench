@@ -88,6 +88,8 @@ body[data-page] .setup { grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
 .baseline, .generation, .candidate-list, .review, .next-step { margin-bottom: 22px; }
 .baseline details { margin-top: 12px; }
 .candidate-list { display: grid; gap: 12px; }
+.candidate .sys1-rank { color: #a2efa0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.candidate .sys1-reason { color: var(--muted); font-size: 12px; }
 .flow-card #candidate-form { padding-top: 14px; }
 .next-step { display: flex; justify-content: flex-end; margin-top: 22px; }
 body[data-page="overview"], body[data-page="runs"] { --purple: var(--accent); }

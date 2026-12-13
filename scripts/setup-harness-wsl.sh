@@ -26,12 +26,7 @@ if [[ "${1:-}" == run ]]; then
     "$node_bin" "$harness_root/agnes.mjs" daemon stop
     "$node_bin" "$harness_root/agnes.mjs" daemon start --workspace "$repo_root"
   fi
-  dev_plugin_dir="$(mktemp -d "$repo_root/.agh/plugins/.kernelbench-optimization-dev.XXXXXX")"
-  trap 'rm -rf -- "$dev_plugin_dir"' EXIT INT TERM
-  tar --exclude='./node_modules' --exclude='./dist' -cf - -C "$repo_root/.agh/plugins/optimization" . | tar -xf - -C "$dev_plugin_dir"
-  relative_plugin_dir="${dev_plugin_dir#"$repo_root/"}"
-  cd "$repo_root"
-  "$node_bin" "$harness_root/agnes.mjs" dev "$relative_plugin_dir"
+  "$node_bin" "$harness_root/agnes.mjs" dev "$repo_root/.agh/plugins/optimization"
   exit $?
 fi
 
