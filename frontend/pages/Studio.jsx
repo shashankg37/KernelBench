@@ -1,3 +1,4 @@
+import CodeEditor from '../CodeEditor';
 import { useEffect, useRef, useState } from 'react';
 import useAction from '../useAction';
 import { api, pretty, runPath, runUrl } from '../workbench-api';
@@ -111,11 +112,8 @@ export default function Studio({ initial }) {
           {" "}
           <span id="breadcrumb-file">{name}</span>
         </div>
-        <div className={"editor-surface"}>
-          <div id="line-numbers" className="line-numbers" aria-hidden="true">{source.split("\n").map((_, index) => index + 1).join("\n")}</div>
-          <pre id={"code-view"} tabIndex={"0"}>
-            <code>{source}</code>
-          </pre>
+        <div className="editor-surface studio-monaco">
+          <CodeEditor key={file} value={source} label={name} language={name.endsWith('.json') ? 'json' : name.endsWith('.log') ? 'plaintext' : 'python'} readOnly height="100%" />
         </div>
         <section className={"terminal"} aria-label={"Run terminal"}>
           <div className={"terminal-tabs"}>

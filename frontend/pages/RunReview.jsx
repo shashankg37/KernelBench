@@ -1,3 +1,5 @@
+import BenchmarkCharts from '../BenchmarkCharts';
+import CodeEditor from '../CodeEditor';
 import { useRef, useState } from 'react';
 import useAction from '../useAction';
 import { api, pretty, runPath, runUrl } from '../workbench-api';
@@ -40,7 +42,7 @@ function CandidateCard({ candidate, evaluation, best, approval, busy, evaluate, 
     <p>{latest ? 'Latest evaluation: ' + latest.status.replaceAll('_', ' ') : passed ? 'Awaiting GPU evaluation.' : 'Excluded from GPU evaluation by the pre-compile gate.'}</p>
     {reason && <p className="gate-fail">{diagnostic?.trim() || reason.split('\n')[0].slice(0, 230)}</p>}
     {evaluation && !!latest?.results?.length && <Benchmarks results={latest.results} />}
-    {evaluation && <details><summary>Candidate code &amp; evidence</summary><pre>{candidate.code}</pre><pre>{pretty(latest ?? {})}</pre></details>}
+    {evaluation && <details><summary>Candidate code &amp; evidence</summary><CodeEditor value={candidate.code} readOnly label={`Source for ${id}`} /><pre>{pretty(latest ?? {})}</pre></details>}
     <button type="button" aria-label={`Evaluate on GPU: ${id}`} disabled={busy || !passed} onClick={() => evaluate(candidate)}>Evaluate on GPU</button>
   </div>;
   return <article className="candidate" data-candidate-id={id}>
@@ -54,7 +56,7 @@ function CandidateCard({ candidate, evaluation, best, approval, busy, evaluate, 
             onClick={event => review(id, decision, event.currentTarget)}>{label}</button>)}</div>
         {!canApprove(candidate) && <p>Approval requires a passed GPU evaluation and median speedup above 1×.</p>}
       </div>
-    </> : <>{intro}<pre className="candidate-source" tabIndex={0} aria-label={`Source for ${id}`}><code>{candidate.code}</code></pre>{evidence}</>}
+    </> : <>{intro}<CodeEditor value={candidate.code} readOnly label={`Source for ${id}`} height={320} />{evidence}</>}
   </article>;
 }
 
@@ -110,6 +112,7 @@ export default function RunReview({ initial, evaluation = false }) {
     event.preventDefault();
     const fields = Object.fromEntries(new FormData(event.currentTarget));
     action.perform('Submitting candidate and checking the pre-compile gate…', async () => {
+      if (!fields.code.trim() || fields.code.length > 100000) throw new Error('Provide candidate code between 1 and 100,000 characters.');
       await api(path + '/candidates', { ...fields, round_index: Number(fields.round_index) });
       await refresh();
       return 'Candidate recorded. Inspect the gate result before evaluating.';
@@ -149,11 +152,12 @@ export default function RunReview({ initial, evaluation = false }) {
         {run && <div id="run-content">
           <article className="flow-card baseline"><h2>PyTorch baseline</h2>
             <p id="baseline-meta">{run.spec.dtype.toUpperCase()} · {run.spec.shapes.map(item => item.shape.join(' × ')).join(', ')}</p>
-            <details><summary>Reference source</summary><pre id="baseline-code">{run.spec.reference_code}</pre></details>
+            <details><summary>Reference source</summary><CodeEditor value={run.spec.reference_code} readOnly label="PyTorch baseline source" /></details>
           </article>
           {evaluation ? <>
             <div className="section-heading"><h2>GPU comparison</h2><button id="evaluate-all" disabled={action.busy || !eligible.length} onClick={evaluateAll}>Evaluate eligible candidates</button></div>
             <p id="recommendation">{best ? `Best verified candidate so far: ${best.candidate_id} · ${medianSpeedup(best).toFixed(2)}× median speedup.` : 'No verified candidate has exceeded the baseline yet.'}</p>
+            <BenchmarkCharts candidates={candidates} />
           </> : <>
             <div className="generation"><div><h3>Generate with Agnes 3.0 Flash</h3>
               <p>{exhausted ? 'The iteration budget is used. You can still evaluate recorded candidates.' : `Generate three distinct candidates for round ${round + 1} of ${run.spec.iteration_budget}.`}</p>
@@ -169,7 +173,7 @@ export default function RunReview({ initial, evaluation = false }) {
           {!evaluation && <>
             <details className="flow-card"><summary>Submit a candidate manually</summary>
               <form id="candidate-form" onSubmit={submitCandidate}>
-                <label>Candidate Python / Triton code<textarea name="code" rows={12} required maxLength={100000} spellCheck={false} /></label>
+                <div className="code-label">Candidate Python / Triton code</div><CodeEditor name="code" label="Candidate Python / Triton code" required />
                 <label>Strategy note<input name="strategy_note" maxLength={2000} /></label>
                 <label>Round index<input name="round_index" type="number" min={0} max={49} required defaultValue={0} /></label>
                 <button disabled={action.busy}>Submit candidate</button>

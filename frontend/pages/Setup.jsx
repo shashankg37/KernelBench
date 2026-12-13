@@ -1,3 +1,4 @@
+import CodeEditor from '../CodeEditor';
 import useAction from '../useAction';
 import { api, runPath, runUrl } from '../workbench-api';
 
@@ -16,6 +17,7 @@ export default function Setup({ initial }) {
     event.preventDefault();
     const fields = Object.fromEntries(new FormData(event.currentTarget));
     action.perform('Creating the run…', async () => {
+      if (!fields.reference_code.trim() || fields.reference_code.length > 100000) throw new Error('Provide reference code between 1 and 100,000 characters.');
       let shapes;
       try { shapes = JSON.parse(fields.shapes); }
       catch { throw new Error('Shapes must be JSON, for example [[1024], [32, 64]].'); }
@@ -83,8 +85,8 @@ export default function Setup({ initial }) {
               </select>
             </label>
           </div>
-          <label htmlFor={"reference"}>{"PyTorch reference"}</label>
-          <textarea id={"reference"} name={"reference_code"} rows={"7"} required maxLength={"100000"} spellCheck={"false"} defaultValue={"import torch\n\ndef reference(x):\n    return torch.relu(x)"} />
+          <div className="code-label">PyTorch reference</div>
+          <CodeEditor id="reference" name="reference_code" label="PyTorch reference" required defaultValue={"import torch\n\ndef reference(x):\n    return torch.relu(x)"} />
           <div className={"fields"}>
             <label>
               {"Shapes (JSON)"}

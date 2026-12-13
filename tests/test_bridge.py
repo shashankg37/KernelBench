@@ -66,7 +66,9 @@ class BridgeTest(unittest.TestCase):
 
     def test_static_routes_and_private_files(self):
         with urlopen(self.url + '/workbench/?run=run-example') as response:
-            self.assertIn(b'id="recent-activity"', response.read())
+            html = response.read()
+            self.assertIn(b'Optimization overview', html)
+            self.assertNotIn(b'aria-label="Home"', html)
         with urlopen(self.url + '/workbench/candidates.html?run=run-example') as response:
             self.assertEqual(response.geturl(), self.url + '/workbench/candidates?run=run-example')
             self.assertIn(b'Candidates &amp; review', response.read())

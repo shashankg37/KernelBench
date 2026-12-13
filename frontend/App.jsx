@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import Candidates from './pages/Candidates';
 import Dashboard from './pages/Dashboard';
 import Evaluation from './pages/Evaluation';
-import Home from './pages/Home';
 import Playbook from './pages/Playbook';
 import Replay from './pages/Replay';
 import Runs from './pages/Runs';
@@ -12,7 +11,7 @@ import Studio from './pages/Studio';
 import { api, loadPage, runUrl } from './workbench-api';
 
 export const pages = {
-  home: { url: 'workbench/index.html', View: Home, label: 'Home', icon: '⌂' },
+  home: { url: 'workbench/index.html', View: Dashboard, label: 'Overview', icon: '⌂' },
   setup: { url: 'workbench/setup.html', View: Setup, label: 'New optimization', icon: '+' },
   overview: { url: 'workbench/dashboard.html', View: Dashboard, label: 'Overview', icon: '▥' },
   runs: { url: 'workbench/runs.html', View: Runs, label: 'My runs', icon: '▤' },
@@ -26,7 +25,6 @@ export const pages = {
 
 const activeRunKey = 'kernelbench-active-run';
 const navigationOrder = [
-  'home',
   'overview',
   'runs',
   'setup',
@@ -39,7 +37,7 @@ const navigationOrder = [
 const skeletonDelay = 400;
 
 function PageSkeleton({ page, visible }) {
-  const hasCards = ['overview', 'candidates', 'evaluation'].includes(page);
+  const hasCards = ['home', 'overview', 'candidates', 'evaluation'].includes(page);
   const hasEditor = ['workspace', 'setup'].includes(page);
   return <div className="page-skeleton" hidden={!visible} role="status">
     <span className="skeleton-label">Loading {pages[page].label.toLowerCase()}…</span>
@@ -89,11 +87,11 @@ function Sidebar({ page, activeRun }) {
       <nav aria-label="Workbench">
         {navigationOrder.map(id => {
           const entry = pages[id];
-          const path = id === 'home' ? '/workbench/' : '/' + entry.url.replace(/\.html$/, '');
+          const path = id === 'overview' ? '/workbench/' : '/' + entry.url.replace(/\.html$/, '');
           const query = entry.run && runId ? '?run=' + encodeURIComponent(runId) : '';
           return (
             <a key={id} href={path + query} title={entry.label} aria-label={entry.label}
-              aria-current={page === id ? 'page' : undefined}>
+              aria-current={page === id || (page === 'home' && id === 'overview') ? 'page' : undefined}>
               <span aria-hidden="true" className="nav-symbol">{entry.icon}</span>
               <span className="nav-text">{entry.label}</span>
             </a>

@@ -1,4 +1,5 @@
 import { build } from 'esbuild';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -12,6 +13,18 @@ const common = {
   jsx: 'automatic',
   define: { 'process.env.NODE_ENV': '"production"' },
 };
+
+execFileSync(process.execPath, [fileURLToPath(new URL('../node_modules/@tailwindcss/cli/dist/index.mjs', import.meta.url)),
+  '-i', 'frontend/charts.css', '-o', 'workbench/enhancements.css', '--minify'], { cwd: repo, stdio: 'inherit' });
+
+await build({
+  ...common,
+  entryPoints: { monaco: 'frontend/monaco-runtime.js', 'editor.worker': 'node_modules/monaco-editor/esm/vs/editor/editor.worker.js',
+    'json.worker': 'node_modules/monaco-editor/esm/vs/language/json/json.worker.js' },
+  outdir: 'workbench/editor', minify: true, format: 'esm', loader: { '.ttf': 'file' }, assetNames: '[name]-[hash]',
+});
+const editorVersion = createHash('sha256').update(await readFile(new URL('../workbench/editor/monaco.js', import.meta.url))).digest('hex').slice(0, 12);
+common.define.__EDITOR_VERSION__ = JSON.stringify(editorVersion);
 
 await Promise.all([
   build({
@@ -43,6 +56,17 @@ for (const { page, path, html } of renderedPages) {
   let head = originalHead.replace(/[ \t]*<script\s[^>]*src="\/(?:workbench|sign-in)\/[^"]+"[^>]*><\/script>[ \t]*\r?\n?/g, '');
   if (page !== 'signin' && !head.includes('/workbench/skeleton.css')) {
     head = head.replace('</head>', '  <link rel="stylesheet" href="/workbench/skeleton.css">\n</head>');
+  }
+  if (page !== 'signin') {
+    head = head.replace(/href="\/workbench\/enhancements\.css(?:\?[^"]*)?"/g, `href="/workbench/enhancements.css?v=${version}"`);
+    if (!head.includes('/workbench/enhancements.css')) head = head.replace('</head>', '<link rel="stylesheet" href="/workbench/enhancements.css?v=' + version + '">\n</head>');
+    if (['setup', 'candidates', 'evaluation', 'workspace'].includes(page)) {
+      head = head.replace(/<link rel="stylesheet" href="\/workbench\/editor\/monaco\.css(?:\?[^"]*)?">\n?/g, '');
+      head = head.replace('</head>', `<link rel="stylesheet" href="/workbench/editor/monaco.css?v=${editorVersion}">\n</head>`);
+      head = head.replace("default-src 'self';", "default-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self';");
+      // Avoid duplicate directives on subsequent builds.
+      head = head.replace(/(?: style-src 'self' 'unsafe-inline'; worker-src 'self';){2,}/g, " style-src 'self' 'unsafe-inline'; worker-src 'self';");
+    }
   }
   const root = `<div id="kernelbench-app" data-react-page="${page}">${html}</div>`;
   const entry = `<script type="module" src="/workbench/react-app.js?v=${version}"></script>`;
