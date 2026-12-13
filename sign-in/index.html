@@ -11,50 +11,7 @@
 <link href="/sign-in/sign-in.css" rel="stylesheet"/>
 </head>
 <body>
-<header>
-<a aria-label="KernelBench home" class="brand" href="/">
-<span><img alt="" src="/sign-in/mark.svg?v=kernel-mark"/>KernelBench</span>
-<small>Kernel optimization workbench</small>
-</a>
-</header>
-<main>
-<div class="panel">
-<aside aria-labelledby="intro-title" class="intro">
-<h2 id="intro-title">Optimize PyTorch operators<br/>with verified GPU kernels.</h2>
-<p>Generate Triton candidates, verify their outputs, and benchmark passing kernels on real GPUs.</p>
-<ul class="workflow">
-<li>Compare outputs with PyTorch</li>
-<li>Measure runtime against a baseline</li>
-<li>Review the diff before approving</li>
-</ul>
-
-</aside>
-<section aria-labelledby="title" class="auth">
-<div class="view">
-<img alt="" class="mark" height="40" src="/sign-in/mark.svg?v=kernel-mark" width="40"/>
-<div id="methods">
-<h1 id="title">Sign in to KernelBench</h1>
-<div class="providers">
-<button class="primary" data-method="Email" type="button"><img alt="" src="email.svg"/>Email</button>
-<button data-method="Google" type="button"><img alt="" src="google.svg"/>Google</button>
-<button data-method="GitHub" type="button"><img alt="" src="github.svg"/>GitHub</button>
-<button data-method="SSO" type="button"><img alt="" src="sso.svg"/>SSO</button>
-</div>
-</div>
-<form aria-describedby="auth-status" aria-labelledby="email-title" hidden="" id="email-form">
-<button class="back" id="back" type="button"><img alt="" src="back.svg"/>Back</button>
-<h2 id="email-title">Continue with email</h2>
-<label for="email">Email address</label>
-<input id="email" placeholder="you@example.com" required="" type="email"/>
-<button class="primary" type="submit">Log in</button>
-</form>
-<p class="status" id="auth-status" role="status">Frontend preview. Authentication is disconnected.</p>
-<p class="home"><a href="/workbench/">Open the local dashboard</a></p>
-<p class="home">Return to the <a href="/">KernelBench homepage</a></p>
-</div>
-</section>
-</div>
-</main>
-<script src="/sign-in/sign-in.js" type="module"></script>
+<div id="kernelbench-app" data-react-page="signin"><link rel="preload" as="image" href="/sign-in/mark.svg?v=kernel-mark"/><link rel="preload" as="image" href="/sign-in/email.svg"/><link rel="preload" as="image" href="/sign-in/google.svg"/><link rel="preload" as="image" href="/sign-in/github.svg"/><link rel="preload" as="image" href="/sign-in/sso.svg"/><header><a aria-label="KernelBench home" class="brand" href="/"><span><img alt="" src="/sign-in/mark.svg?v=kernel-mark"/>KernelBench</span><small>Kernel optimization workbench</small></a></header><main><div class="panel"><aside aria-labelledby="intro-title" class="intro"><h2 id="intro-title">Optimize PyTorch operators<br/>with verified GPU kernels.</h2><p>Generate Triton candidates, verify their outputs, and benchmark passing kernels on real GPUs.</p><ul class="workflow"><li>Compare outputs with PyTorch</li><li>Measure runtime against a baseline</li><li>Review the diff before approving</li></ul></aside><section aria-labelledby="title" class="auth"><div class="view"><img alt="" class="mark" height="40" src="/sign-in/mark.svg?v=kernel-mark" width="40"/><div id="methods"><h1 id="title">Sign in to KernelBench</h1><div class="providers"><button class="primary" type="button"><img alt="" src="/sign-in/email.svg"/>Email</button><button type="button"><img alt="" src="/sign-in/google.svg"/>Google</button><button type="button"><img alt="" src="/sign-in/github.svg"/>GitHub</button><button type="button"><img alt="" src="/sign-in/sso.svg"/>SSO</button></div></div><p class="status" id="auth-status" role="status">Frontend preview. Authentication is disconnected.</p><p class="home"><a href="/workbench/">Open the local dashboard</a></p><p class="home">Return to the <a href="/">KernelBench homepage</a></p></div></section></div></main></div>
+<script type="module" src="/workbench/react-app.js?v=3252c2def744"></script>
 </body>
 </html>

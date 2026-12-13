@@ -69,6 +69,8 @@ This foundation includes the single-run ledger/API/Colab T4 candidate evaluation
 
 The KernelBench landing page and sign-in preview are static files at the repository root. From the repository root, run `python -m http.server 4173` and open `http://127.0.0.1:4173/`. The sign-in page is a visual preview; provider authentication is not connected to the backend.
 
+Sign-in and the workbench use React. Edit their components in `frontend/` and run `npm ci` followed by `npm run build` to regenerate the HTML and `workbench/react-app.js`. The Python servers serve those generated files directly. Use `server.py` when workbench views need the backend API.
+
 ## Connected frontend and model generation
 
 This combined checkout now contains the connected workbench and Python API. Its `.env` is the configuration source; the original pre-Colab settings are preserved locally in `.env.before-colab`. Both files are excluded from Git. The model key stays in the backend process.

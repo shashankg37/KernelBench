@@ -17,9 +17,9 @@ body{padding-left:232px}
 .console-sidebar .team-dot{width:18px;height:18px;font-size:10px}
 .console-sidebar .sidebar-bottom{margin-top:auto;border-top:1px solid #303034;padding:13px 18px;display:flex;align-items:center;justify-content:space-between;color:#aaa}
 .console-sidebar .sidebar-bottom a{display:flex;gap:12px}.console-sidebar .profile-dot{width:28px;height:28px;font-size:12px}
-body>header{height:64px;padding:0 32px;background:#171719}.brand,.divider{display:none}.home-link{margin-left:0}.home-link[href="/workbench/dashboard.html"]{margin-left:auto}
-body>main{max-width:1250px}
+#kernelbench-app > header{height:64px;padding:0 32px;background:#171719}.brand,.divider{display:none}.home-link{margin-left:0}.home-link[href="/workbench/dashboard.html"]{margin-left:auto}
+#kernelbench-app > main{max-width:1250px}
 @media(max-width:900px){body{padding-left:64px}.console-sidebar{width:64px}.console-sidebar .sidebar-brand{padding:14px}.console-sidebar .sidebar-brand img{width:28px;object-fit:cover;object-position:left;height:32px}.console-sidebar .space-switch{justify-content:center;padding:18px 0}.console-sidebar .space-switch span:not(.space-avatar),.console-sidebar .sidebar-nav p,.console-sidebar .sidebar-nav a>span:not(.nav-icon),.console-sidebar .sidebar-bottom span{display:none}.console-sidebar .sidebar-nav a{justify-content:center;padding:0;font-size:0}.console-sidebar .nav-icon{font-size:19px}.console-sidebar .sidebar-bottom{justify-content:center}.console-sidebar .sidebar-bottom a{display:none}}
-@media(max-width:600px){body>header{padding:0 17px;gap:12px;font-size:12px}body>header .home-link{font-size:11px}body>header .home-link:last-child{display:none}body>main{padding:28px 18px 70px}}
+@media(max-width:600px){#kernelbench-app > header{padding:0 17px;gap:12px;font-size:12px}#kernelbench-app > header .home-link{font-size:11px}#kernelbench-app > header .home-link:last-child{display:none}#kernelbench-app > main{padding:28px 18px 70px}}
 
 body:has(#playbook:target) .console-sidebar .sidebar-nav a.selected{background:none;box-shadow:none;color:#bbbcc2}body:has(#playbook:target) .console-sidebar .sidebar-nav a[href="/workbench/#playbook"]{color:#fff;background:#303036;box-shadow:inset 2px 0 #a56af3}

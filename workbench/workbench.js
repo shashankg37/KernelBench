@@ -89,6 +89,41 @@ function updateBatchEvaluation() {
   if (button) button.disabled = busy || !run?.candidates.some(candidate => candidate.gate?.passed && !candidate.evaluations?.length);
 }
 
+const decisionLabels = { approve: 'Approve', revise: 'Request revision', reject: 'Reject' };
+const recordedLabels = { approve: 'Approved', revise: 'Revision requested', reject: 'Rejected' };
+let pendingReview;
+
+function reviewActions(candidate, best) {
+  const panel = node('div', undefined, 'candidate-review');
+  panel.append(node('h4', 'Review decision'));
+  const latest = run.approvals.findLast(item => item.candidate_id === candidate.candidate_id);
+  if (latest) {
+    panel.append(node('p', `${recordedLabels[latest.decision]} by ${latest.reviewer}`));
+    if (latest.note) panel.append(node('p', latest.note));
+  }
+  if (candidate === best) panel.append(node('p', 'Best verified candidate', 'gate-pass'));
+  const buttons = node('div', undefined, 'decision-buttons');
+  for (const [decision, label] of Object.entries(decisionLabels)) {
+    const button = node('button', label, decision === 'approve' ? 'primary' : undefined);
+    button.type = 'button';
+    button.dataset.decision = decision;
+    button.disabled = decision === 'approve' && !(candidate.gate?.passed && medianSpeedup(candidate) > 1);
+    button.addEventListener('click', () => {
+      if (busy) return;
+      pendingReview = { candidate_id: candidate.candidate_id, decision, trigger: button };
+      $('#approval-form').reset();
+      $('#review-title').textContent = `${label} candidate`;
+      $('#review-target').textContent = candidate.candidate_id;
+      $('#review-error').textContent = '';
+      $('#review-dialog').showModal();
+    });
+    buttons.append(button);
+  }
+  panel.append(buttons);
+  if (buttons.firstElementChild.disabled) panel.append(node('p', 'Approval requires a passed GPU evaluation and median speedup above 1×.'));
+  return panel;
+}
+
 function renderRun(data) {
   run = data;
   try {
@@ -103,13 +138,9 @@ function renderRun(data) {
   $('#baseline-code').textContent = run.spec.reference_code;
   $('#baseline-meta').textContent = `${run.spec.dtype.toUpperCase()} · ${run.spec.shapes.map(item => item.shape.join(' × ')).join(', ')}`;
   if ($('#evaluation-link')) $('#evaluation-link').href = runUrl('evaluation', run.run_id);
-  const review = $('#review-candidate');
-  const selected = review?.value;
   const best = run.candidates.filter(candidate => candidate.gate?.passed && medianSpeedup(candidate) > 1)
     .sort((a, b) => medianSpeedup(b) - medianSpeedup(a))[0];
-  if (review) {
-    review.replaceChildren(new Option('Choose a candidate', ''));
-    $('#approvals').textContent = run.approvals.length ? json(run.approvals) : 'No decisions recorded.';
+  if (isEvaluation) {
     $('#recommendation').textContent = best
       ? `Best verified candidate so far: ${best.candidate_id} · ${medianSpeedup(best).toFixed(2)}× median speedup. Review the results before recording your decision.`
       : 'No verified candidate has exceeded the baseline yet.';
@@ -120,25 +151,30 @@ function renderRun(data) {
   if (count) count.textContent = `${run.candidates.length} ${run.candidates.length === 1 ? 'candidate' : 'candidates'} across all rounds`;
   const candidates = [...run.candidates].sort((a, b) => a.round_index - b.round_index);
   let shownRound;
+  let group;
   for (const candidate of candidates) {
     if (shownRound !== candidate.round_index) {
       shownRound = candidate.round_index;
       list.append(node('h3', `Round ${shownRound + 1}`, 'candidate-round'));
+      group = node('div', undefined, 'round-candidates');
+      list.append(group);
     }
-    review?.add(new Option(candidate.candidate_id, candidate.candidate_id));
     const row = node('article', undefined, 'candidate');
-    row.append(node('h4', candidate.candidate_id));
-    row.append(node('span', candidate.gate?.passed ? 'Pre-compile gate passed' : 'Pre-compile gate rejected', candidate.gate?.passed ? 'gate-pass' : 'gate-fail'));
-    if (candidate.strategy_note) row.append(node('p', candidate.strategy_note));
-    for (const reason of candidate.gate?.reasons || []) row.append(node('p', reason, 'gate-fail'));
+    row.dataset.candidateId = candidate.candidate_id;
+    const intro = node('div', undefined, 'candidate-intro');
+    intro.append(node('h4', candidate.candidate_id));
+    if (candidate.strategy_note) intro.append(node('p', candidate.strategy_note));
+    const evidence = node('div', undefined, 'candidate-evidence');
+    evidence.append(node('span', candidate.gate?.passed ? 'Pre-compile gate passed' : 'Pre-compile gate rejected', candidate.gate?.passed ? 'gate-pass' : 'gate-fail'));
+    for (const reason of candidate.gate?.reasons || []) evidence.append(node('p', reason, 'gate-fail'));
     const latest = candidate.evaluations?.at(-1);
-    if (!latest) row.append(node('p', candidate.gate?.passed ? 'Awaiting GPU evaluation.' : 'Excluded from GPU evaluation by the pre-compile gate.'));
+    if (!latest) evidence.append(node('p', candidate.gate?.passed ? 'Awaiting GPU evaluation.' : 'Excluded from GPU evaluation by the pre-compile gate.'));
     if (latest) {
-      row.append(node('p', `Latest evaluation: ${latest.status.replaceAll('_', ' ')}`));
+      evidence.append(node('p', `Latest evaluation: ${latest.status.replaceAll('_', ' ')}`));
       if (latest.reason) {
         const reason = latest.reason.replace(/\x1b\[[0-9;]*m/g, '');
         const diagnostic = reason.split('\n').reverse().find(line => /^\s*\w+(Error|Exception):/.test(line));
-        row.append(node('p', diagnostic?.trim() || reason.split('\n')[0].slice(0, 230), 'gate-fail'));
+        evidence.append(node('p', diagnostic?.trim() || reason.split('\n')[0].slice(0, 230), 'gate-fail'));
       }
       if (isEvaluation && latest.results?.length) {
         const wrap = node('div', undefined, 'table-wrap');
@@ -157,12 +193,14 @@ function renderRun(data) {
           for (const value of [result.shape?.join(' × '), result.passed ? 'Passed' : 'Failed', number(result.baseline?.median_ms), number(result.candidate?.median_ms), number(result.speedup, 2)]) tr.append(node('td', value));
           body.append(tr);
         }
-        table.append(caption, head, body); wrap.append(table); row.append(wrap);
+        table.append(caption, head, body); wrap.append(table); evidence.append(wrap);
       }
     }
-    const detail = node('details');
-    detail.append(node('summary', 'Candidate code & evidence'), node('pre', candidate.code), node('pre', json(isEvaluation ? latest || {} : candidate.gate || {})));
-    row.append(detail);
+    if (isEvaluation) {
+      const detail = node('details');
+      detail.append(node('summary', 'Candidate code & evidence'), node('pre', candidate.code), node('pre', json(latest || {})));
+      evidence.append(detail);
+    }
     const evaluate = node('button', 'Evaluate on GPU');
     evaluate.type = 'button';
     evaluate.setAttribute('aria-label', `Evaluate on GPU: ${candidate.candidate_id}`);
@@ -175,10 +213,20 @@ function renderRun(data) {
       if (failure) throw failure;
       status('Evaluation recorded. Review the correctness and timing evidence.');
     }));
-    row.append(evaluate);
-    list.append(row);
+    evidence.append(evaluate);
+    if (isEvaluation) {
+      const comparison = node('div', undefined, 'candidate-comparison');
+      comparison.append(intro, evidence);
+      row.append(comparison, reviewActions(candidate, best));
+    } else {
+      const source = node('pre', undefined, 'candidate-source');
+      source.tabIndex = 0;
+      source.setAttribute('aria-label', `Source for ${candidate.candidate_id}`);
+      source.append(node('code', candidate.code));
+      row.append(intro, source, evidence);
+    }
+    group.append(row);
   }
-  if (review) review.value = selected || best?.candidate_id || '';
   if (!candidates.length) list.append(node('p', 'No candidates yet. Generate candidates to start the comparison.', 'empty'));
   updateBatchEvaluation();
 }
@@ -259,16 +307,52 @@ $('#candidate-form')?.addEventListener('submit', (event) => {
   });
 });
 
-$('#approval-form')?.addEventListener('submit', (event) => {
+$('#review-cancel')?.addEventListener('click', () => $('#review-dialog').close());
+$('#review-dialog')?.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+$('#review-dialog')?.addEventListener('close', () => {
+  const review = pendingReview;
+  pendingReview = undefined;
+  if (!review) return;
+  if (review.trigger.isConnected) review.trigger.focus();
+  else {
+    const card = [...document.querySelectorAll('.candidate')].find(item => item.dataset.candidateId === review.candidate_id);
+    card?.querySelector(`[data-decision="${review.decision}"]`)?.focus();
+  }
+});
+
+$('#approval-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
+  if (busy || !pendingReview) return;
   const form = event.currentTarget;
-  action(form.querySelector('button'), 'Recording reviewer decision…', async () => {
-    const fields = Object.fromEntries(new FormData(form));
-    const candidate = $('#review-candidate').value;
-    if (fields.decision === 'approve' && !candidate) throw new Error('Select a candidate to approve.');
-    await api(`${runPath()}/approval`, { ...fields, candidate_id: candidate || null });
-    await refreshRun(); status('Reviewer decision recorded in the ledger.');
-  });
+  const { candidate_id, decision } = pendingReview;
+  const fields = Object.fromEntries(new FormData(form));
+  const reviewer = fields.reviewer.trim();
+  const errorMessage = $('#review-error');
+  errorMessage.textContent = '';
+  if (!reviewer) {
+    errorMessage.textContent = 'Enter your name to record the decision.';
+    form.elements.reviewer.focus();
+    return;
+  }
+  busy = true;
+  const buttons = [...form.querySelectorAll('button')];
+  buttons.forEach(button => { button.disabled = true; });
+  try {
+    await api(`${runPath()}/approval`, { candidate_id, decision, reviewer, note: fields.note.trim() });
+    try {
+      await refreshRun();
+      status('Reviewer decision recorded in the ledger.');
+    } catch {
+      status('Decision recorded. Refresh the run to see the updated result.', true);
+    }
+    $('#review-dialog').close();
+  } catch (error) {
+    errorMessage.textContent = error.message;
+  } finally {
+    busy = false;
+    buttons.forEach(button => { button.disabled = false; });
+    updateBatchEvaluation();
+  }
 });
 
 $('#generate-candidates')?.addEventListener('click', () => action($('#generate-candidates'), 'Generating three Triton candidates with Agnes 3.0 Flash. This may take a few minutes…', async () => {

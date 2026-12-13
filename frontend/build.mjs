@@ -1,0 +1,47 @@
+import { build } from 'esbuild';
+import { createHash } from 'node:crypto';
+import { readFile, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const repo = fileURLToPath(new URL('../', import.meta.url));
+const renderBundle = './node_modules/.cache/kernelbench-render.cjs';
+const common = {
+  absWorkingDir: repo,
+  bundle: true,
+  jsx: 'automatic',
+  define: { 'process.env.NODE_ENV': '"production"' },
+};
+
+await Promise.all([
+  build({
+    ...common,
+    entryPoints: ['frontend/client.jsx'],
+    outfile: 'workbench/react-app.js',
+    minify: true,
+    format: 'esm',
+  }),
+  build({
+    ...common,
+    entryPoints: ['frontend/render.jsx'],
+    outfile: renderBundle,
+    platform: 'node',
+    packages: 'external',
+  }),
+]);
+
+const require = createRequire(new URL('../package.json', import.meta.url));
+const { renderedPages } = require(renderBundle);
+const bundle = await readFile(new URL('../workbench/react-app.js', import.meta.url));
+const version = createHash('sha256').update(bundle).digest('hex').slice(0, 12);
+for (const { page, path, html } of renderedPages) {
+  const file = new URL('../' + path, import.meta.url);
+  const original = await readFile(file, 'utf8');
+  const document = original.match(/^([\s\S]*?)(<body\b[^>]*>)[\s\S]*?<\/body>([\s\S]*)$/i);
+  if (!document) throw new Error('Missing HTML body in ' + path);
+  const [, originalHead, body, tail] = document;
+  const head = originalHead.replace(/[ \t]*<script\s[^>]*src="\/(?:workbench|sign-in)\/[^"]+"[^>]*><\/script>[ \t]*\r?\n?/g, '');
+  const root = `<div id="kernelbench-app" data-react-page="${page}">${html}</div>`;
+  const entry = `<script type="module" src="/workbench/react-app.js?v=${version}"></script>`;
+  await writeFile(file, `${head}${body}\n${root}\n${entry}\n</body>${tail}`);
+}
