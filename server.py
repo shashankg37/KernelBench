@@ -64,20 +64,27 @@ class FrontendHandler(SimpleHTTPRequestHandler):
             return self.send_error(413)
         body = self.rfile.read(length) if self.command == "POST" else None
         request = Request(self.backend + self.path[4:], data=body, method=self.command,
-                          headers={"Content-Type": "application/json", "Accept": "application/json"})
+                          headers={"Content-Type": "application/json", "Accept": "application/json",
+                                   "Cookie": self.headers.get("Cookie", ""),
+                                   "Authorization": self.headers.get("Authorization", ""),
+                                   "Origin": self.headers.get("Origin", ""),
+                                   "X-KernelBench-Origin": "http://" + self.headers.get("Host", "")})
         try:
             with urlopen(request, timeout=3700) as response:
-                self.reply(response.status, response.read(), response.headers.get("Content-Type", "application/json"))
+                self.reply(response.status, response.read(), response.headers.get("Content-Type", "application/json"),
+                           response.headers.get_all("Set-Cookie", []))
         except HTTPError as error:
             self.reply(error.code, error.read(), error.headers.get("Content-Type", "application/json"))
         except (URLError, OSError):
             self.reply(502, json.dumps({"detail": "KernelBench is unreachable. Start the backend and check KERNELBENCH_API_URL."}).encode())
 
-    def reply(self, status, body, content_type="application/json"):
+    def reply(self, status, body, content_type="application/json", cookies=()):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        for cookie in cookies:
+            self.send_header("Set-Cookie", cookie)
         self.end_headers()
         self.wfile.write(body)
 

@@ -7,6 +7,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 
 from .config import Settings
+from .auth import install_auth
 from .ledger import Ledger, RunNotFoundError
 from .overview import summarize
 from .generation import GenerationError, GenerationNotConfigured, generate, parse_candidates
@@ -39,6 +40,7 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
     app = FastAPI(title="KernelBench backend", version="0.1.0")
     app.state.settings = active_settings
     app.state.ledger = active_ledger
+    install_auth(app, active_settings)
 
     @app.get("/health")
     def health() -> dict[str, str]:

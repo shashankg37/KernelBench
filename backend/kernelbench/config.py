@@ -33,6 +33,9 @@ class Settings:
     sandbox_memory_mib: int = 16384
     generator_api_base_url: str = "https://apihub.agnes-ai.com/v1"
     generator_api_key: str = field(default="", repr=False)
+    auth_enabled: bool = False
+    auth_cookie_secure: bool = False
+    jwt_secret: str = field(default="", repr=False)
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -58,6 +61,9 @@ class Settings:
             sandbox_memory_mib=int(os.getenv("KERNELBENCH_SANDBOX_MEMORY_MIB", "16384")),
             generator_api_base_url=os.getenv("AGNES_API_BASE_URL", "https://apihub.agnes-ai.com/v1").rstrip("/"),
             generator_api_key=os.getenv("AGNES_API_KEY", ""),
+            auth_enabled=os.getenv("KERNELBENCH_AUTH_ENABLED", "true").lower() == "true",
+            auth_cookie_secure=os.getenv("KERNELBENCH_COOKIE_SECURE", "false").lower() == "true",
+            jwt_secret=os.getenv("KERNELBENCH_JWT_SECRET", ""),
         )
 
     def readiness(self) -> dict[str, object]:

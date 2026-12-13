@@ -1,0 +1,47 @@
+from dataclasses import replace
+import time
+
+from fastapi.testclient import TestClient
+import jwt
+
+from kernelbench.api import create_app
+from kernelbench.config import Settings
+
+
+def test_auth_lifecycle(tmp_path):
+    settings = replace(Settings.from_env(), database_path=tmp_path / "runs.db",
+                       auth_enabled=True, jwt_secret="test-secret-" * 4)
+    with TestClient(create_app(settings)) as client:
+        assert client.get("/overview").status_code == 401
+        credentials = {"email": "Tester@example.com", "password": "correct-horse-battery"}
+        registered = client.post("/auth/register", json=credentials)
+        assert registered.status_code == 201
+        assert registered.json()["user"]["email"] == "tester@example.com"
+        assert "httponly" in registered.headers["set-cookie"].lower()
+        token = client.cookies["kernelbench_session"]
+        assert client.get("/overview").status_code == 200
+        assert client.get("/auth/me").status_code == 200
+        assert client.post("/auth/register", json=credentials).status_code == 409
+        assert client.post("/auth/logout").status_code == 200
+        assert client.get("/overview").status_code == 401
+        assert client.get("/overview", headers={"Authorization": "Bearer " + token}).status_code == 401
+        assert client.post("/auth/login", json={**credentials, "password": "wrong-password"}).status_code == 401
+        assert client.post("/auth/login", json=credentials).status_code == 200
+        claims = jwt.decode(client.cookies["kernelbench_session"], settings.jwt_secret,
+                            algorithms=["HS256"], audience="kernelbench")
+        claims["exp"] = int(time.time()) - 1
+        expired = jwt.encode(claims, settings.jwt_secret, algorithm="HS256")
+        assert client.get("/overview", headers={"Authorization": "Bearer " + expired}).status_code == 401
+        assert client.post("/auth/logout", headers={"Origin": "https://elsewhere.example"}).status_code == 403
+
+
+def test_auth_attempt_limit(tmp_path):
+    settings = replace(Settings.from_env(), database_path=tmp_path / "runs.db",
+                       auth_enabled=True, jwt_secret="test-secret-" * 4)
+    with TestClient(create_app(settings)) as client:
+        import sqlite3
+        with sqlite3.connect(str(settings.database_path) + ".auth") as db:
+            db.executemany("INSERT INTO attempts VALUES (?, ?)", [("testclient", int(time.time()))] * 30)
+        assert client.post("/auth/login", json={
+            "email": "tester@example.com", "password": "correct-horse-battery"
+        }).status_code == 429

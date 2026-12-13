@@ -1,0 +1,52 @@
+.page-skeleton[hidden],
+.page-skeleton:not([hidden]) ~ main,
+.page-skeleton:not([hidden]) ~ .studio-layout {
+  display: none;
+}
+
+.page-skeleton {
+  width: 100%;
+  max-width: 1240px;
+  margin-inline: auto;
+  padding: clamp(24px, 5vw, 68px) clamp(16px, 4vw, 60px);
+}
+
+.skeleton-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skeleton-shapes, .skeleton-rows { display: grid; gap: 14px; }
+.skeleton-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-block: 10px;
+}
+
+.skeleton-bar {
+  background: #151719;
+  border: 1px solid #26282b;
+  border-radius: 8px;
+  animation: skeleton-pulse 1.35s ease-in-out infinite alternate;
+}
+
+.skeleton-title { width: min(60%, 320px); height: 32px; }
+.skeleton-subtitle { width: min(85%, 430px); height: 14px; margin-bottom: 8px; }
+.skeleton-cards .skeleton-bar { height: 100px; }
+.skeleton-rows .skeleton-bar { height: 46px; }
+.skeleton-editor { height: clamp(190px, 42vh, 420px); }
+
+@keyframes skeleton-pulse { from { opacity: .6; } to { opacity: 1; } }
+
+@media (max-width: 600px) {
+  .skeleton-cards .skeleton-bar { height: 64px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-bar { animation: none; }
+}

@@ -317,3 +317,22 @@
 .site-header .logo-link img.logo { filter: contrast(1.8); }
 
 .hero[data-astro-cid-lcdefpme] .hero-showcase { height: 445px; }
+
+#top .hero-text h1,
+#top .hero-text .lede {
+  font-family: Satoshi, Inter, system-ui, sans-serif;
+}
+#top .hero-text h1 {
+  font-weight: 700;
+  text-wrap: balance;
+}
+#top .hero-text .lede {
+  font-weight: 400;
+}
+
+@media (min-width: 900px) {
+  #top .hero-text h1 {
+    font-size: clamp(32px, 3.7vw, 52px);
+    white-space: nowrap;
+  }
+}

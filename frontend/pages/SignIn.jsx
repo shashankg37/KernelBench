@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 
-const preview = 'Frontend preview. Authentication is disconnected.';
-const providers = ['Email', 'Google', 'GitHub', 'SSO'];
+const preview = '';
+const providers = ['Email'];
 const mark = '/sign-in/mark.svg?v=kernel-mark';
 
 export default function SignIn() {
   const [showEmail, setShowEmail] = useState(false);
   const [status, setStatus] = useState(preview);
+  const [register, setRegister] = useState(false);
+  const [busy, setBusy] = useState(false);
   const email = useRef(null);
   const emailButton = useRef(null);
   const restoreFocus = useRef(false);
@@ -47,20 +49,42 @@ export default function SignIn() {
           <div className="view">
             <img alt="" className="mark" height="40" src={mark} width="40" />
             {showEmail ? (
-              <form aria-describedby="auth-status" aria-labelledby="email-title" id="email-form" onSubmit={event => {
+              <form aria-describedby="auth-status" aria-labelledby="email-title" id="email-form" onSubmit={async event => {
                 event.preventDefault();
-                event.currentTarget.reset();
-                setStatus('No email was sent. Authentication is unavailable in this preview.');
+                if (busy) return;
+                const form = new FormData(event.currentTarget);
+                setBusy(true);
+                setStatus('');
+                try {
+                  const response = await fetch('/api/auth/' + (register ? 'register' : 'login'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(Object.fromEntries(form)),
+                  });
+                  const result = await response.json();
+                  if (!response.ok) throw new Error(typeof result.detail === 'string' ? result.detail : 'Check your email and password.');
+                  location.assign('/workbench/');
+                } catch (error) {
+                  setStatus(error.message);
+                } finally {
+                  setBusy(false);
+                }
               }}>
                 <button className="back" type="button" onClick={() => {
                   restoreFocus.current = true;
                   setStatus(preview);
                   setShowEmail(false);
                 }}><img alt="" src="/sign-in/back.svg" />Back</button>
-                <h2 id="email-title">Continue with email</h2>
+                <h2 id="email-title">{register ? 'Create your account' : 'Sign in with email'}</h2>
                 <label htmlFor="email">Email address</label>
-                <input ref={email} id="email" placeholder="you@example.com" required type="email" />
-                <button className="primary" type="submit">Sign in</button>
+                <input ref={email} id="email" name="email" autoComplete="email" maxLength={254} placeholder="you@example.com" required type="email" />
+                <label htmlFor="password">Password</label>
+                <input id="password" name="password" type="password" required minLength={12} maxLength={128}
+                  autoComplete={register ? 'new-password' : 'current-password'} placeholder="At least 12 characters" />
+                <button className="primary" type="submit" disabled={busy}>{busy ? 'Please wait…' : register ? 'Create account' : 'Sign in'}</button>
+                <button type="button" disabled={busy} onClick={() => { setRegister(!register); setStatus(''); }}>
+                  {register ? 'Already have an account? Sign in' : 'Create an account'}
+                </button>
               </form>
             ) : (
               <div id="methods">

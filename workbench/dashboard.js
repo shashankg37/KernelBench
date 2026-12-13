@@ -65,4 +65,5 @@ document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click'
 document.querySelectorAll('[data-metric]').forEach(b=>b.addEventListener('click',()=>{filter=b.dataset.metric==='verified'?'verified':'all';sort=b.dataset.metric==='speedup'?'speedup':'recent';renderRuns();$('#activity').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});}));
 $('#run-search')?.addEventListener('input',renderRuns);$('#run-status')?.addEventListener('change',e=>{filter=e.target.value;renderRuns();});$('#run-sort')?.addEventListener('change',e=>{sort=e.target.value;renderRuns();});
 $('#clear-filters')?.addEventListener('click',()=>{filter='all';sort='recent';$('#run-status').value='all';$('#run-sort').value='recent';$('#run-search').value='';renderRuns();});
-refresh();setInterval(()=>{if(!document.hidden)refresh();},30000);
+await refresh();
+setInterval(()=>{if(!document.hidden)refresh();},30000);

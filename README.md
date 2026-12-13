@@ -96,3 +96,16 @@ Checks: `python -m pytest backend/tests -q` and `python -m unittest discover -s 
 The full frontend flow was also verified live with Agnes 3.0 Flash and a Tesla T4: an unmodified model-generated affine ReLU candidate passed nine correctness checks and achieved 1.950×, 1.770×, and 2.891× speedups across three shapes. Test approval, replay, and persistence after reload were verified. See [the results and evidence](artifacts/model-flow-results.md).
 
 The platform-style dashboard is at `/workbench/dashboard.html`. It shows recent runs saved in this browser and refreshed from the backend. Open a run to see its source, candidate evidence, and event stream in `/workbench/studio.html?run=<id>`. The existing `/workbench/` run console handles creation, generation, evaluation, and approval. Use `python server.py --port 4174` with the backend running for connected data.
+## Authentication
+
+Email registration and sign-in issue a one-hour JWT in an HttpOnly, SameSite Strict cookie.
+Passwords use Argon2. Logout revokes the session in SQLite.
+Authentication is enabled by default. All accounts currently share the existing workspace and run ledger.
+Open registration is available, so deploy only for users who should access that shared workspace.
+For HTTPS set `KERNELBENCH_COOKIE_SECURE=true` and configure a random
+`KERNELBENCH_JWT_SECRET` of at least 32 characters. Without that setting, a secret is
+generated once in the database beside the ledger at `<database_path>.auth`.
+Back up that database with the ledger. Registration and login allow 30 attempts per IP
+per 15 minutes. Behind the frontend bridge this limit is shared by its clients.
+API tools can use the session JWT as a Bearer token. `KERNELBENCH_AUTH_ENABLED=false`
+explicitly disables API protection for isolated development workflows.

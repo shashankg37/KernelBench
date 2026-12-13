@@ -1,4 +1,5 @@
 from fastapi.testclient import TestClient
+from dataclasses import replace
 
 from kernelbench.api import create_app
 from kernelbench.config import Settings
@@ -9,7 +10,7 @@ from kernelbench.overview import summarize
 
 def test_empty_overview_does_not_invent_benchmark_results(tmp_path):
     ledger = Ledger(tmp_path / 'empty.sqlite3')
-    client = TestClient(create_app(settings=Settings.from_env(), ledger=ledger))
+    client = TestClient(create_app(settings=replace(Settings.from_env(), auth_enabled=False), ledger=ledger))
     response = client.get('/overview')
     assert response.status_code == 200
     data = response.json()

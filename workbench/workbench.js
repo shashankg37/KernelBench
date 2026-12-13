@@ -39,7 +39,7 @@ export function errorMessage(detail) {
 async function api(path, body) {
   let response;
   try {
-    response = await fetch(`/api${path}`, body === undefined ? {} : {
+    response = await fetch(`/api${path}`, body === undefined ? { signal: AbortSignal.timeout(15000) } : {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
     });
   } catch {

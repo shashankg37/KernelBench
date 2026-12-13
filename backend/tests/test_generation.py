@@ -25,7 +25,7 @@ def output():
 def test_generate_records_provenance_and_gates_without_executing_code(tmp_path):
     ledger = Ledger(tmp_path / "ledger.sqlite3")
     run = ledger.create_run(run_spec())
-    settings = replace(Settings.from_env(), generator_api_key="", execution_backend="colab")
+    settings = replace(Settings.from_env(), generator_api_key="", execution_backend="colab", auth_enabled=False)
     client = TestClient(create_app(settings, ledger))
     path = f'/runs/{run["run_id"]}/generate'
     assert client.post(path, json={}).status_code == 503
@@ -47,7 +47,7 @@ def test_generate_records_provenance_and_gates_without_executing_code(tmp_path):
 def test_invalid_model_output_preserves_call_but_creates_no_candidates(tmp_path):
     ledger = Ledger(tmp_path / "ledger.sqlite3")
     run = ledger.create_run(run_spec())
-    client = TestClient(create_app(replace(Settings.from_env(), execution_backend="colab"), ledger))
+    client = TestClient(create_app(replace(Settings.from_env(), execution_backend="colab", auth_enabled=False), ledger))
     call = ModelCall(role="generator", model="agnes-3.0-flash", selector="test", prompt="test", output='{"candidates":[]}', latency_ms=1)
     with patch("kernelbench.api.generate", return_value=call) as model:
         assert client.post(f'/runs/{run["run_id"]}/generate', json={}).status_code == 502

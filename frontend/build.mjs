@@ -40,7 +40,10 @@ for (const { page, path, html } of renderedPages) {
   const document = original.match(/^([\s\S]*?)(<body\b[^>]*>)[\s\S]*?<\/body>([\s\S]*)$/i);
   if (!document) throw new Error('Missing HTML body in ' + path);
   const [, originalHead, body, tail] = document;
-  const head = originalHead.replace(/[ \t]*<script\s[^>]*src="\/(?:workbench|sign-in)\/[^"]+"[^>]*><\/script>[ \t]*\r?\n?/g, '');
+  let head = originalHead.replace(/[ \t]*<script\s[^>]*src="\/(?:workbench|sign-in)\/[^"]+"[^>]*><\/script>[ \t]*\r?\n?/g, '');
+  if (page !== 'signin' && !head.includes('/workbench/skeleton.css')) {
+    head = head.replace('</head>', '  <link rel="stylesheet" href="/workbench/skeleton.css">\n</head>');
+  }
   const root = `<div id="kernelbench-app" data-react-page="${page}">${html}</div>`;
   const entry = `<script type="module" src="/workbench/react-app.js?v=${version}"></script>`;
   await writeFile(file, `${head}${body}\n${root}\n${entry}\n</body>${tail}`);

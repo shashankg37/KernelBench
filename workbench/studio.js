@@ -55,7 +55,7 @@ async function loadRun() {
   if (!runId) { renderEditor(); return; }
   $('#studio-connection').textContent = 'Loading run…';
   try {
-    const response = await fetch('/api/runs/' + encodeURIComponent(runId));
+    const response = await fetch('/api/runs/' + encodeURIComponent(runId), { signal: AbortSignal.timeout(15000) });
     if (!response.ok) throw new Error('Run unavailable');
     run = await response.json(); $('#studio-connection').textContent = 'Run connected'; renderRun();
   } catch { $('#studio-connection').textContent = 'Backend offline'; $('#agent-run-status').textContent = 'Could not load ' + runId; renderEditor(); }
@@ -65,4 +65,4 @@ document.querySelectorAll('[data-terminal]').forEach((button) => button.addEvent
 $('#folder-toggle').addEventListener('click', () => { const expanded = $('#folder-toggle').getAttribute('aria-expanded') === 'true'; $('#folder-toggle').setAttribute('aria-expanded', String(!expanded)); $('#file-list').hidden = expanded; });
 $('#rail-search').addEventListener('click', () => { $('#file-list').hidden = false; $('#folder-toggle').setAttribute('aria-expanded', 'true'); $('#file-list button').focus(); });
 $('#agent-refresh').addEventListener('click', loadRun);
-loadRun();
+await loadRun();
