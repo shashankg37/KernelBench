@@ -10,8 +10,8 @@ export function benchmarkSeries(candidates) {
     if (!results.length) return [];
     const roundIndex = candidates.slice(0, index).filter(item => item.round_index === candidate.round_index).length;
     const candidateLabel = roundIndex < 26 ? String.fromCharCode(65 + roundIndex) : String(roundIndex + 1);
-    return [{ id: candidate.candidate_id, key: `candidate${index}`, label: `Round ${candidate.round_index + 1} · Candidate ${candidateLabel}`,
-      color: ['#91ed78', '#58d7ba', '#d4e998', '#62b4e8', '#efbf77'][index % 5], results }];
+    return [{ id: candidate.candidate_id, key: `candidate${index}`, label: `Round ${candidate.round_index + 1} · Candidate ${candidateLabel}`, shortLabel: `Candidate ${candidateLabel}`, round: candidate.round_index,
+      color: ['#62de61', '#38bdf8', '#f5ad32', '#a78bfa', '#f472a5'][roundIndex % 5], results }];
   });
 }
 export const shapeKey = row => JSON.stringify(row.shape) + ':' + (row.seed ?? 0);

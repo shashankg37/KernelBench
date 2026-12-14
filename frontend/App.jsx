@@ -59,11 +59,16 @@ function PageSkeleton({ page, visible }) {
   </div>;
 }
 
-function SignOut() {
-  return <button type="button" onClick={async () => {
+function SignOut({ className }) {
+  return <button className={className} type="button" aria-label="Sign out" title="Sign out" onClick={async () => {
     const response = await fetch('/api/auth/logout', { method: 'POST' });
     if (response.ok) location.assign('/sign-in/');
-  }}>Sign out</button>;
+  }}>
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M14 8l4 4-4 4M8 12h13" />
+    </svg>
+    <span className="nav-text">Sign out</span>
+  </button>;
 }
 
 function Sidebar({ page, activeRun }) {
@@ -81,10 +86,13 @@ function Sidebar({ page, activeRun }) {
 
   return (
     <aside className="workbench-sidebar">
-      <a className="workbench-brand" href="/workbench/">
-        <img src="/kernelbench-logo.svg?v=kernel-mark" alt="KernelBench" />
-      </a>
-      <nav aria-label="Workbench">
+      <div className="sidebar-header">
+        <a className="workbench-brand" href="/workbench/" aria-label="KernelBench home" title="KernelBench home">
+          <img className="sidebar-logo-full" src="/kernelbench-logo.svg?v=transparent-mark" alt="" />
+          <img className="sidebar-logo-mark" src="/sign-in/mark.svg?v=transparent-mark" alt="" />
+        </a>
+      </div>
+      <nav id="workbench-navigation" aria-label="Workbench">
         {navigationOrder.map(id => {
           const entry = pages[id];
           const path = id === 'overview' ? '/workbench/' : '/' + entry.url.replace(/\.html$/, '');
@@ -98,8 +106,7 @@ function Sidebar({ page, activeRun }) {
           );
         })}
       </nav>
-      <SignOut />
-      <a className="landing-link" href="/">← Landing page</a>
+      <SignOut className="sidebar-signout" />
     </aside>
   );
 }
@@ -134,9 +141,8 @@ export default function App({ page }) {
   }, [page]);
 
   return <>
-    {page !== 'signin' && page !== 'workspace' && <Sidebar page={page} activeRun={initial.runId} />}
+    {page !== 'signin' && <Sidebar page={page} activeRun={initial.runId} />}
     {page !== 'signin' && <PageSkeleton page={page} visible={showSkeleton} />}
     <View initial={initial} />
-    {page === 'workspace' && <div className="workspace-signout"><SignOut /></div>}
   </>;
 }

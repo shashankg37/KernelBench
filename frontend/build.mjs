@@ -46,7 +46,7 @@ await Promise.all([
 const require = createRequire(new URL('../package.json', import.meta.url));
 const { renderedPages } = require(renderBundle);
 const bundle = await readFile(new URL('../workbench/react-app.js', import.meta.url));
-const version = createHash('sha256').update(bundle).digest('hex').slice(0, 12);
+const version = createHash('sha256').update(bundle).update(await readFile(new URL('../workbench/enhancements.css', import.meta.url))).digest('hex').slice(0, 12);
 for (const { page, path, html } of renderedPages) {
   const file = new URL('../' + path, import.meta.url);
   const original = await readFile(file, 'utf8');
@@ -58,6 +58,11 @@ for (const { page, path, html } of renderedPages) {
     head = head.replace('</head>', '  <link rel="stylesheet" href="/workbench/skeleton.css">\n</head>');
   }
   if (page !== 'signin') {
+    head = head.replace(/href="\/workbench\/flow\.css(?:\?[^"]*)?"/g,
+      'href="/workbench/flow.css?v=chart-palette"');
+    if (page === 'workspace' && !head.includes('/workbench/flow.css')) {
+      head = head.replace('</head>', '<link rel="stylesheet" href="/workbench/flow.css">\n</head>');
+    }
     head = head.replace(/href="\/workbench\/enhancements\.css(?:\?[^"]*)?"/g, `href="/workbench/enhancements.css?v=${version}"`);
     if (!head.includes('/workbench/enhancements.css')) head = head.replace('</head>', '<link rel="stylesheet" href="/workbench/enhancements.css?v=' + version + '">\n</head>');
     if (['setup', 'candidates', 'evaluation', 'workspace'].includes(page)) {

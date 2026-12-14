@@ -39,7 +39,7 @@ export default function Studio({ initial }) {
   return <>
     <header className={"studio-top"}>
       <a className={"studio-logo"} href={"/workbench/"}>
-        <img src={"/kernelbench-logo.svg?v=kernel-mark"} alt={"KernelBench"} />
+        <img src={"/kernelbench-logo.svg?v=transparent-mark"} alt={"KernelBench"} />
       </a>
       <span className={"slash"}>{"/"}</span>
       <a href={"/workbench/"}>{"Personal"}</a>

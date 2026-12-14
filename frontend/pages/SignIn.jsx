@@ -3,7 +3,7 @@ import OptimizationAnimation from '../OptimizationAnimation';
 
 const preview = '';
 const providers = ['Email', 'GitHub', 'Google'];
-const mark = '/sign-in/mark.svg?v=kernel-mark';
+const mark = '/sign-in/mark.svg?v=transparent-mark';
 
 export default function SignIn() {
   const [showEmail, setShowEmail] = useState(false);

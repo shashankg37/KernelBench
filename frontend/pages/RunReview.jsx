@@ -24,9 +24,41 @@ function Benchmarks({ results }) {
     <thead><tr>{['Shape', 'Correct', 'Baseline ms', 'Candidate ms', 'Speedup'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
     <tbody>{results.map((result, index) => <tr key={index}>
       <td>{result.shape?.join(' × ')}</td><td>{result.passed ? 'Passed' : 'Failed'}</td>
-      <td>{format(result.baseline?.median_ms)}</td><td>{format(result.candidate?.median_ms)}</td><td>{format(result.speedup, 2)}</td>
+      <td>{format(result.baseline?.median_ms)}</td><td>{format(result.candidate?.median_ms)}</td><td><span className={`speedup-pill${result.speedup >= 1.05 ? ' speedup-gain' : ''}`}>{format(result.speedup, 2)}{Number.isFinite(result.speedup) && '×'}</span></td>
     </tr>)}</tbody>
   </table></div>;
+}
+
+function DecisionActions({ candidate, busy, review }) {
+  return <div className="verdict-decision-buttons" role="group" aria-label="Review decision">
+    <button className="decision-reject" type="button" disabled={busy}
+      onClick={event => review(candidate.candidate_id, 'reject', event.currentTarget)}>Reject</button>
+    <button type="button" disabled={busy}
+      onClick={event => review(candidate.candidate_id, 'revise', event.currentTarget)}>Request revision</button>
+    <button className="primary" type="button" disabled={busy || !canApprove(candidate)}
+      onClick={event => review(candidate.candidate_id, 'approve', event.currentTarget)}>Approve</button>
+  </div>;
+}
+
+function VerdictBanner({ candidate, approval, best, busy, review }) {
+  const latest = candidate.evaluations?.at(-1);
+  const results = latest?.results ?? [];
+  const correct = results.filter(result => result.passed).length;
+  const speeds = results.map(result => result.speedup).filter(Number.isFinite);
+  const speed = speeds.length ? `${format(Math.min(...speeds), 2)}${Math.min(...speeds) !== Math.max(...speeds) ? '–' + format(Math.max(...speeds), 2) : ''}× speedup` : '';
+  const passed = latest?.status === 'passed';
+  const failed = !candidate.gate?.passed || (latest && !passed);
+  const state = approval ? `recorded-${approval.decision}` : failed ? 'failed' : passed ? 'passed' : 'pending';
+  const title = approval ? recorded[approval.decision] : !candidate.gate?.passed ? 'Pre-compile gate rejected' : latest ? `Evaluation ${latest.status.replaceAll('_', ' ')}` : 'Awaiting GPU evaluation';
+  return <div className={`verdict-banner verdict-${state}`}>
+    <div className="verdict-summary">
+      <span className="verdict-icon" aria-hidden="true">{approval ? approval.decision === 'approve' ? '✓' : '−' : failed ? '!' : passed ? '✓' : '◷'}</span>
+      <div><h4>{title}{!!results.length && <> · {correct}/{results.length} correct</>}{speed && <> · {speed}</>}</h4>
+        <p>{approval ? `Decision recorded by ${approval.reviewer}` : candidate.gate?.passed ? 'Pre-compile gate passed' : 'Resolve the gate findings before GPU evaluation.'}{best && ' · Best verified candidate'}</p>
+      </div>
+    </div>
+    <div className="verdict-actions"><DecisionActions candidate={candidate} busy={busy} review={review} /></div>
+  </div>;
 }
 
 function CandidateCard({ candidate, evaluation, best, approval, busy, evaluate, review }) {
@@ -35,7 +67,7 @@ function CandidateCard({ candidate, evaluation, best, approval, busy, evaluate, 
   const reason = latest?.reason?.replace(/\x1b\[[0-9;]*m/g, '');
   const diagnostic = reason?.split('\n').reverse().find(line => /^\s*\w+(Error|Exception):/.test(line));
   const passed = candidate.gate?.passed;
-  const intro = <div className="candidate-intro"><h4>{id}</h4>{candidate.strategy_note && <p>{candidate.strategy_note}</p>}</div>;
+  const intro = <div className="candidate-intro">{candidate.strategy_note && <p>{candidate.strategy_note}</p>}</div>;
   const evidence = <div className="candidate-evidence">
     <span className={passed ? 'gate-pass' : 'gate-fail'}>{passed ? 'Pre-compile gate passed' : 'Pre-compile gate rejected'}</span>
     {candidate.gate?.reasons?.map((reason, i) => <p className="gate-fail" key={i}>{reason}</p>)}
@@ -47,14 +79,18 @@ function CandidateCard({ candidate, evaluation, best, approval, busy, evaluate, 
   </div>;
   return <article className="candidate" data-candidate-id={id}>
     {evaluation ? <>
-      <div className="candidate-comparison">{intro}{evidence}</div>
-      <div className="candidate-review"><h4>Review decision</h4>
-        {approval && <><p>{recorded[approval.decision]} by {approval.reviewer}</p>{approval.note && <p>{approval.note}</p>}</>}
-        {best && <p className="gate-pass">Best verified candidate</p>}
-        <div className="decision-buttons">{Object.entries(decisions).map(([decision, label]) =>
-          <button key={decision} type="button" className={decision === 'approve' ? 'primary' : undefined} disabled={busy || (decision === 'approve' && !canApprove(candidate))}
-            onClick={event => review(id, decision, event.currentTarget)}>{label}</button>)}</div>
-        {!canApprove(candidate) && <p>Approval requires a passed GPU evaluation and median speedup above 1×.</p>}
+      <VerdictBanner candidate={candidate} approval={approval} best={best} busy={busy} review={review} />
+      {intro}
+      {(reason || candidate.gate?.reasons?.length > 0) && <div className="evaluation-diagnostics">
+        {candidate.gate?.reasons?.map((reason, i) => <p key={i}>{reason}</p>)}
+        {reason && <p>{diagnostic?.trim() || reason.split('\n')[0].slice(0, 230)}</p>}
+      </div>}
+      {!!latest?.results?.length && <Benchmarks results={latest.results} />}
+      {approval?.note && <p className="recorded-review-note">Review note: {approval.note}</p>}
+      {!canApprove(candidate) && <p className="approval-requirement">Approval requires a passed GPU evaluation and median speedup above 1×.</p>}
+      <div className="evaluation-footer">
+        <details><summary>Candidate code &amp; evidence</summary><CodeEditor value={candidate.code} readOnly label={`Source for ${id}`} /><pre>{pretty(latest ?? {})}</pre></details>
+        <button type="button" aria-label={`Evaluate on GPU: ${id}`} disabled={busy || !passed} onClick={() => evaluate(candidate)}>Evaluate on GPU</button>
       </div>
     </> : <>{intro}<CodeEditor value={candidate.code} readOnly label={`Source for ${id}`} height={320} />{evidence}</>}
   </article>;

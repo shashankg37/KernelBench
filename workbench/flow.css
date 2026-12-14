@@ -1,11 +1,11 @@
 :root {
   --accent: #83e580;
   --action: #62de61;
-  --line: #263129;
-  --border: #263129;
-  --surface: #0f160f;
-  --panel: #0f150f;
-  --muted: #a8b7a9;
+  --line: #353538;
+  --border: #353538;
+  --surface: #1d1d20;
+  --panel: #1d1d20;
+  --muted: #b5b5bd;
   --page-bg: #000;
   background: var(--page-bg);
 }
@@ -17,8 +17,8 @@ body[data-page] #kernelbench-app > main { max-width: 1450px; padding: clamp(28px
   z-index: 10;
   width: 230px;
   padding: 22px 13px;
-  background: #0d140d;
-  border-right: 1px solid var(--border);
+  background: #1d1d20;
+  border-right: 1px solid #353538;
   display: flex;
   flex-direction: column;
   overflow-y: auto;
@@ -33,13 +33,32 @@ body[data-page] #kernelbench-app > main { max-width: 1450px; padding: clamp(28px
   min-height: 42px;
   padding: 8px 10px;
   border-radius: 7px;
-  color: var(--muted);
+  color: #bcbcc3;
   text-decoration: none;
   font-size: 13px;
 }
 .workbench-sidebar nav a:hover, .workbench-sidebar nav a[aria-current="page"] { background: #1a2d1b; color: #a2efa0; }
 .nav-symbol { flex: 0 0 18px; text-align: center; font-size: 16px; }
-.landing-link { margin: auto 10px 0; padding-top: 20px; color: var(--muted); text-decoration: none; }
+.workbench-sidebar .sidebar-signout {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: auto 0 0;
+  padding: 8px 10px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #bcbcc3;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.workbench-sidebar .sidebar-signout svg { flex-shrink: 0; }
+.workbench-sidebar .sidebar-signout:hover { background: #1a2d1b; color: #a2efa0; }
+.workbench-sidebar .sidebar-signout:focus-visible { outline: 2px solid #83e580; outline-offset: -2px; }
 .flow-primary, .primary, button.primary {
   display: inline-flex;
   width: fit-content;
@@ -106,7 +125,8 @@ body[data-page] pre { color: #caded0; }
   .workbench-brand { margin: 0 0 18px 7px; width: 29px; overflow: hidden; }
   .workbench-brand img { max-width: none; }
   .workbench-sidebar nav a { justify-content: center; padding: 8px; }
-  .nav-text, .landing-link { display: none; }
+  .nav-text { display: none; }
+  .workbench-sidebar .sidebar-signout { justify-content: flex-start; padding: 8px; }
   body[data-page] .setup { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 540px) {
@@ -117,7 +137,7 @@ body[data-page] pre { color: #caded0; }
 
 /* Keep the comparison surfaces neutral and use green for actions and status. */
 body:is([data-page="setup"], [data-page="candidates"], [data-page="evaluation"]) {
-  --surface: #151516;
+  --surface: #1d1d20;
 }
 .round-candidates {
   display: grid;
