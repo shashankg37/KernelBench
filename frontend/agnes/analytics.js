@@ -42,10 +42,9 @@ export function summarizeClusters(rows) {
     };
   });
 }
-export function buckets(range) {
+export function buckets(range, rows = windowTraces(range)) {
   const duration =
     range === "24 hours" ? day : range === "7 days" ? 7 * day : 30 * day;
-  const rows = windowTraces(range);
   return Array.from({ length: 7 }, (_, i) => {
     const start = snapshotTime - duration + (i * duration) / 7,
       end = start + duration / 7;

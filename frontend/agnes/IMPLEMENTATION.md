@@ -23,8 +23,15 @@ Source: user-provided AGNES product specification (pasted-text-1.txt).
 ## Verification evidence
 
 - `npm run build:agnes` succeeds.
-- `node --test frontend/agnes/workflow.test.js`: 7 checks pass for cluster
-  isolation, report consistency, validation, review gates, and version lineage.
+- `npm run test:agnes`: 11 checks pass for snapshot totals, date windows,
+  trace steps, storage decoding, cluster isolation, report consistency, validation,
+  review gates, and version lineage.
+- Date windows drive analytics, charts, clusters and trace rows from a 60-day
+  illustrative dataset. Current 30-day totals match 2,450 traces and 186 failures.
+- Trace trees use category-specific failures, preceding/following context, and
+  skipped states; their per-step tokens and durations sum to trace totals.
+- Reusable data-state previews, render-error recovery, trace pagination, and version
+  sorting are implemented. Partial-data preview disables evaluation and review.
 - Cluster work is isolated; evaluations and decisions are archived with IDs.
   Versions link to their original reports and structured Playbook records.
 - Line-level configuration diffs, version selectors, sortable cluster headings,
@@ -37,12 +44,9 @@ Source: user-provided AGNES product specification (pasted-text-1.txt).
 
 - Complete an authorized rendered UI audit of all nine screens and the full
   failure → diagnosis → draft → replay → review → version journey.
-- Make date ranges change the actual displayed dataset instead of just the label.
-- Add agent/version table sorting and richer agent details.
-- Match trace step details and failure position to each error category; provide
-  preceding/following context instead of the same failure step for all examples.
-- Add reusable loading, error, empty, success and partial states across every major
-  screen; verify the implemented storage error handling in a browser.
+- Add richer agent details and verify sortable version and cluster tables.
+- Verify the shared loading/error/empty/success/partial preview states and
+  implemented storage error handling in a browser.
 - Verify implemented review gates and dialog focus handling in the rendered app.
 - Verify archived report navigation and arbitrary version comparison in the browser.
 - Support re-evaluation against an approved baseline. The current supplied demo

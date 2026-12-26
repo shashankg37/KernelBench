@@ -7,7 +7,31 @@ import {
   canApprove,
   validateSettings,
   suppliedDraft,
+  loadWorkspace,
 } from "./workflow.js";
+
+test("workspace round-trip preserves records and rejects damaged saved data", () => {
+  const original = createWorkspace();
+  const loaded = loadWorkspace(
+    { getItem: () => JSON.stringify(original) },
+    "test",
+  );
+  assert.deepEqual(loaded, original);
+  assert.throws(() => loadWorkspace({ getItem: () => "{invalid" }, "test"));
+  assert.throws(() =>
+    loadWorkspace({ getItem: () => JSON.stringify({ schema: 2 }) }, "test"),
+  );
+  assert.throws(() =>
+    loadWorkspace(
+      {
+        getItem: () => {
+          throw Error("Storage unavailable");
+        },
+      },
+      "test",
+    ),
+  );
+});
 
 function ready() {
   const ws = createWorkspace();

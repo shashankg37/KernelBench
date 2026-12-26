@@ -13,6 +13,9 @@ evaluation → Approve patch → Confirm demo approval to demonstrate the full l
 The reviewer name is required. Approval creates a local version and Playbook entry;
 it does not write to Langfuse. The supplied illustrative report is available only
 for the supplied proposal. Custom configurations require real backend evaluation.
+Use the Preview selector to inspect loading, empty, connection-error, and partial
+data states. Date ranges filter the actual illustrative snapshot. Run
+`npm run test:agnes` for the analytics and workflow model checks.
 Reset local demonstration state from Settings. Live Layer B integration remains
 separate; see `layer_B/README.md` for its API and provider configuration.
 
