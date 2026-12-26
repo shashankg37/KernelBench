@@ -1,0 +1,122 @@
+"""Standalone FastAPI application for Layer B."""
+from functools import lru_cache
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
+from .models import Config, Trace, Decision, ReplayRequest, Strict
+from .service import Service
+from .integrations import IntegrationError
+
+@lru_cache
+def get_service():
+    return Service()
+
+class Registration(Strict):
+    agent_id: str
+    config: Config
+
+app = FastAPI(title="AGNES Layer B", version="1.0")
+
+@app.exception_handler(IntegrationError)
+async def provider_failed(request: Request, exc: IntegrationError):
+    return JSONResponse(status_code=502, content={"detail": "Model provider unavailable or returned invalid output"})
+
+@app.exception_handler(KeyError)
+async def missing(request: Request, exc: KeyError):
+    return JSONResponse(status_code=404, content={"detail": "Resource not found"})
+
+@app.exception_handler(ValueError)
+async def invalid(request: Request, exc: ValueError):
+    return JSONResponse(status_code=409, content={"detail": "Invalid configuration or workflow state"})
+
+@app.get("/health")
+def health():
+    return get_service().health()
+
+@app.get("/overview")
+def overview():
+    s = get_service()
+    return {"agents": len(s.store.list("Agent")), "traces": len(s.traces()),
+            "failed": len(s.traces(failed=True)), "clusters": s.clusters(),
+            "patches": len(s.store.list("Patch")), "versions": len(s.store.list("ConfigVersion"))}
+
+@app.post("/agents")
+def register(body: Registration):
+    return {"agent_id": get_service().register(body.agent_id, body.config)}
+
+@app.post("/traces")
+def ingest(body: Trace):
+    return {"trace_id": get_service().ingest(body)}
+
+@app.post("/traces/sync")
+def sync(limit: int = Query(100, ge=1, le=1000)):
+    return get_service().sync_traces(limit)
+
+@app.post("/traces/retry-exports")
+def retry_exports():
+    return get_service().retry_exports()
+
+@app.get("/traces")
+def traces(failed: bool = False, slow: float | None = Query(None, ge=0)):
+    s = get_service()
+    if s.lf:
+        s.sync_traces()
+    return s.traces(failed, slow)
+
+@app.get("/traces/{trace_id}")
+def trace(trace_id: str):
+    return get_service().store.get("Trace", trace_id)
+
+@app.get("/clusters")
+def clusters():
+    return get_service().clusters()
+
+@app.get("/clusters/{cluster_id}")
+def cluster_detail(cluster_id: str):
+    s = get_service()
+    c = s.store.get("FailureCluster", cluster_id)
+    return {**c, "traces": [s.store.get("Trace", t) for t in c["trace_ids"]]}
+
+@app.post("/clusters/{cluster_id}/diagnose")
+def diagnose(cluster_id: str):
+    return get_service().diagnose(cluster_id)
+
+@app.post("/diagnoses/{diagnosis_id}/patch")
+def propose(diagnosis_id: str):
+    return get_service().propose(diagnosis_id)
+
+@app.get("/patches/{patch_id}")
+def inspect(patch_id: str):
+    return get_service().inspect(patch_id)
+
+@app.put("/patches/{patch_id}")
+def edit(patch_id: str, body: Config):
+    return get_service().edit(patch_id, body)
+
+@app.post("/patches/{patch_id}/evaluate")
+def replay(patch_id: str, body: ReplayRequest):
+    return get_service().replay(patch_id, body)
+
+@app.post("/patches/{patch_id}/decide")
+def decide(patch_id: str, body: Decision):
+    return get_service().decide(patch_id, body)
+
+@app.get("/versions")
+def versions():
+    return get_service().store.list("ConfigVersion")
+
+@app.post("/versions/{version_id}/sync")
+def sync_version(version_id: str):
+    return get_service().sync_version(version_id)
+
+@app.get("/evaluations/{evaluation_id}")
+def evaluation(evaluation_id: str):
+    return get_service().store.get("EvaluationResult", evaluation_id + "-result")
+
+@app.get("/playbook")
+def playbook():
+    return get_service().store.list("Playbook")
+
+@app.get("/approvals")
+def approvals():
+    return get_service().store.list("Approval")
+
