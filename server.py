@@ -29,12 +29,13 @@ class LocalServer(ThreadingHTTPServer):
 
 
 class FrontendHandler(SimpleHTTPRequestHandler):
-    def __init__(self, *args, backend, **kwargs):
+    def __init__(self, *args, backend, layer_b=None, **kwargs):
         self.backend = backend.rstrip("/")
+        self.layer_b = (layer_b or os.getenv("LAYER_B_API_URL", "http://127.0.0.1:4175/layer-b")).rstrip("/")
         super().__init__(*args, directory=str(ROOT), **kwargs)
 
     def do_GET(self):
-        if self.path.startswith("/api/"):
+        if self.path.startswith(("/api/", "/layer-b/")):
             return self.proxy()
         url = urlsplit(self.path)
         path = unquote(url.path)
@@ -64,13 +65,15 @@ class FrontendHandler(SimpleHTTPRequestHandler):
         self.send_error(405)
 
     def do_POST(self):
-        if not self.path.startswith("/api/"):
+        if not self.path.startswith(("/api/", "/layer-b/")):
             return self.send_error(404)
         # A browser on another origin must not mutate the local ledger.
         origin = self.headers.get("Origin")
         if origin and origin != "http://" + self.headers.get("Host", ""):
             return self.send_error(403)
         self.proxy()
+
+    do_PUT = do_POST
 
     def proxy(self):
         try:
@@ -79,8 +82,9 @@ class FrontendHandler(SimpleHTTPRequestHandler):
             return self.send_error(400)
         if length < 0 or length > 1_000_000:
             return self.send_error(413)
-        body = self.rfile.read(length) if self.command == "POST" else None
-        request = Request(self.backend + self.path[4:], data=body, method=self.command,
+        body = self.rfile.read(length) if self.command in ("POST", "PUT") else None
+        destination = self.layer_b + self.path[len("/layer-b"):] if self.path.startswith("/layer-b/") else self.backend + self.path[4:]
+        request = Request(destination, data=body, method=self.command,
                           headers={"Content-Type": "application/json", "Accept": "application/json",
                                    "Cookie": self.headers.get("Cookie", ""),
                                    "Authorization": self.headers.get("Authorization", ""),
