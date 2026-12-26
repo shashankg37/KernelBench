@@ -53,8 +53,8 @@ function VerdictBanner({ candidate, approval, best, busy, review }) {
   return <div className={`verdict-banner verdict-${state}`}>
     <div className="verdict-summary">
       <span className="verdict-icon" aria-hidden="true">{approval ? approval.decision === 'approve' ? '✓' : '−' : failed ? '!' : passed ? '✓' : '◷'}</span>
-      <div><h4>{title}{!!results.length && <> · {correct}/{results.length} correct</>}{speed && <> · {speed}</>}</h4>
-        <p>{approval ? `Decision recorded by ${approval.reviewer}` : candidate.gate?.passed ? 'Pre-compile gate passed' : 'Resolve the gate findings before GPU evaluation.'}{best && ' · Best verified candidate'}</p>
+      <div><h4>{title}{!!results.length && <> , {correct}/{results.length} correct</>}{speed && <> , {speed}</>}</h4>
+        <p>{approval ? `Decision recorded by ${approval.reviewer}` : candidate.gate?.passed ? 'Pre-compile gate passed' : 'Resolve the gate findings before GPU evaluation.'}{best && ' , Best verified candidate'}</p>
       </div>
     </div>
     <div className="verdict-actions"><DecisionActions candidate={candidate} busy={busy} review={review} /></div>
@@ -183,16 +183,16 @@ export default function RunReview({ initial, evaluation = false }) {
         <p>{evaluation ? 'Compare passing candidates against the PyTorch baseline on the same GPU.' : 'Inspect the reference and the pre-compile results for each candidate.'}</p></div></div>
       <p id="status" role="status" className={error ? 'error' : undefined}>{message}</p>
       <section id="workspace">
-        <div className="section-heading"><p id="run-summary">{run ? `${run.spec.operator_id} · ${run.run_id} · ${run.status.replaceAll('_', ' ')}` : initial.loading ? 'Loading run…' : ''}</p>
+        <div className="section-heading"><p id="run-summary">{run ? `${run.spec.operator_id} , ${run.run_id} , ${run.status.replaceAll('_', ' ')}` : initial.loading ? 'Loading run…' : ''}</p>
           <button id="refresh-run" disabled={!initial.runId || initial.loading || action.busy} onClick={() => action.perform('Refreshing run…', refresh)}>Refresh run</button></div>
         {run && <div id="run-content">
           <article className="flow-card baseline"><h2>PyTorch baseline</h2>
-            <p id="baseline-meta">{run.spec.dtype.toUpperCase()} · {run.spec.shapes.map(item => item.shape.join(' × ')).join(', ')}</p>
+            <p id="baseline-meta">{run.spec.dtype.toUpperCase()} , {run.spec.shapes.map(item => item.shape.join(' × ')).join(', ')}</p>
             <details><summary>Reference source</summary><CodeEditor value={run.spec.reference_code} readOnly label="PyTorch baseline source" /></details>
           </article>
           {evaluation ? <>
             <div className="section-heading"><h2>GPU comparison</h2><button id="evaluate-all" disabled={action.busy || !eligible.length} onClick={evaluateAll}>Evaluate eligible candidates</button></div>
-            <p id="recommendation">{best ? `Best verified candidate so far: ${best.candidate_id} · ${medianSpeedup(best).toFixed(2)}× median speedup.` : 'No verified candidate has exceeded the baseline yet.'}</p>
+            <p id="recommendation">{best ? `Best verified candidate so far: ${best.candidate_id} , ${medianSpeedup(best).toFixed(2)}× median speedup.` : 'No verified candidate has exceeded the baseline yet.'}</p>
             <BenchmarkCharts candidates={candidates} />
           </> : <>
             <div className="generation"><div><h3>Generate with Agnes 3.0 Flash</h3>
@@ -215,7 +215,7 @@ export default function RunReview({ initial, evaluation = false }) {
                 <button disabled={action.busy}>Submit candidate</button>
               </form>
             </details>
-            <div className="next-step"><a id="evaluation-link" className="flow-primary" href={runUrl('evaluation', run.run_id)}>Evaluation &amp; benchmarks →</a></div>
+            <div className="next-step"><a id="evaluation-link" className="flow-primary" href={runUrl('evaluation', run.run_id)}>Evaluation &amp; benchmarks </a></div>
           </>}
         </div>}
       </section>

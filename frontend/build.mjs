@@ -73,6 +73,8 @@ for (const { page, path, html } of renderedPages) {
       head = head.replace(/(?: style-src 'self' 'unsafe-inline'; worker-src 'self';){2,}/g, " style-src 'self' 'unsafe-inline'; worker-src 'self';");
     }
   }
+  head = head.replace(/<link[^>]+href="\/workbench\/clean-interface\.css(?:\?[^"]*)?"[^>]*>\s*/g, '');
+  head = head.replace('</head>', `<link rel="stylesheet" href="/workbench/clean-interface.css?v=${version}">\n</head>`);
   const root = `<div id="kernelbench-app" data-react-page="${page}">${html}</div>`;
   const entry = `<script type="module" src="/workbench/react-app.js?v=${version}"></script>`;
   await writeFile(file, `${head}${body}\n${root}\n${entry}\n</body>${tail}`);

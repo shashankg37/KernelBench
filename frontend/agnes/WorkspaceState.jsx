@@ -34,7 +34,7 @@ export function DataState({ status, children, onRetry }) {
     <>
       {status === "partial" && (
         <div className="notice" role="status">
-          Partial snapshot preview · some trace records may be missing.
+          Partial snapshot preview , some trace records may be missing.
           Evaluation evidence must be complete before review.
         </div>
       )}

@@ -17,7 +17,7 @@ export default function Playbook({ initial }) {
         })}>Refresh Playbook</button>
       </div>
       <div id="rules">{rules.length ? rules.map(rule => <article className="rule" key={rule.rule_id}>
-        <h3>{rule.pattern}</h3><p>{rule.applies_when}</p><code>{rule.rule_id} · {rule.status}</code>
+        <h3>{rule.pattern}</h3><p>{rule.applies_when}</p><code>{rule.rule_id} , {rule.status}</code>
       </article>) : <p className="empty">{initial.loading ? 'Loading rules…' : 'No Playbook rules to display.'}</p>}</div>
     </section>
   </main>;

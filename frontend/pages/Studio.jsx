@@ -48,7 +48,7 @@ export default function Studio({ initial }) {
       <div className={"studio-top-actions"}>
         <span id={"studio-connection"} className={"machine-pill"}>{action.busy || initial.loading ? "Loading run…" : action.error || (!updated && initial.error) ? "Run unavailable" : run ? "Run connected" : "Local preview"}</span>
         <a href={"/workbench/"}>{"Dashboard"}</a>
-        <a id="console-link" className="console-link" href={consoleUrl}>{"Run console ↗"}</a>
+        <a id="console-link" className="console-link" href={consoleUrl}>{"Run console "}</a>
         <span className={"avatar"}>{"K"}</span>
       </div>
     </header>
@@ -64,7 +64,7 @@ export default function Studio({ initial }) {
       <aside className={"explorer"} aria-label={"Run explorer"}>
         <div className={"explorer-heading"}>
           {"EXPLORER "}
-          <span>{"···"}</span>
+          <span>{"…"}</span>
         </div>
         <button className={"explorer-folder"} id="folder-toggle" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
           <span className={"folder-arrow"}>{"⌄"}</span>
@@ -102,7 +102,7 @@ export default function Studio({ initial }) {
           <div className={"editor-actions"}>
             <span>{"⌗"}</span>
             <span>{"◫"}</span>
-            <span>{"···"}</span>
+            <span>{"…"}</span>
           </div>
         </div>
         <div className={"editor-breadcrumb"}>
@@ -132,13 +132,13 @@ export default function Studio({ initial }) {
         <div className={"status-bar"}>
           <span>{"⌁ KernelBench"}</span>
           <span id="status-run">{id ?? "No run selected"}</span>
-          <span className={"status-right"}>{"Python   ·   UTF-8   ·   Local workspace"}</span>
+          <span className={"status-right"}>{"Python   ,   UTF-8   ,   Local workspace"}</span>
         </div>
       </main>
       <aside className={"agent-panel"} aria-label={"Optimization assistant"}>
         <div className={"agent-heading"}>
           <div>
-            <span className={"agent-spark"}>{"✦"}</span>
+            <span className={"agent-spark"}>{""}</span>
             {" KernelBench "}
             <small>{"RUN ASSISTANT"}</small>
           </div>
@@ -154,7 +154,7 @@ export default function Studio({ initial }) {
             <div>
               <span>{"01"}</span>
               <strong>{"Operator input"}</strong>
-              <small id={"step-operator"}>{run ? `${run.spec.operator_id} · ${run.spec.dtype}` : "Select a run"}</small>
+              <small id={"step-operator"}>{run ? `${run.spec.operator_id} , ${run.spec.dtype}` : "Select a run"}</small>
             </div>
             <div>
               <span>{"02"}</span>
@@ -176,14 +176,14 @@ export default function Studio({ initial }) {
           <div id={"agent-candidates"} className={"agent-candidates"}>
              {candidates.length ? candidates.map(candidate => <div className="agent-candidate" key={candidate.candidate_id}>
               <strong>{candidate.candidate_id}</strong><span>{approvals.findLast(item => item.candidate_id === candidate.candidate_id)?.decision === 'approve'
-                ? 'Approved for promotion' : candidate.evaluations?.length ? 'Evaluated · ' + candidate.evaluations.at(-1).status
-                : candidate.gate?.passed ? 'Gate passed · ready to evaluate' : 'Gate rejected'}</span>
+                ? 'Approved for promotion' : candidate.evaluations?.length ? 'Evaluated , ' + candidate.evaluations.at(-1).status
+                : candidate.gate?.passed ? 'Gate passed , ready to evaluate' : 'Gate rejected'}</span>
             </div>) : <p>No candidates to show.</p>}
           </div>
         </div>
         <div className={"agent-compose"}>
           <p>{"Need to change this run?"}</p>
-          <a id="agent-console-link" href={consoleUrl}>{"Open run console ↗"}</a>
+          <a id="agent-console-link" href={consoleUrl}>{"Open run console "}</a>
         </div>
       </aside>
     </div>

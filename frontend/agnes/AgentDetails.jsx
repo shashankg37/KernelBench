@@ -36,7 +36,7 @@ export default function AgentDetails({
               ? "Experiencing failures"
               : m.total
                 ? "Active"
-                : "Inactive · awaiting traces"}
+                : "Inactive , awaiting traces"}
           </span>
         </div>
         <dl className="agent-metadata">
@@ -58,8 +58,8 @@ export default function AgentDetails({
           <span>{m.successful.toLocaleString()} successful</span>
           <span>{m.failed.toLocaleString()} failed</span>
           <span>{m.successRate.toFixed(1)}% success</span>
-          <span>{m.averageLatency.toFixed(3)}s average latency</span>
-          <span>${m.averageCost.toFixed(4)} average cost</span>
+          <span>Timing measurement unavailable</span>
+          <span>Cost metering unavailable</span>
         </div>
         <div className="actions">
           <button onClick={onTraces}>View traces</button>

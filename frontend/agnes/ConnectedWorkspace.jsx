@@ -36,7 +36,7 @@ function Section({ title, children }) {
 function Json({ value }) {
   return <pre>{JSON.stringify(value, null, 2)}</pre>;
 }
-function Report({ report }) {
+function Report({ report,modelJudge=false }) {
   if (!report) return <p>No evaluation has been run for this revision.</p>;
   const names = {
     pass_rate: "Pass rate",
@@ -55,7 +55,7 @@ function Report({ report }) {
           key={dataset}
         >
           <p>
-            {report[dataset].case_count ?? "Not recorded"} cases ·{" "}
+            {report[dataset].case_count ?? "Not recorded"} cases ,{" "}
             {report[dataset].baseline.per_seed.length} seeds
           </p>
           <table>
@@ -75,10 +75,10 @@ function Report({ report }) {
                 return (
                   <tr key={key}>
                     <td>{label}</td>
-                    <td>{formatMetric(key, a)}</td>
-                    <td>{formatMetric(key, b)}</td>
-                    <td>{formatMetric(key, b - a, true)}</td>
-                    <td>{a ? (((b - a) / a) * 100).toFixed(1) + "%" : "—"}</td>
+                    <td>{key==='avg_cost'?'Not metered':key==='avg_latency'?'Not measured':formatMetric(key,a)}</td>
+                    <td>{key==='avg_cost'?'Not metered':key==='avg_latency'?'Not measured':formatMetric(key,b)}</td>
+                    <td>{['avg_cost','avg_latency'].includes(key)?'—':formatMetric(key,b-a,true)}</td>
+                    <td>{['avg_cost','avg_latency'].includes(key)?'—':a?(((b-a)/a)*100).toFixed(1)+'%':'—'}</td>
                   </tr>
                 );
               })}
@@ -129,7 +129,7 @@ function Report({ report }) {
           <p>
             Baseline mean{" "}
             {(report[dataset].baseline.summary.pass_rate.mean * 100).toFixed(1)}
-            % · std{" "}
+            % , std{" "}
             {(report[dataset].baseline.summary.pass_rate.stddev * 100).toFixed(
               1,
             )}{" "}
@@ -137,7 +137,7 @@ function Report({ report }) {
             <br />
             Patched mean{" "}
             {(report[dataset].proposed.summary.pass_rate.mean * 100).toFixed(1)}
-            % · std{" "}
+            % , std{" "}
             {(report[dataset].proposed.summary.pass_rate.stddev * 100).toFixed(
               1,
             )}{" "}
@@ -165,7 +165,7 @@ function Report({ report }) {
         </Section>
       ))}
       <Section title="Secondary LLM judge">
-        <Json value={report.judge || { status: "Not requested" }} />
+        <Json value={modelJudge?report.judge||{status:"Not requested"}:{status:"No model judge scores recorded"}} />
       </Section>
       <Section title="Acceptance gates">
         {report.gates &&
@@ -182,7 +182,7 @@ function Report({ report }) {
         <p>Eligible: {report.eligible ? "Yes" : "No — approval is blocked"}</p>
         <p>
           Deterministic results:{" "}
-          {report.deterministic_reported ? "Reported" : "Missing"} · Redaction:{" "}
+          {report.deterministic_reported ? "Reported" : "Missing"} , Redaction:{" "}
           {report.redaction_passed ? "Passed" : "Failed"}
         </p>
       </Section>
@@ -295,7 +295,7 @@ export default function ConnectedWorkspace({ page, go }) {
       result.version_id
         ? "Version created: " +
             result.version_id +
-            " · check Version History for write-back status."
+            " , check Version History for write-back status."
         : "Decision recorded: " + action,
     );
     go(action === "approve" ? "Version History" : "Optimization Workspace");
@@ -326,7 +326,7 @@ export default function ConnectedWorkspace({ page, go }) {
   return (
     <div aria-busy={busy}>
       <div className="notice">
-        Connected Layer B · {snapshot.health.intelligence} · Langfuse:{" "}
+        Connected Layer B , {snapshot.health.intelligence} , Langfuse:{" "}
         {snapshot.health.langfuse}. Agent replay is deterministic; seeded
         latency is synthetic. Model diagnosis and judge calls depend on server
         configuration.
@@ -407,7 +407,7 @@ export default function ConnectedWorkspace({ page, go }) {
                   })
                 }
               >
-                {label} · {page} ↗
+                {label} , {page} 
               </button>
             ))
           ) : (
@@ -439,10 +439,10 @@ export default function ConnectedWorkspace({ page, go }) {
               ["Total traces", metrics.total],
               ["Failed traces", metrics.failed],
               ["Success rate", metrics.successRate.toFixed(1) + "%"],
-              ["Average latency", metrics.averageLatency.toFixed(3) + "s"],
+              ["Average latency", "Not measured"],
               [
                 "Execution cost",
-                "$" + (metrics.averageCost * metrics.total).toFixed(4),
+                "Not metered",
               ],
               ["Failure clusters", currentClusters.length],
             ].map(([title, value], i) => (
@@ -474,7 +474,7 @@ export default function ConnectedWorkspace({ page, go }) {
                   go("Failure Analysis");
                 }}
               >
-                {c.error_type} · {c.frequency} failures · {c.step} ↗
+                {c.error_type} , {c.frequency} failures , {c.step} 
               </button>
             ))}
           </Section>
@@ -498,7 +498,7 @@ export default function ConnectedWorkspace({ page, go }) {
                 name={a.id}
                 description="Connected LangGraph knowledge-base support agent. Metrics come from the selected date range."
                 model={
-                  "Deterministic agent · " +
+                  "Deterministic agent , " +
                   snapshot.health.intelligence +
                   " for optimization"
                 }
@@ -559,7 +559,7 @@ export default function ConnectedWorkspace({ page, go }) {
             <option value="failed">Failed</option>
           </select>
           <div className="split">
-            <Section title={`Execution traces · ${rows.length}`}>
+            <Section title={`Execution traces , ${rows.length}`}>
               <table>
                 <thead>
                   <tr>
@@ -593,12 +593,12 @@ export default function ConnectedWorkspace({ page, go }) {
               {selectedTrace && (
                 <>
                   <p>
-                    {selectedTrace.execution_status} ·{" "}
+                    {selectedTrace.execution_status} ,{" "}
                     {selectedTrace.steps
                       .reduce((s, t) => s + t.latency, 0)
                       .toFixed(3)}
-                    s · {selectedTrace.steps.reduce((s, t) => s + t.tokens, 0)}{" "}
-                    tokens · $
+                    s , {selectedTrace.steps.reduce((s, t) => s + t.tokens, 0)}{" "}
+                    tokens , $
                     {selectedTrace.steps
                       .reduce((s, t) => s + t.cost, 0)
                       .toFixed(4)}
@@ -620,7 +620,7 @@ export default function ConnectedWorkspace({ page, go }) {
                   {selectedTrace.steps.map((s, i) => (
                     <details key={i} className={s.error ? "failed-step" : ""}>
                       <summary>
-                        {s.step_name} · {s.error ? "Failed" : "Complete"}
+                        {s.step_name} , {s.error ? "Failed" : "Complete"}
                       </summary>
                       <Json value={s} />
                     </details>
@@ -635,7 +635,7 @@ export default function ConnectedWorkspace({ page, go }) {
                           go("Failure Analysis");
                         }}
                       >
-                        Investigate related cluster ↗
+                        Investigate related cluster 
                       </button>
                     ))}
                 </>
@@ -646,7 +646,7 @@ export default function ConnectedWorkspace({ page, go }) {
       )}
       {page === "Failure Analysis" && (
         <>
-          <Section title="Failure clusters · ranked by impact">
+          <Section title="Failure clusters , ranked by impact">
             <table>
               <thead>
                 <tr>
@@ -698,7 +698,7 @@ export default function ConnectedWorkspace({ page, go }) {
                     go("Trace Explorer");
                   }}
                 >
-                  {id} ↗
+                  {id} 
                 </button>
               ))}
               <div className="actions">
@@ -720,7 +720,7 @@ export default function ConnectedWorkspace({ page, go }) {
               </div>
               {diagnosis && (
                 <>
-                  <h3>Diagnosis · {snapshot.health.intelligence}</h3>
+                  <h3>Diagnosis , {snapshot.health.intelligence}</h3>
                   <Json value={diagnosis} />
                   <button
                     disabled={busy}
@@ -736,7 +736,7 @@ export default function ConnectedWorkspace({ page, go }) {
                       })
                     }
                   >
-                    Propose patch →
+                    Propose patch 
                   </button>
                 </>
               )}
@@ -757,7 +757,7 @@ export default function ConnectedWorkspace({ page, go }) {
                   disabled={busy}
                   onClick={() => run(() => inspect(p.id))}
                 >
-                  {p.id} · revision {p.revision} · {p.status}
+                  {p.id} , revision {p.revision} , {p.status}
                 </button>
               ))}
             {!snapshot.patches.length && (
@@ -765,9 +765,9 @@ export default function ConnectedWorkspace({ page, go }) {
             )}
           </Section>
           {patch && (
-            <Section title={patch.id + " · " + patch.status}>
+            <Section title={patch.id + " , " + patch.status}>
               <p>
-                Baseline {patch.base_version} · Agent {patch.agent_id}
+                Baseline {patch.base_version} , Agent {patch.agent_id}
               </p>
               <Json value={patch.diagnosis} />
               <div className="diff">
@@ -786,7 +786,7 @@ export default function ConnectedWorkspace({ page, go }) {
                 after={draft}
               />
               <p>
-                {patch.reason} · Expected improvement:{" "}
+                {patch.reason} , Expected improvement:{" "}
                 {patch.expected_improvement}
               </p>
               <div className="actions">
@@ -846,7 +846,7 @@ export default function ConnectedWorkspace({ page, go }) {
                     })
                   }
                 >
-                  Run replay →
+                  Run replay 
                 </button>
               </div>
               {pendingEdit && (
@@ -885,11 +885,11 @@ export default function ConnectedWorkspace({ page, go }) {
               ))}
             </select>
           </Section>
-          <Report report={archivedReport || patch?.evaluation} />
+          <Report report={archivedReport || patch?.evaluation} modelJudge={snapshot.health.intelligence==='AgnesIntelligence'}/>
           {patch?.evaluation && (
             <Section title="Human review">
               <p>
-                {patch.id} · {patch.status}. The server enforces eligibility and
+                {patch.id} , {patch.status}. The server enforces eligibility and
                 the current baseline at approval time.
               </p>
               <ConfigDiff
@@ -987,7 +987,7 @@ export default function ConnectedWorkspace({ page, go }) {
                               })
                             }
                           >
-                            Open evaluation ↗
+                            Open evaluation 
                           </button>
                         )}
                       </td>
@@ -1006,7 +1006,7 @@ export default function ConnectedWorkspace({ page, go }) {
                   .filter((v) => agent === "all" || v.agent_id === agent)
                   .map((v) => (
                     <option key={v.id} value={v.id}>
-                      v{v.number} · {v.agent_id} · {v.id}
+                      v{v.number} , {v.agent_id} , {v.id}
                     </option>
                   ))}
               </select>
@@ -1020,7 +1020,7 @@ export default function ConnectedWorkspace({ page, go }) {
                   .filter((v) => agent === "all" || v.agent_id === agent)
                   .map((v) => (
                     <option key={v.id} value={v.id}>
-                      v{v.number} · {v.agent_id} · {v.id}
+                      v{v.number} , {v.agent_id} , {v.id}
                     </option>
                   ))}
               </select>
@@ -1078,7 +1078,7 @@ export default function ConnectedWorkspace({ page, go }) {
           </Section>
           <Section title="LangSmith / Traceport">
             <p>
-              Unavailable · optional integration. No connector is installed.
+              Unavailable , optional integration. No connector is installed.
             </p>
           </Section>
         </>
@@ -1110,8 +1110,8 @@ export default function ConnectedWorkspace({ page, go }) {
               protect sealed cases and stale baselines.
             </p>
             <p>
-              Runtime: {snapshot.health.intelligence} · storage:{" "}
-              {snapshot.health.storage} · Langfuse: {snapshot.health.langfuse}
+              Runtime: {snapshot.health.intelligence} , storage:{" "}
+              {snapshot.health.storage} , Langfuse: {snapshot.health.langfuse}
             </p>
           </Section>
         </>

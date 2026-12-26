@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import OptimizationAnimation from '../OptimizationAnimation';
+
 
 const preview = '';
 const providers = ['Email', 'GitHub', 'Google'];
@@ -39,8 +39,8 @@ export default function SignIn() {
       <div className="panel">
         <aside aria-labelledby="intro-title" className="intro">
           <h2 id="intro-title">Optimize PyTorch operators<br />with verified GPU kernels.</h2>
-          <p>Generate Triton candidates, verify their outputs, and benchmark passing kernels on real GPUs.</p>
-          <OptimizationAnimation />
+          <p>Generate Triton candidates, verify their outputs, and benchmark passing kernels on  GPUs.</p>
+          
         </aside>
         <section aria-labelledby={showEmail ? 'email-title' : 'title'} className="auth">
           <div className="view">

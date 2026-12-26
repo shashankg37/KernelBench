@@ -8,7 +8,7 @@ export default function Runs({ initial }) {
     <main id={"main"}>
       <div className={"page-heading"}>
         <div>
-          <p className={"eyebrow"}>{"KERNELBENCH / OPTIMIZATION SYSTEM"}</p>
+          
           <h1>{"My Runs"}</h1>
           <p>{"Your complete optimization history, from first input to approval."}</p>
         </div>
@@ -52,7 +52,7 @@ export default function Runs({ initial }) {
         <RunTable data={data} />
         <div className={"panel-footer"}>
           <span id="activity-count" role="status">{overview && `Showing ${rows.length} of ${overview.total_runs} runs`}</span>
-          <button className={"quiet"} id="clear-filters" onClick={() => { setQuery(""); setFilter("all"); setSort("recent"); }}>{"Clear filters"}</button>
+          <button className={"secondary-action"} id="clear-filters" onClick={() => { setQuery(""); setFilter("all"); setSort("recent"); }}>{"Clear filters"}</button>
         </div>
       </section>
       <footer className={"page-footer"}>

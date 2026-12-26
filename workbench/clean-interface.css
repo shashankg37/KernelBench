@@ -1,0 +1,20 @@
+/* Shared presentation cleanup for the workbench and sign-in routes. */
+:root{--paper:#fff;--bg:#111216;--panel:#111216;--panel2:#181a20;--line:#34363e;font-family:Inter,Arial,sans-serif}
+body{font-family:Inter,Arial,sans-serif}
+*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important;text-shadow:none!important}
+h1,h2,h3,h4,h1 em,h2 em,h1 i,h2 i{font-family:Inter,Arial,sans-serif!important;font-style:normal!important}
+.eyebrow,.chart-kicker,.kicker,.tile-arrow,.agent-spark,.metric-label>svg,.stat-icon,.section-number,.step-number,.live-label i,.status-dot,.panel-heading h2>svg,.page-heading>a>svg{display:none!important}
+.panel,.metric,.stat-card,.run-card,.candidate-card,.summary-card,.start-grid a,.playbook-panel,.gpu-panel,.chart-card,.benchmark-chart,.intro{border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;backdrop-filter:none!important}
+.panel,.activity-panel,.gpu-panel,.playbook-panel,.chart-card{border-top:1px solid var(--line,#34363e)!important;padding-top:22px}
+.metrics,.stat-grid{gap:0!important;border-block:1px solid var(--line,#34363e);padding:18px 0}
+.metric,.stat-card{border-right:1px solid var(--line,#34363e)!important}
+.metric:last-child,.stat-card:last-child{border-right:0!important}
+.metric:before,.metric:after,.stat-card:before,.stat-card:after,.intro:before,.intro:after{display:none!important}
+.badge,.connection-pill,.live-label,.flow-badge{background:transparent!important;border:0!important;border-radius:0!important;padding-inline:0!important;box-shadow:none!important}
+.gradient-button{background:#ebedf0!important;color:#17191e!important;border-radius:3px!important}
+.rule,.notice,.warning,.error,.next-step,.recommendation,.flow-note{border-left:0!important;box-shadow:none!important}
+.table-shell{border-radius:0!important;box-shadow:none!important;background:transparent!important}
+.gpu-visual{display:none!important}
+.intro{align-self:start}.intro h2{margin-bottom:20px}.intro p{max-width:45ch}
+.secondary-action{border:1px solid var(--line,#34363e);padding:8px 12px;background:transparent;color:inherit;border-radius:3px}
+.studio-statusbar,.agent-steps>div>span:first-child{font-variant-numeric:tabular-nums}

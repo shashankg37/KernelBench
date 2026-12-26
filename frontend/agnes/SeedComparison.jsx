@@ -5,7 +5,7 @@ export default function SeedComparison({ rows }) {
   return (
     <figure className="seed-comparison">
       <figcaption>
-        Pass rate across replay seeds · baseline / patched
+        Pass rate across replay seeds , baseline / patched
       </figcaption>
       {rows.map((row) => (
         <div className="seed-row" key={row.seed}>
@@ -41,8 +41,8 @@ export function SeedStats({ rows }) {
         return (
           s && (
             <span key={key}>
-              {key}: mean {s.mean.toFixed(2)}% · std {s.std.toFixed(2)} pp · min{" "}
-              {s.min.toFixed(1)}% · max {s.max.toFixed(1)}%
+              {key}: mean {s.mean.toFixed(2)}% , std {s.std.toFixed(2)} pp , min{" "}
+              {s.min.toFixed(1)}% , max {s.max.toFixed(1)}%
             </span>
           )
         );

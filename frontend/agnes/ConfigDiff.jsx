@@ -36,7 +36,7 @@ export default function ConfigDiff({ before, after }) {
   }
   return (
     <div className="line-diff" aria-label="Configuration changes">
-      <p>− Removed · + Added · Unmarked lines are unchanged</p>
+      <p>− Removed , + Added , Unmarked lines are unchanged</p>
       <pre>
         {diffLines(before, after).map((line, i) => (
           <span key={i} className={line.type}>

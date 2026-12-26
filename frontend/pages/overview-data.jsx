@@ -48,9 +48,9 @@ export function OverviewStatus({ data }) {
   const { connected, overview, loading, busy, refresh } = data;
   return <div className={'system-strip' + (!connected && !loading ? ' offline' : '')}>
     <span id="api-status" role="status">{loading ? 'Connecting to optimization system…' : connected
-      ? '● System connected · Reading the optimization ledger' : overview
-        ? 'Offline · Showing saved snapshot from ' + date(overview.as_of) : 'System unavailable · Check the backend connection and refresh'}</span>
-    <button id="refresh" className="quiet" onClick={refresh} disabled={loading || busy}>{icon('refresh')} {busy ? 'Refreshing…' : 'Refresh'}</button>
+      ? ' System connected , Reading the optimization ledger' : overview
+        ? 'Offline , Showing saved snapshot from ' + date(overview.as_of) : 'System unavailable , Check the backend connection and refresh'}</span>
+    <button id="refresh" className="secondary-action" onClick={refresh} disabled={loading || busy}>{icon('refresh')} {busy ? 'Refreshing…' : 'Refresh'}</button>
   </div>;
 }
 
