@@ -1,5 +1,21 @@
 # KernelBench backend
 
+## AGNES observability prototype
+
+Run `npm ci` and `npm run build:agnes`, then `python server.py --port 4174`.
+Open `http://127.0.0.1:4174/agnes/` for the nine-screen agent observability
+prototype. The existing KernelBench workbench remains at `/workbench/`.
+
+The AGNES prototype uses explicitly labeled demonstration data and saves drafts,
+settings, reviews, and approved versions in this browser's local storage. Follow
+Failure Analysis → Generate demo diagnosis → Propose patch → Start demo replay
+evaluation → Approve patch → Confirm demo approval to demonstrate the full loop.
+The reviewer name is required. Approval creates a local version and Playbook entry;
+it does not write to Langfuse. The supplied illustrative report is available only
+for the supplied proposal. Custom configurations require real backend evaluation.
+Reset local demonstration state from Settings. Live Layer B integration remains
+separate; see `layer_B/README.md` for its API and provider configuration.
+
 This repository is the CLI-first backend for the Self-Improving Kernel Optimization Workbench. Agnes Harness coordinates agent work; the Python service owns the optimization ledger; generated kernels execute on a user-started Google Colab T4 worker.
 
 ## Local development in WSL2

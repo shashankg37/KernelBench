@@ -50,7 +50,7 @@ class FrontendHandler(SimpleHTTPRequestHandler):
             self.path = path + ".html"
         allowed = {"/", "/index.html", "/site.js", "/styles.css", "/kernelbench-logo.svg",
                    "/kernelbench-overrides.css", "/nav-menu.txt", "/nav-menu-mobile.txt"}
-        folders = ("/_astro/", "/favicon/", "/media/", "/reference-media/", "/sign-in/", "/workbench/")
+        folders = ("/_astro/", "/favicon/", "/media/", "/reference-media/", "/sign-in/", "/workbench/", "/agnes/")
         if path not in allowed and not path.startswith(folders):
             return self.send_error(404)
         if any(part.startswith(".") for part in path.split("/") if part):

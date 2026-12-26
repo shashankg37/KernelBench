@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node frontend/build.mjs"
+    "build": "node frontend/build.mjs && node frontend/agnes/build.mjs",
+    "build:agnes": "node frontend/agnes/build.mjs"
   },
   "dependencies": {
     "@number-flow/react": "^0.6.2",
