@@ -1,8 +1,13 @@
 import React, { useEffect, useState } from "react";
 import ConfigDiff from "./ConfigDiff";
 import AgentDetails from "./AgentDetails";
+import SeedComparison, {
+  SeedStats,
+  DeterministicChecks,
+} from "./SeedComparison";
 import { selectTraces, scopedClusters, sourceSearch } from "./connected-data";
 import { agentMetrics } from "./agent-profile";
+import { formatMetric } from "./report-data";
 
 async function request(path, method = "GET", body) {
   const response = await fetch("/layer-b" + path, {
@@ -49,6 +54,10 @@ function Report({ report }) {
           }
           key={dataset}
         >
+          <p>
+            {report[dataset].case_count ?? "Not recorded"} cases ·{" "}
+            {report[dataset].baseline.per_seed.length} seeds
+          </p>
           <table>
             <thead>
               <tr>
@@ -66,9 +75,9 @@ function Report({ report }) {
                 return (
                   <tr key={key}>
                     <td>{label}</td>
-                    <td>{a.toFixed(4)}</td>
-                    <td>{b.toFixed(4)}</td>
-                    <td>{(b - a).toFixed(4)}</td>
+                    <td>{formatMetric(key, a)}</td>
+                    <td>{formatMetric(key, b)}</td>
+                    <td>{formatMetric(key, b - a, true)}</td>
                     <td>{a ? (((b - a) / a) * 100).toFixed(1) + "%" : "—"}</td>
                   </tr>
                 );
@@ -76,6 +85,24 @@ function Report({ report }) {
             </tbody>
           </table>
           <h3>Seed results</h3>
+          <SeedComparison
+            rows={report[dataset].baseline.per_seed.map((r) => ({
+              seed: r.seed,
+              baseline: r.pass_rate * 100,
+              patched:
+                report[dataset].proposed.per_seed.find((p) => p.seed === r.seed)
+                  .pass_rate * 100,
+            }))}
+          />
+          <SeedStats
+            rows={report[dataset].baseline.per_seed.map((r) => ({
+              seed: r.seed,
+              baseline: r.pass_rate * 100,
+              patched:
+                report[dataset].proposed.per_seed.find((p) => p.seed === r.seed)
+                  .pass_rate * 100,
+            }))}
+          />
           <table>
             <thead>
               <tr>
@@ -117,6 +144,7 @@ function Report({ report }) {
             pp
           </p>
           <h3>Deterministic checks</h3>
+          <DeterministicChecks dataset={report[dataset]} />
           <p>
             Each value is the passing fraction for its seed. Results remain
             separate from judge scores.
@@ -140,6 +168,17 @@ function Report({ report }) {
         <Json value={report.judge || { status: "Not requested" }} />
       </Section>
       <Section title="Acceptance gates">
+        {report.gates &&
+          Object.entries({
+            failing_improvement: "Failing dataset improves",
+            sealed_no_regression: "No per-case sealed regression",
+            deterministic: "Deterministic checks reported",
+            redaction: "Redaction checks passed",
+          }).map(([key, label]) => (
+            <p key={key}>
+              {report.gates[key] ? "✓" : "✕"} {label}
+            </p>
+          ))}
         <p>Eligible: {report.eligible ? "Yes" : "No — approval is blocked"}</p>
         <p>
           Deterministic results:{" "}

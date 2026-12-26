@@ -36,6 +36,15 @@ def test_faults_and_full_replay(service, fault):
     assert result["failing"]["proposed"]["summary"]["pass_rate"]["mean"] == 1
     assert result["sealed_passing"]["proposed"]["summary"]["pass_rate"]["mean"] == 1
     assert result["judge"]["relevance"] == 1
+    assert all(result["gates"].values())
+    for dataset in ("failing", "sealed_passing"):
+        for version in ("baseline", "proposed"):
+            summary = result[dataset][version]["summary"]["pass_rate"]
+            assert summary["min"] <= summary["mean"] <= summary["max"]
+            for seed in result[dataset][version]["per_seed"]:
+                for check in seed["check_counts"].values():
+                    assert check["pass"] + check["fail"] == check["total"]
+                    assert check["total"] <= result[dataset]["case_count"]
     assert result["failing"]["proposed"]["summary"]["avg_latency"]["stddev"] > 0
     assert "expected_tool" in result["failing"]["proposed"]["per_seed"][0]["checks"]
 

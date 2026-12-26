@@ -4,6 +4,7 @@ import { clusters, traces, baseline, metrics, stages } from "./data";
 import "./style.css";
 import ConfigDiff from "./ConfigDiff";
 import AgentDetails from "./AgentDetails";
+import SeedComparison from "./SeedComparison";
 import { diagnosisFor, activityTarget } from "./diagnosis";
 import ConnectedWorkspace from "./ConnectedWorkspace";
 import { DataState, WorkspaceBoundary } from "./WorkspaceState";
@@ -1544,6 +1545,7 @@ function App() {
                         title="Multi-seed comparison"
                         subtitle="Seed-specific illustrative results · population standard deviation"
                       >
+                        <SeedComparison rows={state.evaluation.perSeed} />
                         <table>
                           <thead>
                             <tr>

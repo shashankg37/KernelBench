@@ -77,6 +77,53 @@
   justify-content: flex-end;
   margin-bottom: 18px;
 }
+.seed-comparison {
+  margin: 22px 0;
+}
+.seed-comparison figcaption {
+  font-size: 11px;
+  color: #708078;
+  margin-bottom: 15px;
+}
+.seed-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 14px 0;
+}
+.seed-row > strong {
+  width: 85px;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+.seed-bars {
+  flex: 1;
+  min-width: 0;
+}
+.seed-bars > div {
+  position: relative;
+  min-height: 24px;
+  margin: 5px 0;
+  background: #f5f8f5;
+  border-radius: 4px;
+}
+.seed-bars span {
+  display: block;
+  height: 24px;
+  border-radius: 4px;
+}
+.baseline-bar {
+  background: #d5dfd7;
+}
+.patched-bar {
+  background: #a1cbb1;
+}
+.seed-bars small {
+  position: absolute;
+  inset: 3px auto auto 9px;
+  margin: 0;
+  color: #294e38;
+}
 .source-toolbar label {
   display: flex;
   align-items: center;

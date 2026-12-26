@@ -40,6 +40,10 @@ def _run(agent, cases, seed):
             "avg_steps": mean(x["steps"] for x in results),
             "avg_cost": mean(x["cost"] for x in results),
             "avg_latency": mean(x["latency"] for x in results),
+            "check_counts": {k: {"pass": sum(x["checks"][k] is True for x in results),
+                                 "fail": sum(x["checks"][k] is False for x in results),
+                                 "total": sum(x["checks"][k] is not None for x in results)}
+                             for k in results[0]["checks"]},
             "checks": {k: (None if all(x["checks"][k] is None for x in results) else
                         mean(x["checks"][k] for x in results if x["checks"][k] is not None))
                        for k in results[0]["checks"]}}
@@ -59,12 +63,13 @@ def evaluate(baseline: Config, proposed: Config, fault: str, request: ReplayRequ
     datasets = {"failing": failing, "sealed_passing": _passing_cases(fault)}
     report = {}
     for name, cases in datasets.items():
-        report[name] = {}
+        report[name] = {"case_count": len(cases)}
         for version, agent in agents.items():
             rows = [_run(agent, cases, seed) for seed in request.seeds]
             metrics = ("pass_rate", "tool_error_rate", "avg_steps", "avg_cost", "avg_latency")
             report[name][version] = {"per_seed": [{"seed": seed, **row} for seed, row in zip(request.seeds, rows)],
-                "summary": {m: {"mean": mean(r[m] for r in rows), "stddev": pstdev(r[m] for r in rows)}
+                "summary": {m: {"mean": mean(r[m] for r in rows), "stddev": pstdev(r[m] for r in rows),
+                                "min": min(r[m] for r in rows), "max": max(r[m] for r in rows)}
                             for m in metrics}}
     f, p = report["failing"], report["sealed_passing"]
     rate = lambda d, v: d[v]["summary"]["pass_rate"]["mean"]
@@ -77,7 +82,10 @@ def evaluate(baseline: Config, proposed: Config, fault: str, request: ReplayRequ
     redaction_ok = Redactor().passes()
     report["redaction_passed"] = redaction_ok
     report["deterministic_reported"] = True
-    report["eligible"] = rate(f, "proposed") > rate(f, "baseline") and not sealed_regression and redaction_ok
+    report["gates"] = {"failing_improvement": rate(f, "proposed") > rate(f, "baseline"),
+                       "sealed_no_regression": not sealed_regression,
+                       "deterministic": True, "redaction": redaction_ok}
+    report["eligible"] = all(report["gates"].values())
     report["judge"] = None
     if request.judge and judge:
         from .integrations import IntegrationError
