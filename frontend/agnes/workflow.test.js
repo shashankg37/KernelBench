@@ -8,6 +8,7 @@ import {
   validateSettings,
   suppliedDraft,
   loadWorkspace,
+  startProposal,
 } from "./workflow.js";
 
 test("workspace round-trip preserves records and rejects damaged saved data", () => {
@@ -66,13 +67,13 @@ test("settings reject empty, duplicate, fractional seeds and invalid caps", () =
     assert.throws(() => validateSettings({ seeds, cap: 10 }));
   assert.throws(() => validateSettings({ seeds: "1,2", cap: 0 }));
 });
-test("edited and un-diagnosed configurations cannot use the supplied report", () => {
+test("custom drafts can use fixture simulation only after diagnosis", () => {
   const ws = createWorkspace(),
     w = ws.works["CLU-001"];
   assert.throws(() => makeEvaluation(w, ws.settings, 1));
   w.diagnosis = true;
   w.draft = suppliedDraft + " ";
-  assert.throws(() => makeEvaluation(w, ws.settings, 1));
+  assert.equal(makeEvaluation(w, ws.settings, 1).gates.improvement, true);
 });
 test("approval records immutable report, decision, version and playbook lineage", () => {
   const ws = ready(),
@@ -112,4 +113,39 @@ test("request changes preserves report and decision without a version write", ()
   assert.equal(out.works["CLU-001"].status, "Changes Requested");
   assert.equal(out.evaluations.length, 1);
   assert.equal(out.versions.length, 0);
+});
+
+test("new proposals rebase on the approved version and retain historical baselines", () => {
+  let ws = createWorkspace();
+  ws.works["CLU-001"].diagnosis = true;
+  ws.works["CLU-001"] = startProposal(ws, "CLU-001");
+  ws.works["CLU-001"].evaluation = makeEvaluation(
+    ws.works["CLU-001"],
+    ws.settings,
+    1,
+  );
+  ws.works["CLU-001"].status = "Awaiting Approval";
+  ws = reviewWorkspace(ws, "CLU-001", "approve", "Reviewer");
+  ws.works["CLU-003"].diagnosis = true;
+  ws.works["CLU-003"] = startProposal(ws, "CLU-003");
+  assert.equal(ws.works["CLU-003"].baselineVersion, "v1.1");
+  const report = makeEvaluation(ws.works["CLU-003"], ws.settings, 2);
+  assert.equal(report.gates.improvement, true);
+  ws.works["CLU-003"].evaluation = report;
+  ws.works["CLU-003"].status = "Awaiting Approval";
+  ws = reviewWorkspace(ws, "CLU-003", "approve", "Reviewer");
+  assert.equal(ws.versions[1].previous, "v1.1");
+  assert.equal(ws.versions[0].config.retry_policy.max_retries, 5);
+  assert.equal(ws.versions[1].config.retry_policy.max_retries, 2);
+});
+test("unchanged and regressing edits fail their acceptance gates", () => {
+  const ws = createWorkspace(),
+    w = ws.works["CLU-004"];
+  w.diagnosis = true;
+  w.draft = JSON.stringify(w.baselineConfig);
+  assert.equal(makeEvaluation(w, ws.settings, 1).gates.improvement, false);
+  const cfg = JSON.parse(suppliedDraft);
+  cfg.execution_limit = 1;
+  w.draft = JSON.stringify(cfg);
+  assert.equal(makeEvaluation(w, ws.settings, 2).gates.noRegression, false);
 });

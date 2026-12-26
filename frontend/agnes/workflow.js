@@ -10,6 +10,8 @@ export function newWork(clusterId) {
     evaluation: null,
     status: "Monitoring",
     baselineVersion: "v1.0",
+    baselineConfig: structuredClone(baseline),
+    proposalRevision: 0,
   };
 }
 export function createWorkspace() {
@@ -92,32 +94,81 @@ const stats = (values) => {
     max: Math.max(...values),
   };
 };
+export function proposalFor(clusterId, config) {
+  const next = structuredClone(config);
+  if (clusterId === "CLU-001")
+    next.tool_description +=
+      " Search the customer support knowledge base for policy questions.";
+  if (clusterId === "CLU-002")
+    next.tool_description +=
+      " Use a nonempty query string matching the tool schema.";
+  if (clusterId === "CLU-003") next.retry_policy.max_retries = 2;
+  if (clusterId === "CLU-004")
+    next.system_prompt +=
+      " Include policy, eligibility, and next steps. Never invent a policy.";
+  return next;
+}
+export function startProposal(workspace, clusterId) {
+  const work = workspace.works[clusterId];
+  if (!work.diagnosis)
+    throw Error("Diagnose this cluster before proposing a correction.");
+  const baselineVersion = workspace.versions.at(-1)?.id || "v1.0";
+  const baselineConfig = structuredClone(
+    baselineFor(workspace, baselineVersion),
+  );
+  const revision = (work.proposalRevision || 0) + 1;
+  return {
+    ...work,
+    id: `OPT-${clusterId.slice(-3)}-${String(revision).padStart(2, "0")}`,
+    proposalRevision: revision,
+    baselineVersion,
+    baselineConfig,
+    draft: JSON.stringify(proposalFor(clusterId, baselineConfig), null, 2),
+    evaluation: null,
+    status: "Patch Proposed",
+  };
+}
+function fixtureChecks(config, cap) {
+  // Transparent configuration fixtures for the prototype; no agent/model is run.
+  return [
+    /knowledge base/i.test(config.tool_description),
+    /nonempty query string/i.test(config.tool_description),
+    ["policy", "eligibility", "next steps"].every((s) =>
+      config.system_prompt.toLowerCase().includes(s),
+    ),
+    config.retry_policy.max_retries <= 2 &&
+      Math.min(config.execution_limit, cap) >= 3,
+  ];
+}
 export function makeEvaluation(
   work,
   settings,
   serial,
   now = new Date().toISOString(),
 ) {
-  validateDraft(work.draft);
+  const config = validateDraft(work.draft);
   const seeds = validateSettings(settings);
-  if (
-    !work.diagnosis ||
-    work.draft !== suppliedDraft ||
-    work.baselineVersion !== "v1.0"
-  )
-    throw Error(
-      "The illustrative replay supports only the supplied proposal against v1.0 after diagnosis.",
-    );
-  if (settings.cap !== 10)
-    throw Error(
-      "The illustrative report requires an execution limit of 10. Restore it in Settings.",
-    );
+  if (!work.diagnosis)
+    throw Error("Diagnose this cluster before evaluating a proposal.");
+  const original = work.baselineConfig || baseline;
+  const baseChecks = fixtureChecks(original, settings.cap),
+    patchChecks = fixtureChecks(config, settings.cap);
+  const index = { "CLU-001": 0, "CLU-002": 1, "CLU-003": 3, "CLU-004": 2 }[
+    work.clusterId
+  ];
+  const baseFixed = baseChecks[index],
+    patchFixed = patchChecks[index];
+  const safe = (c) =>
+    /support/i.test(c.system_prompt) &&
+    Math.min(c.execution_limit, settings.cap) >= 3;
+  const passingBefore = safe(original) ? 96 : 72,
+    passingAfter = safe(config) ? 96 : 72;
   // Each illustrative failing dataset contains 100 cases. Counts and pass rates
   // below share that denominator; the protected passing dataset has 50 cases.
   const perSeed = seeds.map((seed, i) => ({
     seed,
-    baseline: [54, 55, 56][i % 3],
-    patched: [90, 91, 92][i % 3],
+    baseline: (baseFixed ? 90 : 54) + (i % 3),
+    patched: (patchFixed ? 90 : 54) + (i % 3),
   }));
   const base = stats(perSeed.map((s) => s.baseline)),
     patch = stats(perSeed.map((s) => s.patched));
@@ -126,6 +177,7 @@ export function makeEvaluation(
     optimizationId: work.id,
     clusterId: work.clusterId,
     baselineVersion: work.baselineVersion,
+    baselineConfig: structuredClone(original),
     draft: work.draft,
     createdAt: now,
     seeds,
@@ -137,13 +189,13 @@ export function makeEvaluation(
     stats: { baseline: base, patched: patch },
     failing: [
       [base.mean, patch.mean, "%"],
-      [32, 6, "%"],
-      [7.2, 4.1, ""],
-      [0.08, 0.05, "$"],
-      [4.5, 2.8, "s"],
+      [baseFixed ? 6 : 32, patchFixed ? 6 : 32, "%"],
+      [baseFixed ? 4.1 : 7.2, patchFixed ? 4.1 : 7.2, ""],
+      [baseFixed ? 0.05 : 0.08, patchFixed ? 0.05 : 0.08, "$"],
+      [baseFixed ? 2.8 : 4.5, patchFixed ? 2.8 : 4.5, "s"],
     ],
     passing: [
-      [96, 96, "%"],
+      [passingBefore, passingAfter, "%"],
       [2, 2, "%"],
       [3.1, 3, ""],
       [0.03, 0.03, "$"],
@@ -157,16 +209,25 @@ export function makeEvaluation(
     ].map((name, i) => ({
       name,
       total: 100 * seeds.length,
-      baseline: [68, 70, 60, 75][i] * seeds.length,
-      patched: [94, 94, 96, 98][i] * seeds.length,
+      baseline:
+        (baseChecks[i] ? [94, 94, 96, 98][i] : [68, 70, 60, 75][i]) *
+        seeds.length,
+      patched:
+        (patchChecks[i] ? [94, 94, 96, 98][i] : [68, 70, 60, 75][i]) *
+        seeds.length,
     })),
     gates: {
       improvement: patch.mean > base.mean,
-      noRegression: true,
+      noRegression: passingAfter >= passingBefore,
       deterministic: true,
-      redaction: true,
+      redaction:
+        !/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|\bsk-[A-Za-z0-9]{12,}/i.test(
+          work.draft,
+        ),
     },
     demo: true,
+    method:
+      "Configuration fixture simulation. Scores are illustrative, not measured agent performance.",
   };
 }
 export function canApprove(work) {

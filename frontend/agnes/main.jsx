@@ -19,7 +19,7 @@ import {
   validateDraft,
   canApprove,
   reviewWorkspace,
-  suppliedDraft,
+  startProposal,
 } from "./workflow.js";
 
 const pages = [
@@ -259,11 +259,13 @@ function App() {
     );
   }
   function propose() {
-    update(
-      { draft: suppliedDraft, evaluation: null, status: "Patch Proposed" },
-      "Configuration patch proposed · " + state.id,
-    );
-    go("Optimization Workspace");
+    try {
+      const next = startProposal(workspace, cluster.id);
+      update(next, "Configuration patch proposed · " + next.id);
+      go("Optimization Workspace");
+    } catch (e) {
+      setNotice(e.message);
+    }
   }
   function evaluate() {
     try {
@@ -306,7 +308,7 @@ function App() {
       setDialog(false);
     }
   }
-  const edited = state.draft !== JSON.stringify(proposed, null, 2);
+
   const eligible =
     previewStatus === "success" && currentReview && canApprove(work);
   const scope = windowTraces(range).filter(
@@ -1272,7 +1274,7 @@ function App() {
                 </div>
                 <Panel
                   title="{state.id} · Configuration correction"
-                  subtitle={`Customer Support Tool Agent · ${cluster.id} · v1.0 → v1.${state.versions.length + 1}`}
+                  subtitle={`Customer Support Tool Agent · ${cluster.id} · ${state.baselineVersion} → v1.${state.versions.length + 1}`}
                 >
                   <Badge>{state.status}</Badge>
                   <p>
@@ -1286,7 +1288,11 @@ function App() {
                       onClick={() =>
                         update(
                           {
-                            draft: JSON.stringify(baseline, null, 2),
+                            draft: JSON.stringify(
+                              state.baselineConfig || baseline,
+                              null,
+                              2,
+                            ),
                             evaluation: null,
                           },
                           "Draft reverted to baseline",
@@ -1303,8 +1309,14 @@ function App() {
                 >
                   <div className="diff">
                     <div>
-                      <h3>Baseline · v1.0</h3>
-                      <pre>{JSON.stringify(baseline, null, 2)}</pre>
+                      <h3>Baseline · {state.baselineVersion}</h3>
+                      <pre>
+                        {JSON.stringify(
+                          state.baselineConfig || baseline,
+                          null,
+                          2,
+                        )}
+                      </pre>
                     </div>
                     <div>
                       <h3>Proposed configuration · editable JSON</h3>
@@ -1322,7 +1334,11 @@ function App() {
                     </div>
                   </div>
                   <ConfigDiff
-                    before={JSON.stringify(baseline, null, 2)}
+                    before={JSON.stringify(
+                      state.baselineConfig || baseline,
+                      null,
+                      2,
+                    )}
                     after={state.draft}
                   />
                   <p>
@@ -1379,14 +1395,16 @@ function App() {
                   subtitle={`Seeds: ${state.settings.seeds} · Execution limit: ${state.settings.cap}`}
                 >
                   <p>
-                    Demo replay shows a fixed illustrative report for the
-                    supplied proposal. Custom edits cannot be verified by this
-                    prototype.
+                    Demo replay applies transparent configuration fixtures to
+                    your baseline and edited draft. Scores are illustrative; no
+                    agent or model is executed.
                   </p>
                   <button
                     className="primary"
                     disabled={
-                      previewStatus !== "success" || busy >= 0 || edited
+                      previewStatus !== "success" ||
+                      busy >= 0 ||
+                      !state.diagnosis
                     }
                     onClick={evaluate}
                   >
@@ -1394,13 +1412,6 @@ function App() {
                       ? "Running demonstration…"
                       : "Start demo replay evaluation"}
                   </button>
-                  {edited && (
-                    <p className="error">
-                      Restore the supplied proposal to view its illustrative
-                      report. Custom configurations require real backend
-                      evaluation.
-                    </p>
-                  )}
                   {busy >= 0 && (
                     <ol>
                       {stages.map((s, i) => (
@@ -1459,8 +1470,17 @@ function App() {
                         ).toFixed(1)}{" "}
                         pp
                       </span>
-                      <span>Sealed passing: no regression</span>
-                      <span>Redaction checks passed (illustrative)</span>
+                      <span>
+                        Sealed passing:{" "}
+                        {state.evaluation.gates.noRegression
+                          ? "no regression"
+                          : "regression detected"}
+                      </span>
+                      <span>
+                        Redaction:{" "}
+                        {state.evaluation.gates.redaction ? "passed" : "failed"}{" "}
+                        (illustrative)
+                      </span>
                     </div>
                   </Panel>
                   <Panel
@@ -1561,7 +1581,11 @@ function App() {
                     }
                   >
                     <ConfigDiff
-                      before={JSON.stringify(baseline, null, 2)}
+                      before={JSON.stringify(
+                        state.evaluation.baselineConfig || baseline,
+                        null,
+                        2,
+                      )}
                       after={state.evaluation.draft}
                     />
                   </Panel>
@@ -1569,12 +1593,26 @@ function App() {
                     title="Acceptance conditions"
                     subtitle="A human decision is required"
                   >
-                    <p>✓ Failing dataset improves</p>
-                    <p>✓ Sealed passing dataset does not regress</p>
-                    <p>✓ Deterministic checks reported</p>
-                    <p>✓ Redaction checks passed</p>
+                    <p>
+                      {state.evaluation.gates.improvement ? "✓" : "✕"} Failing
+                      dataset improves
+                    </p>
+                    <p>
+                      {state.evaluation.gates.noRegression ? "✓" : "✕"} Sealed
+                      passing dataset does not regress
+                    </p>
+                    <p>
+                      {state.evaluation.gates.deterministic ? "✓" : "✕"}{" "}
+                      Deterministic checks reported
+                    </p>
+                    <p>
+                      {state.evaluation.gates.redaction ? "✓" : "✕"} Redaction
+                      checks passed
+                    </p>
                     <p>
                       These conditions describe the demonstration report only.
+                      If any condition fails, approval is blocked. Change the
+                      draft and run replay again.
                     </p>
                     <label>
                       Reviewer
@@ -1714,7 +1752,11 @@ function App() {
                             </td>
                             <td>
                               {v.reviewer}
-                              <small>Approved · failing 91% / sealed 96%</small>
+                              <small>
+                                Approved · failing{" "}
+                                {v.evaluation.failing[0][1].toFixed(1)}% /
+                                sealed {v.evaluation.passing[0][1]}%
+                              </small>
                               <button
                                 onClick={() => {
                                   setViewedReport(v.evaluation.id);
