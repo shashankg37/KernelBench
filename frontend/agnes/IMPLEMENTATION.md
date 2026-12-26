@@ -23,7 +23,7 @@ Source: user-provided AGNES product specification (pasted-text-1.txt).
 ## Verification evidence
 
 - `npm run build:agnes` succeeds.
-- `npm run test:agnes`: 19 checks pass for snapshot totals, date windows,
+- `npm run test:agnes`: 24 checks pass for snapshot totals, date windows,
   trace steps, storage decoding, cluster isolation, report consistency, validation,
   review gates, and version lineage.
 - Date windows drive analytics, charts, clusters and trace rows from a 60-day
@@ -53,6 +53,15 @@ Source: user-provided AGNES product specification (pasted-text-1.txt).
 - Browser verification was denied by the browser origin approval gate. No rendered
   appearance, click flow, reload persistence, or responsive behavior is yet verified.
 
+## Requirement-level audit
+
+See [REQUIREMENTS.md](REQUIREMENTS.md) for the complete source/evidence matrix,
+including explicit limitations for connected mode and blocked browser checks.
+Seed comparisons now include bars and range statistics; connected deterministic
+checks include pass/fail counts and explicit service gates. All reviewer decisions
+require confirmation. Superseded proposals and approved optimization evidence are
+retained rather than replaced by the current cluster draft.
+
 ## Remaining before specification completion
 
 - Complete an authorized rendered UI audit of all nine screens and the full
@@ -73,5 +82,6 @@ Source: user-provided AGNES product specification (pasted-text-1.txt).
   the user then requested leaving browser verification blocked. Do not retry
   through alternate browser surfaces or tools.
 
-The full user goal remains active. This is a prototype foundation, not evidence
-that every specification requirement has been completed.
+The full user goal is not complete. Code/model/API evidence is recorded, but
+rendered acceptance checks remain blocked by the saved origin permission and the
+user's request to leave browser verification blocked.

@@ -593,7 +593,7 @@ function App() {
           ))}
         </nav>
         <div className="aside-bottom">
-          <Badge tone="green">● System operational</Badge>
+          <Badge tone={mode==='demo'?'green':''}>{mode==='demo'?'● Demonstration snapshot':'Layer B mode · status shown in view'}</Badge>
           <p>Agent observability & optimization</p>
           <div className="workspace">
             <span className="avatar">JD</span>
