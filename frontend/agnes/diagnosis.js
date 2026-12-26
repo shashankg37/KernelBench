@@ -53,6 +53,17 @@ export function activityTarget(text, workspace) {
     .find((v) => text.includes(v.id) || text.includes(v.optimizationId));
   if (version && /approv|version/i.test(text))
     return { page: "Version History", versionId: version.id };
+  const proposal = [...(workspace.proposals || [])]
+    .reverse()
+    .find((p) => text.includes(p.optimizationId));
+  if (proposal)
+    return {
+      page: "Optimization Workspace",
+      clusterId: proposal.clusterId,
+      ...(workspace.works[proposal.clusterId].id === proposal.optimizationId
+        ? {}
+        : { optimizationId: proposal.optimizationId }),
+    };
   const work = Object.values(workspace.works).find(
     (w) => text.includes(w.id) || text.includes(w.clusterId),
   );

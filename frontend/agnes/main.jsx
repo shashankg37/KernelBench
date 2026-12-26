@@ -25,6 +25,7 @@ import {
   canApprove,
   reviewWorkspace,
   startProposal,
+  rememberProposal,
 } from "./workflow.js";
 
 const pages = [
@@ -280,6 +281,7 @@ function App() {
     try {
       const next = startProposal(workspace, cluster.id);
       update(next, "Configuration patch proposed · " + next.id);
+      setWorkspace((s) => rememberProposal(s, next));
       go("Optimization Workspace");
     } catch (e) {
       setNotice(e.message);
@@ -291,6 +293,7 @@ function App() {
       setCluster(clusters.find((c) => c.id === target.clusterId));
     if (target.evaluationId) setViewedReport(target.evaluationId);
     if (target.versionId) setToVersion(target.versionId);
+    if (target.optimizationId) setViewedOptimization(target.optimizationId);
     go(target.page);
   }
   function evaluate() {
@@ -406,6 +409,19 @@ function App() {
       page: "Optimization Workspace",
       cluster: clusters.find((c) => c.id === w.clusterId),
     })),
+    ...(workspace.proposals || [])
+      .filter(
+        (p) =>
+          !Object.values(workspace.works).some(
+            (w) => w.id === p.optimizationId,
+          ),
+      )
+      .map((p) => ({
+        name: p.optimizationId,
+        page: "Optimization Workspace",
+        optimizationId: p.optimizationId,
+        cluster: clusters.find((c) => c.id === p.clusterId),
+      })),
     ...state.versions.map((v) => ({ name: v.id, page: "Version History" })),
   ]
     .filter((x) => x.name.toLowerCase().includes(search.toLowerCase()))
@@ -612,6 +628,8 @@ function App() {
                         onClick={() => {
                           if (x.trace) setTrace(x.trace);
                           if (x.cluster) setCluster(x.cluster);
+                          if (x.optimizationId)
+                            setViewedOptimization(x.optimizationId);
                           go(x.page);
                         }}
                       >
@@ -1312,7 +1330,7 @@ function App() {
                 {page === "Optimization Workspace" && viewedOptimization && (
                   <Panel
                     title={viewedOptimization + " · Historical optimization"}
-                    subtitle="Read-only evidence retained with the original replay"
+                    subtitle="Read-only retained proposal and replay evidence"
                   >
                     {optimizationEvidence ? (
                       <>
@@ -1329,14 +1347,16 @@ function App() {
                           )}
                           after={optimizationEvidence.draft}
                         />
-                        <button
-                          onClick={() => {
-                            setViewedReport(optimizationEvidence.id);
-                            go("Evaluations");
-                          }}
-                        >
-                          Open original evaluation →
-                        </button>
+                        {optimizationEvidence.seeds && (
+                          <button
+                            onClick={() => {
+                              setViewedReport(optimizationEvidence.id);
+                              go("Evaluations");
+                            }}
+                          >
+                            Open original evaluation →
+                          </button>
+                        )}
                       </>
                     ) : (
                       <Empty>No retained evidence for this optimization.</Empty>
@@ -1447,6 +1467,9 @@ function App() {
                             validateDraft(state.draft);
                             setDraftError("");
                             update({}, "Draft saved locally");
+                            setWorkspace((s) =>
+                              rememberProposal(s, s.works[cluster.id]),
+                            );
                           } catch {
                             setDraftError(
                               "Invalid JSON. Correct the configuration before saving.",

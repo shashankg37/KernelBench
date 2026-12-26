@@ -22,6 +22,7 @@ export function createWorkspace() {
     selectedCluster: clusters[0].id,
     versions: [],
     evaluations: [],
+    proposals: [],
     decisions: [],
     playbook: [],
     activities: ["New failure cluster identified · CLU-001"],
@@ -127,6 +128,25 @@ export function startProposal(workspace, clusterId) {
     draft: JSON.stringify(proposalFor(clusterId, baselineConfig), null, 2),
     evaluation: null,
     status: "Patch Proposed",
+  };
+}
+export function rememberProposal(workspace, work) {
+  const record = {
+    id: work.id + "-draft",
+    optimizationId: work.id,
+    clusterId: work.clusterId,
+    draft: work.draft,
+    baselineConfig: structuredClone(work.baselineConfig || baseline),
+    baselineVersion: work.baselineVersion,
+  };
+  return {
+    ...workspace,
+    proposals: [
+      ...(workspace.proposals || []).filter(
+        (p) => p.optimizationId !== work.id,
+      ),
+      record,
+    ],
   };
 }
 function fixtureChecks(config, cap) {

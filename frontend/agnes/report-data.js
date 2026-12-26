@@ -20,7 +20,10 @@ export function formatMetric(key, value, difference = false) {
 export function retainedOptimization(workspace, id) {
   return (
     workspace.versions.find((v) => v.optimizationId === id)?.evaluation ||
-    [...workspace.evaluations].reverse().find((e) => e.optimizationId === id)
+    [...workspace.evaluations].reverse().find((e) => e.optimizationId === id) ||
+    [...(workspace.proposals || [])]
+      .reverse()
+      .find((p) => p.optimizationId === id)
   );
 }
 export function checkTotals(dataset, version) {

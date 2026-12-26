@@ -9,7 +9,28 @@ import {
   suppliedDraft,
   loadWorkspace,
   startProposal,
+  rememberProposal,
 } from "./workflow.js";
+import { retainedOptimization } from "./report-data.js";
+import { activityTarget } from "./diagnosis.js";
+
+test("superseded draft proposals retain their own snapshot and activity target", () => {
+  let ws = createWorkspace();
+  ws.works["CLU-001"].diagnosis = true;
+  const first = startProposal(ws, "CLU-001");
+  ws.works["CLU-001"] = first;
+  ws = rememberProposal(ws, first);
+  const second = startProposal(ws, "CLU-001");
+  ws.works["CLU-001"] = second;
+  ws = rememberProposal(ws, second);
+  assert.notEqual(first.id, second.id);
+  assert.equal(retainedOptimization(ws, first.id).draft, first.draft);
+  assert.equal(
+    activityTarget("Configuration patch proposed · " + first.id, ws)
+      .optimizationId,
+    first.id,
+  );
+});
 
 test("workspace round-trip preserves records and rejects damaged saved data", () => {
   const original = createWorkspace();
