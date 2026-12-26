@@ -16,16 +16,14 @@ class Strict(BaseModel):
 class Config(Strict):
     system_prompt: str = "Answer support requests with a summary and next_step."
     tool_descriptions: dict[str, str] = Field(default_factory=lambda: {
-        "search_knowledge_base": "Search support articles for policies and instructions.",
-        "calculator": "Calculate arithmetic expressions.",
-        "retrieve_customer_info": "Retrieve a customer's account details."})
+        "search_knowledge_base": "Search support articles for policies and instructions."})
     max_retries: int = Field(default=0, ge=0, le=4)
     argument_mode: Literal["valid", "malformed"] = "valid"
     max_steps: int = Field(default=6, ge=2, le=20)
 
     def validate_tools(self):
         if set(self.tool_descriptions) != set(Config.model_fields["tool_descriptions"].default_factory()):
-            raise ValueError("Exactly the three supported tool descriptions are required")
+            raise ValueError("The knowledge-base tool description is required")
         if not self.system_prompt.strip() or any(not v.strip() for v in self.tool_descriptions.values()):
             raise ValueError("Prompt and descriptions must be nonempty")
         return self

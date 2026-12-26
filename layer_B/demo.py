@@ -9,8 +9,8 @@ from .integrations import LocalIntelligence
 from .service import Service
 
 REQUESTS = {"vague_description": ("Return policy", "policy"),
-            "malformed_arguments": ("Calculate 2+3", "math"),
-            "retry_loop": ("Show account", "account"),
+            "malformed_arguments": ("Where is the returns FAQ?", "faq"),
+            "retry_loop": ("Find the setup guide", "guide"),
             "missing_instruction": ("Return policy", "policy")}
 
 def run(path, live=False):

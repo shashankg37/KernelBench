@@ -14,7 +14,7 @@ PATTERNS = [
     re.compile(r"(?i)\b(?:api[_-]?key|token|password|secret)\s*[:=]\s*[^\s,;]+"),
 ]
 DEFAULT_FIELDS = {"email", "phone", "ssn", "creditcard", "credit_card", "api_key", "apikey",
-                  "token", "password", "secret", "authorization", "customer_id"}
+                  "token", "password", "secret", "authorization"}
 
 class Redactor:
     def __init__(self, sensitive_fields=()):

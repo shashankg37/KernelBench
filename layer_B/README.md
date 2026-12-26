@@ -1,6 +1,6 @@
 # AGNES Layer B
 
-An independent, backend-only trace-to-fix loop for a small LangGraph customer-support agent. It observes executions, clusters failures, diagnoses them, proposes configuration drafts, verifies them with replay, and records explicit review decisions. No model weights or Layer A files are changed.
+An independent, backend-only trace-to-fix loop for a small LangGraph knowledge-base agent. It observes executions, clusters failures, diagnoses them, proposes configuration drafts, verifies them with replay, and records explicit review decisions. No model weights or Layer A files are changed.
 
 ## Setup
 
@@ -69,7 +69,7 @@ Use `--db PATH` before the command to select a database. CLI decisions prompt fo
 
 ## Evaluation and privacy
 
-The deterministic LangGraph runtime selects and validates one of three tools. Four independently constructed faulty configurations exercise ambiguous selection, malformed math arguments, repeated account calls and an incomplete policy response. Faults are scoped to the corresponding request types so that each scenario has previously passing cases.
+The deterministic LangGraph runtime selects and validates the knowledge-base search tool. Four independently constructed faulty configurations exercise ambiguous selection, malformed search arguments, repeated searches and an incomplete policy response. Faults are scoped to the corresponding request types so that each scenario has previously passing cases.
 
 Replay owns the sealed passing cases. Diagnosis and patch adapters receive redacted failure evidence and configuration only. Replay exposes aggregate passing metrics, and checks regression per sealed case. The judge receives failing examples only. Acceptance requires improved failing pass rate, no sealed case regression, deterministic reporting and a passing redaction check. Seeded latency is synthetic and reproducible. The local judge is a deterministic demonstration stub.
 

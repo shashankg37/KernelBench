@@ -61,9 +61,9 @@ def test_redaction_before_adapter_calls(service):
     service.propose(d["id"])
 
 def test_redaction_patterns_and_custom_fields():
-    r = Redactor(["account_number"])
-    clean = r.clean({"account_number": 123, "text": "a@example.com 123-45-6789 4111 1111 1111 1111 +1 212 555 1212 Bearer abc.def"})
-    assert clean["account_number"] == "[REDACTED]"
+    r = Redactor(["private_field"])
+    clean = r.clean({"private_field": 123, "text": "a@example.com 123-45-6789 4111 1111 1111 1111 +1 212 555 1212 Bearer abc.def"})
+    assert clean["private_field"] == "[REDACTED]"
     for value in ("a@example.com", "123-45-6789", "4111", "212", "abc.def"):
         assert value not in clean["text"]
     assert r.passes()
@@ -85,7 +85,7 @@ def test_sealed_cases_never_reach_model(service):
             return super().propose(diagnosis, baseline)
         def judge(self, cases, config):
             assert all(c["request"] != "What is the return policy?" for c in cases)
-            assert all(c["request"] != "Show account" for c in cases)
+            assert all(c["request"] != "Find the setup guide" for c in cases)
             return super().judge(cases, config)
     service.ai = Spy()
     p = draft(service, "malformed_arguments")
@@ -141,7 +141,7 @@ def test_sealed_regression_blocks_gate(service):
     p = draft(service, "missing_instruction")
     c = Config.model_validate(p["modified"])
     c.argument_mode = "malformed"
-    # Math is a sealed passing case and the policy failure is fixed.
+    # The FAQ is a sealed passing case and the policy failure is fixed.
     q = service.edit(p["id"], c)
     result = service.replay(q["id"], ReplayRequest())
     assert result["failing"]["proposed"]["summary"]["pass_rate"]["mean"] == 1
@@ -150,7 +150,7 @@ def test_sealed_regression_blocks_gate(service):
 def test_invalid_config_and_seeds(service):
     p = draft(service)
     c = Config.model_validate(p["modified"])
-    c.tool_descriptions.pop("calculator")
+    c.tool_descriptions.pop("search_knowledge_base")
     with pytest.raises(ValueError):
         service.edit(p["id"], c)
     with pytest.raises(ValueError):

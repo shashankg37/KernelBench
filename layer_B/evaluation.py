@@ -6,10 +6,10 @@ from .traces import Redactor
 
 def _passing_cases(fault):
     cases = [("What is the return policy?", "policy", "search_knowledge_base"),
-            ("Calculate 2+3", "math", "calculator"),
-            ("Show account", "account", "retrieve_customer_info")]
-    affected = {"vague_description": "policy", "malformed_arguments": "math",
-                "retry_loop": "account", "missing_instruction": "policy"}[fault]
+             ("Find the returns FAQ", "faq", "search_knowledge_base"),
+             ("Find the setup guide", "guide", "search_knowledge_base")]
+    affected = {"vague_description": "policy", "malformed_arguments": "faq",
+                "retry_loop": "guide", "missing_instruction": "policy"}[fault]
     return [case for case in cases if case[1] != affected]
 
 def _run(agent, cases, seed):
@@ -28,8 +28,8 @@ def _run(agent, cases, seed):
                   "required_fields": all(k in r["answer"] for k in ("summary", "next_step")),
                   "step_limit": len(r["steps"]) < agent.config.max_steps,
                   "exact_match": None}
-        if kind == "math":
-            checks["exact_match"] = any(isinstance(s.output, dict) and s.output.get("result") == 5 for s in tool_steps)
+        if kind == "guide":
+            checks["exact_match"] = any(isinstance(s.output, dict) and s.output.get("article") == "Setup starts in Settings." for s in tool_steps)
         passed = all(v is not False for v in checks.values()) and not any(s.error for s in r["steps"])
         results.append({"checks": checks, "passed": passed,
                         "tool_error": any(s.error for s in tool_steps),
@@ -51,8 +51,8 @@ def evaluate(baseline: Config, proposed: Config, fault: str, request: ReplayRequ
         raise ValueError("Seeds must be distinct")
     failing = {
         "vague_description": [("Return policy", "policy", "search_knowledge_base")],
-        "malformed_arguments": [("Calculate 2+3", "math", "calculator")],
-        "retry_loop": [("Show account", "account", "retrieve_customer_info")],
+        "malformed_arguments": [("Where is the returns FAQ?", "faq", "search_knowledge_base")],
+        "retry_loop": [("Find the setup guide", "guide", "search_knowledge_base")],
         "missing_instruction": [("Return policy", "policy", "search_knowledge_base")],
     }[fault]
     agents = {"baseline": SupportAgent(baseline), "proposed": SupportAgent(proposed)}
