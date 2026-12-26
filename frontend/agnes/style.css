@@ -63,6 +63,34 @@
   max-width: 650px;
   margin: 12vh auto;
 }
+.agent-metadata {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  padding: 16px 0;
+}
+.agent-metadata dd {
+  overflow-wrap: anywhere;
+}
+.source-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 18px;
+}
+.source-toolbar label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .agent-metadata {
+    grid-template-columns: 1fr;
+  }
+  .source-toolbar {
+    justify-content: flex-start;
+  }
+}
 @keyframes spin {
   to {
     transform: rotate(360deg);

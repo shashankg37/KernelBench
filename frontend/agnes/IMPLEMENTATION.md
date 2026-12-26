@@ -23,7 +23,7 @@ Source: user-provided AGNES product specification (pasted-text-1.txt).
 ## Verification evidence
 
 - `npm run build:agnes` succeeds.
-- `npm run test:agnes`: 13 checks pass for snapshot totals, date windows,
+- `npm run test:agnes`: 19 checks pass for snapshot totals, date windows,
   trace steps, storage decoding, cluster isolation, report consistency, validation,
   review gates, and version lineage.
 - Date windows drive analytics, charts, clusters and trace rows from a 60-day
@@ -37,13 +37,19 @@ Source: user-provided AGNES product specification (pasted-text-1.txt).
 - Connected mode uses `/layer-b` API routes and the `layer_B.web` same-origin
   launcher. All nine screens can inspect persisted service data; mutating actions
   use the existing Layer B services and approval gates. Demo state stays separate.
-- `python -m pytest layer_B/tests -q` in its environment: 22 tests pass, including
+- `python -m pytest layer_B/tests -q` in its environment: 23 tests pass, including
   the connected API journey and a mocked partial Langfuse score-write retry.
 - Cluster work is isolated; evaluations and decisions are archived with IDs.
   Versions link to their original reports and structured Playbook records.
 - Line-level configuration diffs, version selectors, sortable cluster headings,
   storage errors, and dialog keyboard/focus handling are implemented. These UI
   interactions still need rendered verification.
+- Existing bridge checks: 4 passed, 1 optional real-backend contract test skipped.
+  The checks cover the AGNES entry route and preserve existing workbench routes.
+- Connected agent/date scoping and global record search have model-level tests.
+- Snapshot UUID/timestamp preservation and payload redaction have a regression test.
+- Demo diagnoses now describe category-specific causes; activities resolve the
+  referenced evaluation or version instead of the currently selected record.
 - Browser verification was denied by the browser origin approval gate. No rendered
   appearance, click flow, reload persistence, or responsive behavior is yet verified.
 
@@ -51,7 +57,9 @@ Source: user-provided AGNES product specification (pasted-text-1.txt).
 
 - Complete an authorized rendered UI audit of all nine screens and the full
   failure → diagnosis → draft → replay → review → version journey.
-- Add richer agent details and verify sortable version and cluster tables.
+- Verify the new shared agent detail view and sortable version/cluster tables.
+  The view now includes model/runtime labels, creation/activity timestamps,
+  configuration sections, tool-call distribution, performance, and history.
 - Verify the shared loading/error/empty/success/partial preview states and
   implemented storage error handling in a browser.
 - Verify implemented review gates and dialog focus handling in the rendered app.
@@ -60,7 +68,10 @@ Source: user-provided AGNES product specification (pasted-text-1.txt).
   workspaces, model/provider errors, immutable revision edits, historical reports,
   and partial Langfuse write-back. External credentials are not required for the
   deterministic local journey, but a configured provider is required for live calls.
-- Test existing frontend bridge behavior after adding the `/agnes/` static route.
+- Rendered appearance and interaction verification remain blocked. The user
+  allowed an attempt, but the saved origin policy still denied localhost access;
+  the user then requested leaving browser verification blocked. Do not retry
+  through alternate browser surfaces or tools.
 
 The full user goal remains active. This is a prototype foundation, not evidence
 that every specification requirement has been completed.

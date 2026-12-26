@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import ConfigDiff from "./ConfigDiff";
 import AgentDetails from "./AgentDetails";
+import { selectTraces, scopedClusters, sourceSearch } from "./connected-data";
+import { agentMetrics } from "./agent-profile";
 
 async function request(path, method = "GET", body) {
   const response = await fetch("/layer-b" + path, {
@@ -167,7 +169,7 @@ export default function ConnectedWorkspace({ page, go }) {
     [reviewer, setReviewer] = useState(""),
     [comment, setComment] = useState(""),
     [archive, setArchive] = useState("");
-  const [archivedReport,setArchivedReport]=useState(null);
+  const [archivedReport, setArchivedReport] = useState(null);
   const [fromVersion, setFromVersion] = useState(""),
     [toVersion, setToVersion] = useState(""),
     [limit, setLimit] = useState(50);
@@ -203,29 +205,35 @@ export default function ConnectedWorkspace({ page, go }) {
   async function inspect(id) {
     const data = await request("/patches/" + encodeURIComponent(id));
     setPatch(data);
-    setArchive('');setArchivedReport(null);
+    setArchive("");
+    setArchivedReport(null);
     setDraft(JSON.stringify(data.modified, null, 2));
     setDiagnosis(data.diagnosis);
     return data;
   }
-  const cluster = snapshot?.clusters.find((c) => c.id === clusterId);
+
   const linked = (source, relation) =>
     snapshot?.links.find((l) => l.source === source && l.relation === relation)
       ?.target;
-  const rows = (snapshot?.traces || []).filter(
-    (t) =>
-      (agent === "all" || t.agent_id === agent) &&
-      (status === "all" || t.execution_status === status) &&
-      (range === "all" ||
-        Date.parse(t.timestamp) >= Date.now() - Number(range) * 86400000) &&
-      JSON.stringify(t).toLowerCase().includes(query.toLowerCase()),
-  );
+  const emptySnapshot = { traces: [], clusters: [] };
+  const scopedRows = selectTraces(snapshot || emptySnapshot, { agent, range });
+  const rows = selectTraces(snapshot || emptySnapshot, {
+    agent,
+    range,
+    status,
+    query,
+  });
+  const currentClusters = scopedClusters(snapshot || emptySnapshot, scopedRows);
+  const metrics = agentMetrics(scopedRows);
+  const results = snapshot ? sourceSearch(snapshot, query) : [];
+  const cluster = currentClusters.find((c) => c.id === clusterId);
   const selectedTrace =
     snapshot?.traces.find((t) => t.id === traceId) || rows[0];
   const pendingEdit =
     patch && draft !== JSON.stringify(patch.modified, null, 2);
   async function decide(action) {
-    if(archive&&archive!==patch.evaluation_id)throw Error('Historical reports cannot approve the current patch.');
+    if (archive && archive !== patch.evaluation_id)
+      throw Error("Historical reports cannot approve the current patch.");
     if (!reviewer.trim()) throw Error("Enter a reviewer name.");
     if (
       action === "approve" &&
@@ -326,6 +334,45 @@ export default function ConnectedWorkspace({ page, go }) {
           Sync traces
         </button>
       </div>
+      {query && (
+        <Section title="Search results">
+          {results.length ? (
+            results.map(({ kind, page, record, label }) => (
+              <button
+                key={kind + record.id}
+                className="activity"
+                onClick={() =>
+                  run(async () => {
+                    if (kind === "traces") setTraceId(record.id);
+                    if (kind === "agents") setAgent(record.id);
+                    if (kind === "clusters") {
+                      setClusterId(record.id);
+                      setAgent(record.agent_id);
+                      setRange("all");
+                      setDiagnosis(null);
+                    }
+                    if (kind === "patches") await inspect(record.id);
+                    if (kind === "evaluations") {
+                      await inspect(record.patch_id);
+                      setArchivedReport(
+                        await request("/evaluations/" + record.id),
+                      );
+                      setArchive(record.id);
+                    }
+                    if (kind === "versions") setToVersion(record.id);
+                    setQuery("");
+                    go(page);
+                  })
+                }
+              >
+                {label} · {page} ↗
+              </button>
+            ))
+          ) : (
+            <p>No matching records.</p>
+          )}
+        </Section>
+      )}
       {busy && (
         <div role="status" className="notice">
           Working…
@@ -345,15 +392,30 @@ export default function ConnectedWorkspace({ page, go }) {
       )}
       {page === "Overview" && (
         <>
-          <div className="stats panel">
-            <span>{rows.length} traces</span>
-            <span>
-              {rows.filter((t) => t.execution_status === "failed").length}{" "}
-              failed
-            </span>
-            <span>{snapshot.clusters.length} clusters</span>
-            <span>{snapshot.patches.length} patches</span>
-            <span>{snapshot.versions.length} versions</span>
+          <div className="kpis">
+            {[
+              ["Total traces", metrics.total],
+              ["Failed traces", metrics.failed],
+              ["Success rate", metrics.successRate.toFixed(1) + "%"],
+              ["Average latency", metrics.averageLatency.toFixed(3) + "s"],
+              [
+                "Execution cost",
+                "$" + (metrics.averageCost * metrics.total).toFixed(4),
+              ],
+              ["Failure clusters", currentClusters.length],
+            ].map(([title, value], i) => (
+              <button
+                className="kpi"
+                key={title}
+                onClick={() => {
+                  setStatus(i === 1 ? "failed" : "all");
+                  go(i === 5 ? "Failure Analysis" : "Trace Explorer");
+                }}
+              >
+                <span>{title}</span>
+                <strong>{value}</strong>
+              </button>
+            ))}
           </div>
           <Section title="Optimization opportunities">
             <p>
@@ -361,7 +423,7 @@ export default function ConnectedWorkspace({ page, go }) {
               can receive traces through the API or configured Langfuse
               synchronization.
             </p>
-            {snapshot.clusters.map((c) => (
+            {currentClusters.map((c) => (
               <button
                 className="activity"
                 key={c.id}
@@ -386,7 +448,61 @@ export default function ConnectedWorkspace({ page, go }) {
               </p>
             </Section>
           )}
-          {snapshot.agents.filter(a=>agent==='all'||a.id===agent).map(a=><AgentDetails key={a.id} name={a.id} description="Connected LangGraph knowledge-base support agent. Metrics come from the selected date range." model={'Deterministic agent · '+snapshot.health.intelligence+' for optimization'} createdAt={a.created_at} config={snapshot.versions.find(v=>v.id===a.active_version)?.config} currentVersion={a.active_version} traces={snapshot.traces.filter(t=>t.agent_id===a.id&&(range==='all'||Date.parse(t.timestamp)>=Date.now()-Number(range)*86400000))} versions={snapshot.versions.filter(v=>v.agent_id===a.id).map(v=>({id:v.id,label:'v'+v.number,createdAt:v.created_at,description:v.status==='baseline'?'Initial baseline':'Approved configuration correction',score:v.evaluation_id?'Evaluation '+v.evaluation_id:undefined,status:v.status}))} onTraces={()=>{setAgent(a.id);setStatus('all');go('Trace Explorer')}} onFailures={()=>{setAgent(a.id);go('Failure Analysis')}} onHistory={()=>{setAgent(a.id);go('Version History')}}/>)}
+          {snapshot.agents
+            .filter((a) => agent === "all" || a.id === agent)
+            .map((a) => (
+              <AgentDetails
+                key={a.id}
+                name={a.id}
+                description="Connected LangGraph knowledge-base support agent. Metrics come from the selected date range."
+                model={
+                  "Deterministic agent · " +
+                  snapshot.health.intelligence +
+                  " for optimization"
+                }
+                createdAt={a.created_at}
+                config={
+                  snapshot.versions.find((v) => v.id === a.active_version)
+                    ?.config
+                }
+                currentVersion={a.active_version}
+                traces={snapshot.traces.filter(
+                  (t) =>
+                    t.agent_id === a.id &&
+                    (range === "all" ||
+                      Date.parse(t.timestamp) >=
+                        Date.now() - Number(range) * 86400000),
+                )}
+                versions={snapshot.versions
+                  .filter((v) => v.agent_id === a.id)
+                  .map((v) => ({
+                    id: v.id,
+                    label: "v" + v.number,
+                    createdAt: v.created_at,
+                    description:
+                      v.status === "baseline"
+                        ? "Initial baseline"
+                        : "Approved configuration correction",
+                    score: v.evaluation_id
+                      ? "Evaluation " + v.evaluation_id
+                      : undefined,
+                    status: v.status,
+                  }))}
+                onTraces={() => {
+                  setAgent(a.id);
+                  setStatus("all");
+                  go("Trace Explorer");
+                }}
+                onFailures={() => {
+                  setAgent(a.id);
+                  go("Failure Analysis");
+                }}
+                onHistory={() => {
+                  setAgent(a.id);
+                  go("Version History");
+                }}
+              />
+            ))}
         </>
       )}
       {page === "Trace Explorer" && (
@@ -500,7 +616,7 @@ export default function ConnectedWorkspace({ page, go }) {
                 </tr>
               </thead>
               <tbody>
-                {snapshot.clusters.map((c) => (
+                {currentClusters.map((c) => (
                   <tr key={c.id}>
                     <td>{c.error_type}</td>
                     <td>
@@ -522,7 +638,7 @@ export default function ConnectedWorkspace({ page, go }) {
                 ))}
               </tbody>
             </table>
-            {!snapshot.clusters.length && (
+            {!currentClusters.length && (
               <p>No recurring failures have been identified.</p>
             )}
           </Section>
@@ -590,6 +706,7 @@ export default function ConnectedWorkspace({ page, go }) {
         <>
           <Section title="Configuration proposals">
             {snapshot.patches
+              .filter((p) => agent === "all" || p.agent_id === agent)
               .filter((p) => !query || p.id.includes(query))
               .map((p) => (
                 <button
@@ -703,7 +820,12 @@ export default function ConnectedWorkspace({ page, go }) {
                 const ev = snapshot.evaluations.find(
                   (v) => v.id === e.target.value,
                 );
-                if (ev) run(async()=>{await inspect(ev.patch_id);setArchivedReport(await request('/evaluations/'+ev.id));setArchive(ev.id)});
+                if (ev)
+                  run(async () => {
+                    await inspect(ev.patch_id);
+                    setArchivedReport(await request("/evaluations/" + ev.id));
+                    setArchive(ev.id);
+                  });
               }}
             >
               <option value="">Select evaluation</option>
@@ -712,7 +834,7 @@ export default function ConnectedWorkspace({ page, go }) {
               ))}
             </select>
           </Section>
-          <Report report={archivedReport||patch?.evaluation} />
+          <Report report={archivedReport || patch?.evaluation} />
           {patch?.evaluation && (
             <Section title="Human review">
               <p>
@@ -743,7 +865,8 @@ export default function ConnectedWorkspace({ page, go }) {
                     key={action}
                     disabled={
                       busy ||
-                      pendingEdit || (archive&&archive!==patch.evaluation_id) ||
+                      pendingEdit ||
+                      (archive && archive !== patch.evaluation_id) ||
                       !reviewer.trim() ||
                       ["approved", "rejected", "superseded"].includes(
                         patch.status,
@@ -774,49 +897,51 @@ export default function ConnectedWorkspace({ page, go }) {
                 </tr>
               </thead>
               <tbody>
-                {snapshot.versions.map((v) => (
-                  <tr key={v.id}>
-                    <td>
-                      v{v.number} <small>{v.id}</small>
-                    </td>
-                    <td>{v.agent_id}</td>
-                    <td>{v.status}</td>
-                    <td>
-                      {v.sync || "baseline"}
-                      {v.sync === "pending" || v.sync === "prompt_written" ? (
-                        <button
-                          disabled={busy}
-                          onClick={() =>
-                            run(async () => {
-                              await request(
-                                "/versions/" + v.id + "/sync",
-                                "POST",
-                              );
-                              await refresh();
-                            })
-                          }
-                        >
-                          Retry write-back
-                        </button>
-                      ) : null}
-                    </td>
-                    <td>
-                      {linked(v.id, "patch") && (
-                        <button
-                          disabled={busy}
-                          onClick={() =>
-                            run(async () => {
-                              await inspect(linked(v.id, "patch"));
-                              go("Evaluations");
-                            })
-                          }
-                        >
-                          Open evaluation ↗
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                {snapshot.versions
+                  .filter((v) => agent === "all" || v.agent_id === agent)
+                  .map((v) => (
+                    <tr key={v.id}>
+                      <td>
+                        v{v.number} <small>{v.id}</small>
+                      </td>
+                      <td>{v.agent_id}</td>
+                      <td>{v.status}</td>
+                      <td>
+                        {v.sync || "baseline"}
+                        {v.sync === "pending" || v.sync === "prompt_written" ? (
+                          <button
+                            disabled={busy}
+                            onClick={() =>
+                              run(async () => {
+                                await request(
+                                  "/versions/" + v.id + "/sync",
+                                  "POST",
+                                );
+                                await refresh();
+                              })
+                            }
+                          >
+                            Retry write-back
+                          </button>
+                        ) : null}
+                      </td>
+                      <td>
+                        {linked(v.id, "patch") && (
+                          <button
+                            disabled={busy}
+                            onClick={() =>
+                              run(async () => {
+                                await inspect(linked(v.id, "patch"));
+                                go("Evaluations");
+                              })
+                            }
+                          >
+                            Open evaluation ↗
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
               </tbody>
             </table>
             <div className="actions">
@@ -826,11 +951,13 @@ export default function ConnectedWorkspace({ page, go }) {
                 onChange={(e) => setFromVersion(e.target.value)}
               >
                 <option value="">Compare from…</option>
-                {snapshot.versions.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    v{v.number} · {v.agent_id} · {v.id}
-                  </option>
-                ))}
+                {snapshot.versions
+                  .filter((v) => agent === "all" || v.agent_id === agent)
+                  .map((v) => (
+                    <option key={v.id} value={v.id}>
+                      v{v.number} · {v.agent_id} · {v.id}
+                    </option>
+                  ))}
               </select>
               <select
                 aria-label="Connected compare proposed"
@@ -838,11 +965,13 @@ export default function ConnectedWorkspace({ page, go }) {
                 onChange={(e) => setToVersion(e.target.value)}
               >
                 <option value="">Compare to…</option>
-                {snapshot.versions.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    v{v.number} · {v.agent_id} · {v.id}
-                  </option>
-                ))}
+                {snapshot.versions
+                  .filter((v) => agent === "all" || v.agent_id === agent)
+                  .map((v) => (
+                    <option key={v.id} value={v.id}>
+                      v{v.number} · {v.agent_id} · {v.id}
+                    </option>
+                  ))}
               </select>
             </div>
             {fromVersion && toVersion && (

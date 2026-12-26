@@ -64,7 +64,7 @@ def workspace():
         if isinstance(value, list):
             return [clean(item, field) for item in value]
         if isinstance(value, str):
-            if re.fullmatch(r"(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:-result)?|cluster-[0-9a-f]{24}", value):
+            if re.fullmatch(r"(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:-result)?|cluster-[0-9a-f]{24}", value):
                 return value
             if field in ("timestamp", "created_at"):
                 try:

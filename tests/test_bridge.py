@@ -65,6 +65,10 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual(json.load(result.exception)['detail'], 'Gate rejected')
 
     def test_static_routes_and_private_files(self):
+        with urlopen(self.url + '/agnes/') as response:
+            html = response.read()
+            self.assertIn(b'id="root"', html)
+            self.assertIn(b'/agnes/app.js', html)
         with urlopen(self.url + '/workbench/?run=run-example') as response:
             html = response.read()
             self.assertIn(b'Optimization overview', html)
@@ -74,7 +78,7 @@ class BridgeTest(unittest.TestCase):
             self.assertIn(b'Candidates &amp; review', response.read())
         with urlopen(self.url + '/workbench/evaluation?run=run-example') as response:
             self.assertIn(b'Evaluation &amp; benchmarks', response.read())
-        for path in ['/server.py', '/.git/config', '/workbench/../.git/config', '/tests/test_bridge.py', '/_astro/']:
+        for path in ['/server.py', '/.git/config', '/workbench/../.git/config', '/tests/test_bridge.py', '/_astro/', '/frontend/agnes/main.jsx']:
             with self.assertRaises(HTTPError) as result:
                 urlopen(self.url + path)
             self.assertEqual(result.exception.code, 404)

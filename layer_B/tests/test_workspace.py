@@ -16,10 +16,31 @@ def test_workspace_snapshot_preserves_config_and_lineage_without_provider_sync(m
             assert response.status_code == 200
             snapshot = response.json()
             assert snapshot["agents"][0]["id"] == "support"
+            assert snapshot["agents"][0]["created_at"]
             assert snapshot["versions"][0]["config"]["system_prompt"] == Config().system_prompt
             assert snapshot["health"]["langfuse"] == "local"
             assert snapshot["traces"] == []
             assert snapshot["links"][0]["relation"] == "baseline"
+    finally:
+        service.store.close()
+
+def test_snapshot_redaction_keeps_generated_ids_and_dates_but_removes_payload_secrets(monkeypatch):
+    from layer_B.models import Trace, Step
+    import layer_B.api as routes
+    service = Service(":memory:", ai=LocalIntelligence(), offline=True)
+    service.register("support", Config())
+    identifier = "12345678-1234-1234-1234-123456789012"
+    service.ingest(Trace(trace_id=identifier, execution_status="success", steps=[
+        Step(step_type="tool", step_name="search_knowledge_base", input={"email":"private@example.com"})]), publish=False)
+    monkeypatch.setattr(routes, "get_service", lambda: service)
+    try:
+        with TestClient(app) as client:
+            response = client.get("/layer-b/workspace")
+            trace = response.json()["traces"][0]
+            assert trace["id"] == trace["trace_id"] == identifier
+            assert "REDACTED" not in trace["created_at"]
+            assert trace["steps"][0]["input"]["email"] == "[REDACTED]"
+            assert "private@example.com" not in response.text
     finally:
         service.store.close()
 

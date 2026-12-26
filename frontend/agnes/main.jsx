@@ -4,6 +4,7 @@ import { clusters, traces, baseline, metrics, stages } from "./data";
 import "./style.css";
 import ConfigDiff from "./ConfigDiff";
 import AgentDetails from "./AgentDetails";
+import { diagnosisFor, activityTarget } from "./diagnosis";
 import ConnectedWorkspace from "./ConnectedWorkspace";
 import { DataState, WorkspaceBoundary } from "./WorkspaceState";
 import {
@@ -96,6 +97,7 @@ function App() {
     setWorkspace((s) => ({ ...s, selectedCluster: c.id }));
   }
   const work = workspace.works[cluster.id];
+  const diagnosisDetails = diagnosisFor(cluster.id);
   const historical = workspace.evaluations.find((e) => e.id === viewedReport);
   const state = {
     ...workspace,
@@ -274,6 +276,14 @@ function App() {
       setNotice(e.message);
     }
   }
+  function openActivity(text) {
+    const target = activityTarget(text, workspace);
+    if (target.clusterId)
+      setCluster(clusters.find((c) => c.id === target.clusterId));
+    if (target.evaluationId) setViewedReport(target.evaluationId);
+    if (target.versionId) setToVersion(target.versionId);
+    go(target.page);
+  }
   function evaluate() {
     try {
       const report = makeEvaluation(
@@ -382,7 +392,11 @@ function App() {
       cluster: c,
     })),
     { name: "Customer Support Tool Agent", page: "Agents" },
-    { name: state.id, page: "Optimization Workspace" },
+    ...Object.values(workspace.works).map((w) => ({
+      name: w.id,
+      page: "Optimization Workspace",
+      cluster: clusters.find((c) => c.id === w.clusterId),
+    })),
     ...state.versions.map((v) => ({ name: v.id, page: "Version History" })),
   ]
     .filter((x) => x.name.toLowerCase().includes(search.toLowerCase()))
@@ -467,7 +481,10 @@ function App() {
                 </small>
               </td>
               <td>{c.step}</td>
-              <td>{money(c.cost)}</td>
+              <td>
+                {money(c.cost)}
+                <small>{c.latency.toFixed(2)}s average latency</small>
+              </td>
               <td>
                 <Badge>
                   {workspace.works[c.id].diagnosis
@@ -529,7 +546,10 @@ function App() {
         <div className="workspace">
           <span className="avatar">AC</span>
           <div>
-            {mode==='demo'?'Acme Engineering':'Layer B workspace'}<small>{mode==='demo'?'Development workspace':'Connected service'}</small>
+            {mode === "demo" ? "Acme Engineering" : "Layer B workspace"}
+            <small>
+              {mode === "demo" ? "Development workspace" : "Connected service"}
+            </small>
           </div>
           <span>⌄</span>
         </div>
@@ -553,7 +573,10 @@ function App() {
           <div className="workspace">
             <span className="avatar">JD</span>
             <div>
-              {mode==='demo'?'Jamie Davis':'Local operator'}<small>{mode==='demo'?'Workspace administrator':'Human reviewer'}</small>
+              {mode === "demo" ? "Jamie Davis" : "Local operator"}
+              <small>
+                {mode === "demo" ? "Workspace administrator" : "Human reviewer"}
+              </small>
             </div>
           </div>
         </div>
@@ -594,11 +617,15 @@ function App() {
               )}
             </div>
           )}
-          {mode==='demo'&&<button
-            onClick={() => setNotice(state.activities.slice(0, 5).join(" • "))}
-          >
-            ♧ Activity ({state.activities.length})
-          </button>}
+          {mode === "demo" && (
+            <button
+              onClick={() =>
+                setNotice(state.activities.slice(0, 5).join(" • "))
+              }
+            >
+              ♧ Activity ({state.activities.length})
+            </button>
+          )}
         </div>
         <main>
           <div className="demo-banner">
@@ -608,7 +635,9 @@ function App() {
                 ? "DEMONSTRATION WORKSPACE"
                 : "CONNECTED WORKSPACE"}
             </span>{" "}
-            {mode==='demo'?'Illustrative data · No live model calls or external write-back':'Persisted Layer B records · Provider access follows server configuration'}
+            {mode === "demo"
+              ? "Illustrative data · No live model calls or external write-back"
+              : "Persisted Layer B records · Provider access follows server configuration"}
           </div>
           <header>
             <div>
@@ -881,15 +910,7 @@ function App() {
                           <button
                             className="activity"
                             key={i}
-                            onClick={() =>
-                              go(
-                                a.includes("evaluation")
-                                  ? "Evaluations"
-                                  : a.includes("version")
-                                    ? "Version History"
-                                    : "Failure Analysis",
-                              )
-                            }
+                            onClick={() => openActivity(a)}
                           >
                             <span>◉</span>
                             <div>
@@ -914,7 +935,51 @@ function App() {
                     </Panel>
                   </>
                 )}
-                {page==='Agents'&&<AgentDetails name="Customer Support Tool Agent" description="Resolves customer support policy questions with a knowledge-base search tool. Demonstration agent." model="Agnes · agnes-3.0-pro (illustrative)" createdAt="2026-12-01T00:00:00Z" config={state.versions.at(-1)?.config||baseline} currentVersion={state.versions.at(-1)?.id||'v1.0'} traces={scope.map(t=>({...t,steps:traceSteps(t).map(s=>({...s,step_type:s.type,step_name:s.type==='tool'?'search_knowledge_base':s.name}))}))} versions={[{id:'v1.0',createdAt:'2026-12-01T00:00:00Z',description:'Initial baseline',status:'Approved'},...state.versions.map(v=>({id:v.id,createdAt:v.time,description:v.comment||'Configuration correction',score:'Failing '+v.evaluation.failing[0][1].toFixed(1)+'% / sealed '+v.evaluation.passing[0][1]+'%',status:'Approved'}))]} onTraces={()=>{setFilter('All');go('Trace Explorer')}} onFailures={()=>go('Failure Analysis')} onHistory={()=>go('Version History')}/>}
+                {page === "Agents" && (
+                  <AgentDetails
+                    name="Customer Support Tool Agent"
+                    description="Resolves customer support policy questions with a knowledge-base search tool. Demonstration agent."
+                    model="Agnes · agnes-3.0-pro (illustrative)"
+                    createdAt="2026-12-01T00:00:00Z"
+                    config={state.versions.at(-1)?.config || baseline}
+                    currentVersion={state.versions.at(-1)?.id || "v1.0"}
+                    traces={scope.map((t) => ({
+                      ...t,
+                      steps: traceSteps(t).map((s) => ({
+                        ...s,
+                        step_type: s.type,
+                        step_name:
+                          s.type === "tool" ? "search_knowledge_base" : s.name,
+                      })),
+                    }))}
+                    versions={[
+                      {
+                        id: "v1.0",
+                        createdAt: "2026-12-01T00:00:00Z",
+                        description: "Initial baseline",
+                        status: "Approved",
+                      },
+                      ...state.versions.map((v) => ({
+                        id: v.id,
+                        createdAt: v.time,
+                        description: v.comment || "Configuration correction",
+                        score:
+                          "Failing " +
+                          v.evaluation.failing[0][1].toFixed(1) +
+                          "% / sealed " +
+                          v.evaluation.passing[0][1] +
+                          "%",
+                        status: "Approved",
+                      })),
+                    ]}
+                    onTraces={() => {
+                      setFilter("All");
+                      go("Trace Explorer");
+                    }}
+                    onFailures={() => go("Failure Analysis")}
+                    onHistory={() => go("Version History")}
+                  />
+                )}
                 {page === "Trace Explorer" && (
                   <>
                     <div className="filters">
@@ -1200,20 +1265,16 @@ function App() {
                         {state.diagnosis ? (
                           <>
                             <Badge>Confidence: 89% · illustrative</Badge>
-                            <h3>Ambiguous configuration instructions</h3>
-                            <p>
-                              The prompt and tool description omit explicit
-                              routing and output requirements. Unbounded retries
-                              amplify the initial failure.
-                            </p>
+                            <h3>{diagnosisDetails.root}</h3>
+                            <p>{diagnosisDetails.reason}</p>
+                            <Badge>{diagnosisDetails.fault}</Badge>
                             <dl>
                               <dt>Affected component</dt>
-                              <dd>{cluster.step}</dd>
+                              <dd>{diagnosisDetails.component}</dd>
                               <dt>Recommended correction</dt>
-                              <dd>
-                                Clarify the system prompt and tool schema
-                                expectations; cap retries at two.
-                              </dd>
+                              <dd>{diagnosisDetails.correction}</dd>
+                              <dt>Patch category</dt>
+                              <dd>{diagnosisDetails.patch}</dd>
                               <dt>Supporting evidence</dt>
                               <dd>
                                 {cluster.id} · representative redacted traces
@@ -1255,15 +1316,14 @@ function App() {
                       ))}
                     </div>
                     <Panel
-                      title="{state.id} · Configuration correction"
+                      title={state.id + " · Configuration correction"}
                       subtitle={`Customer Support Tool Agent · ${cluster.id} · ${state.baselineVersion} → v1.${state.versions.length + 1}`}
                     >
                       <Badge>{state.status}</Badge>
                       <p>
-                        Root cause: ambiguous tool routing, missing required
-                        answer fields, and excessive retries. Supporting
-                        evidence: {cluster.id}. Diagnosis confidence: 89%
-                        (illustrative).
+                        Root cause: {diagnosisDetails.root}. Affected component:{" "}
+                        {diagnosisDetails.component}. Supporting evidence:{" "}
+                        {cluster.id}. Diagnosis confidence: 89% (illustrative).
                       </p>
                       <div className="actions">
                         <button onClick={propose}>Regenerate proposal</button>
@@ -1325,9 +1385,9 @@ function App() {
                         after={state.draft}
                       />
                       <p>
-                        Change summary: add explicit policy fields, clarify
-                        knowledge-base tool use, and reduce retries from five to
-                        two.
+                        Change summary: {diagnosisDetails.correction} Category:{" "}
+                        {diagnosisDetails.patch}. Your edited draft is shown in
+                        the diff above.
                       </p>
                       <button
                         onClick={() => {
@@ -1440,7 +1500,7 @@ function App() {
                   ) : (
                     <>
                       <Panel
-                        title="{state.evaluation.id} · Replay comparison"
+                        title={state.evaluation.id + " · Replay comparison"}
                         subtitle={`Baseline ${state.evaluation.baselineVersion} · ${state.evaluation.optimizationId} · 150 test cases · ${state.evaluation.seeds.length} seeds`}
                       >
                         <Badge tone="green">Demonstration completed</Badge>
