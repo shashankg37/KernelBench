@@ -23,7 +23,7 @@ Source: user-provided AGNES product specification (pasted-text-1.txt).
 ## Verification evidence
 
 - `npm run build:agnes` succeeds.
-- `npm run test:agnes`: 11 checks pass for snapshot totals, date windows,
+- `npm run test:agnes`: 13 checks pass for snapshot totals, date windows,
   trace steps, storage decoding, cluster isolation, report consistency, validation,
   review gates, and version lineage.
 - Date windows drive analytics, charts, clusters and trace rows from a 60-day
@@ -32,6 +32,13 @@ Source: user-provided AGNES product specification (pasted-text-1.txt).
   skipped states; their per-step tokens and durations sum to trace totals.
 - Reusable data-state previews, render-error recovery, trace pagination, and version
   sorting are implemented. Partial-data preview disables evaluation and review.
+- Fixture replay supports edited drafts and newly approved baselines. Unchanged
+  corrections and protected-case regressions fail their acceptance gates.
+- Connected mode uses `/layer-b` API routes and the `layer_B.web` same-origin
+  launcher. All nine screens can inspect persisted service data; mutating actions
+  use the existing Layer B services and approval gates. Demo state stays separate.
+- `python -m pytest layer_B/tests -q` in its environment: 22 tests pass, including
+  the connected API journey and a mocked partial Langfuse score-write retry.
 - Cluster work is isolated; evaluations and decisions are archived with IDs.
   Versions link to their original reports and structured Playbook records.
 - Line-level configuration diffs, version selectors, sortable cluster headings,
@@ -49,10 +56,10 @@ Source: user-provided AGNES product specification (pasted-text-1.txt).
   implemented storage error handling in a browser.
 - Verify implemented review gates and dialog focus handling in the rendered app.
 - Verify archived report navigation and arbitrary version comparison in the browser.
-- Support re-evaluation against an approved baseline. The current supplied demo
-  report explicitly supports v1.0 only; a second stale-baseline approval is blocked.
-- Decide and implement connected Layer B mode for real diagnosis/evaluation and
-  Langfuse write-back, while preserving an independent demonstrable mock mode.
+- Verify the connected UI against the real Layer B ASGI service, including empty
+  workspaces, model/provider errors, immutable revision edits, historical reports,
+  and partial Langfuse write-back. External credentials are not required for the
+  deterministic local journey, but a configured provider is required for live calls.
 - Test existing frontend bridge behavior after adding the `/agnes/` static route.
 
 The full user goal remains active. This is a prototype foundation, not evidence

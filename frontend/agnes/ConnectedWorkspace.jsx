@@ -1,0 +1,958 @@
+import React, { useEffect, useState } from "react";
+import ConfigDiff from "./ConfigDiff";
+
+async function request(path, method = "GET", body) {
+  const response = await fetch("/layer-b" + path, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(60000),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok)
+    throw Error(
+      typeof data?.detail === "string"
+        ? data.detail
+        : `Layer B returned ${response.status}.`,
+    );
+  return data;
+}
+function Section({ title, children }) {
+  return (
+    <section className="panel">
+      <h2>{title}</h2>
+      {children}
+    </section>
+  );
+}
+function Json({ value }) {
+  return <pre>{JSON.stringify(value, null, 2)}</pre>;
+}
+function Report({ report }) {
+  if (!report) return <p>No evaluation has been run for this revision.</p>;
+  const names = {
+    pass_rate: "Pass rate",
+    tool_error_rate: "Tool error rate",
+    avg_steps: "Average steps",
+    avg_cost: "Average cost",
+    avg_latency: "Average latency",
+  };
+  return (
+    <>
+      {["failing", "sealed_passing"].map((dataset) => (
+        <Section
+          title={
+            dataset === "failing" ? "Failing dataset" : "Sealed passing dataset"
+          }
+          key={dataset}
+        >
+          <table>
+            <thead>
+              <tr>
+                <th>Metric</th>
+                <th>Baseline</th>
+                <th>Patched</th>
+                <th>Difference</th>
+                <th>Change</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(names).map(([key, label]) => {
+                const a = report[dataset].baseline.summary[key].mean,
+                  b = report[dataset].proposed.summary[key].mean;
+                return (
+                  <tr key={key}>
+                    <td>{label}</td>
+                    <td>{a.toFixed(4)}</td>
+                    <td>{b.toFixed(4)}</td>
+                    <td>{(b - a).toFixed(4)}</td>
+                    <td>{a ? (((b - a) / a) * 100).toFixed(1) + "%" : "—"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <h3>Seed results</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Seed</th>
+                <th>Baseline pass rate</th>
+                <th>Patched pass rate</th>
+              </tr>
+            </thead>
+            <tbody>
+              {report[dataset].baseline.per_seed.map((r, i) => (
+                <tr key={r.seed}>
+                  <td>{r.seed}</td>
+                  <td>{(r.pass_rate * 100).toFixed(1)}%</td>
+                  <td>
+                    {(
+                      report[dataset].proposed.per_seed[i].pass_rate * 100
+                    ).toFixed(1)}
+                    %
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p>
+            Baseline mean{" "}
+            {(report[dataset].baseline.summary.pass_rate.mean * 100).toFixed(1)}
+            % · std{" "}
+            {(report[dataset].baseline.summary.pass_rate.stddev * 100).toFixed(
+              1,
+            )}{" "}
+            pp
+            <br />
+            Patched mean{" "}
+            {(report[dataset].proposed.summary.pass_rate.mean * 100).toFixed(1)}
+            % · std{" "}
+            {(report[dataset].proposed.summary.pass_rate.stddev * 100).toFixed(
+              1,
+            )}{" "}
+            pp
+          </p>
+          <h3>Deterministic checks</h3>
+          <p>
+            Each value is the passing fraction for its seed. Results remain
+            separate from judge scores.
+          </p>
+          {report[dataset].proposed.per_seed.map((r) => (
+            <details key={r.seed}>
+              <summary>Seed {r.seed}</summary>
+              <Json
+                value={{
+                  baseline: report[dataset].baseline.per_seed.find(
+                    (b) => b.seed === r.seed,
+                  ).checks,
+                  patched: r.checks,
+                }}
+              />
+            </details>
+          ))}
+        </Section>
+      ))}
+      <Section title="Secondary LLM judge">
+        <Json value={report.judge || { status: "Not requested" }} />
+      </Section>
+      <Section title="Acceptance gates">
+        <p>Eligible: {report.eligible ? "Yes" : "No — approval is blocked"}</p>
+        <p>
+          Deterministic results:{" "}
+          {report.deterministic_reported ? "Reported" : "Missing"} · Redaction:{" "}
+          {report.redaction_passed ? "Passed" : "Failed"}
+        </p>
+      </Section>
+    </>
+  );
+}
+export default function ConnectedWorkspace({ page, go }) {
+  const [snapshot, setSnapshot] = useState(null),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false),
+    [notice, setNotice] = useState("");
+  const [clusterId, setClusterId] = useState(""),
+    [diagnosis, setDiagnosis] = useState(null),
+    [patch, setPatch] = useState(null),
+    [draft, setDraft] = useState("");
+  const [traceId, setTraceId] = useState(""),
+    [query, setQuery] = useState(""),
+    [status, setStatus] = useState("all"),
+    [agent, setAgent] = useState("all"),
+    [range, setRange] = useState("all");
+  const [seeds, setSeeds] = useState("101,202,303"),
+    [judge, setJudge] = useState(false),
+    [reviewer, setReviewer] = useState(""),
+    [comment, setComment] = useState(""),
+    [archive, setArchive] = useState("");
+  const [archivedReport,setArchivedReport]=useState(null);
+  const [fromVersion, setFromVersion] = useState(""),
+    [toVersion, setToVersion] = useState(""),
+    [limit, setLimit] = useState(50);
+  async function refresh() {
+    const data = await request("/workspace");
+    setSnapshot(data);
+    return data;
+  }
+  async function run(action) {
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  useEffect(() => {
+    let active = true;
+    request("/workspace")
+      .then((data) => {
+        if (active) setSnapshot(data);
+      })
+      .catch((e) => {
+        if (active) setError(e.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  async function inspect(id) {
+    const data = await request("/patches/" + encodeURIComponent(id));
+    setPatch(data);
+    setArchive('');setArchivedReport(null);
+    setDraft(JSON.stringify(data.modified, null, 2));
+    setDiagnosis(data.diagnosis);
+    return data;
+  }
+  const cluster = snapshot?.clusters.find((c) => c.id === clusterId);
+  const linked = (source, relation) =>
+    snapshot?.links.find((l) => l.source === source && l.relation === relation)
+      ?.target;
+  const rows = (snapshot?.traces || []).filter(
+    (t) =>
+      (agent === "all" || t.agent_id === agent) &&
+      (status === "all" || t.execution_status === status) &&
+      (range === "all" ||
+        Date.parse(t.timestamp) >= Date.now() - Number(range) * 86400000) &&
+      JSON.stringify(t).toLowerCase().includes(query.toLowerCase()),
+  );
+  const selectedTrace =
+    snapshot?.traces.find((t) => t.id === traceId) || rows[0];
+  const pendingEdit =
+    patch && draft !== JSON.stringify(patch.modified, null, 2);
+  async function decide(action) {
+    if(archive&&archive!==patch.evaluation_id)throw Error('Historical reports cannot approve the current patch.');
+    if (!reviewer.trim()) throw Error("Enter a reviewer name.");
+    if (
+      action === "approve" &&
+      !confirm(
+        "Approve this exact revision? A configuration version, scores, and Playbook entry will be stored. If Langfuse is configured, the version and scores will be sent there.",
+      )
+    )
+      return;
+    const result = await request("/patches/" + patch.id + "/decide", "POST", {
+      reviewer,
+      comment,
+      action,
+    });
+    await refresh();
+    await inspect(patch.id);
+    setNotice(
+      result.version_id
+        ? "Version created: " +
+            result.version_id +
+            " · check Version History for write-back status."
+        : "Decision recorded: " + action,
+    );
+    go(action === "approve" ? "Version History" : "Optimization Workspace");
+  }
+  if (!snapshot)
+    return (
+      <Section
+        title={error ? "Layer B is unavailable" : "Loading Layer B workspace…"}
+      >
+        {error && (
+          <>
+            <p role="alert">{error}</p>
+            <p>
+              Start the connected app with the Layer B environment:{" "}
+              <code>
+                python -m uvicorn layer_B.web:app --host 127.0.0.1 --port 4175
+              </code>
+              , then open <code>http://127.0.0.1:4175/agnes/</code> and select
+              Connected data.
+            </p>
+            <button disabled={busy} onClick={() => run(refresh)}>
+              Retry connection
+            </button>
+          </>
+        )}
+      </Section>
+    );
+  return (
+    <div aria-busy={busy}>
+      <div className="notice">
+        Connected Layer B · {snapshot.health.intelligence} · Langfuse:{" "}
+        {snapshot.health.langfuse}. Agent replay is deterministic; seeded
+        latency is synthetic. Model diagnosis and judge calls depend on server
+        configuration.
+      </div>
+      <div className="toolbar">
+        <input
+          aria-label="Search connected records"
+          placeholder="Search traces or record IDs…"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <select
+          aria-label="Connected agent"
+          value={agent}
+          onChange={(e) => setAgent(e.target.value)}
+        >
+          <option value="all">All agents</option>
+          {snapshot.agents.map((a) => (
+            <option key={a.id}>{a.id}</option>
+          ))}
+        </select>
+        <select
+          aria-label="Connected date range"
+          value={range}
+          onChange={(e) => setRange(e.target.value)}
+        >
+          <option value="all">All time</option>
+          <option value="1">24 hours</option>
+          <option value="7">7 days</option>
+          <option value="30">30 days</option>
+        </select>
+        <button disabled={busy} onClick={() => run(refresh)}>
+          Refresh stored data
+        </button>
+        <button
+          disabled={busy}
+          onClick={() =>
+            run(async () => {
+              await request("/traces/sync", "POST");
+              await refresh();
+              setNotice(
+                "Trace synchronization requested. Check integration status for provider availability.",
+              );
+            })
+          }
+        >
+          Sync traces
+        </button>
+      </div>
+      {busy && (
+        <div role="status" className="notice">
+          Working…
+        </div>
+      )}
+      {error && (
+        <div role="alert" className="notice">
+          {error}
+          <button onClick={() => setError("")}>Dismiss</button>
+        </div>
+      )}
+      {notice && (
+        <div role="status" className="notice">
+          {notice}
+          <button onClick={() => setNotice("")}>Dismiss</button>
+        </div>
+      )}
+      {page === "Overview" && (
+        <>
+          <div className="stats panel">
+            <span>{rows.length} traces</span>
+            <span>
+              {rows.filter((t) => t.execution_status === "failed").length}{" "}
+              failed
+            </span>
+            <span>{snapshot.clusters.length} clusters</span>
+            <span>{snapshot.patches.length} patches</span>
+            <span>{snapshot.versions.length} versions</span>
+          </div>
+          <Section title="Optimization opportunities">
+            <p>
+              Evidence comes from persisted Layer B records. Empty workspaces
+              can receive traces through the API or configured Langfuse
+              synchronization.
+            </p>
+            {snapshot.clusters.map((c) => (
+              <button
+                className="activity"
+                key={c.id}
+                onClick={() => {
+                  setClusterId(c.id);
+                  go("Failure Analysis");
+                }}
+              >
+                {c.error_type} · {c.frequency} failures · {c.step} ↗
+              </button>
+            ))}
+          </Section>
+        </>
+      )}
+      {page === "Agents" && (
+        <>
+          {!snapshot.agents.length && (
+            <Section title="No registered agents">
+              <p>
+                Register an agent through the Layer B API to begin observing
+                executions.
+              </p>
+            </Section>
+          )}
+          {snapshot.agents.map((a) => (
+            <Section title={a.id} key={a.id}>
+              <p>LangGraph support agent · active version {a.active_version}</p>
+              <Json
+                value={
+                  snapshot.versions.find((v) => v.id === a.active_version)
+                    ?.config
+                }
+              />
+              <button
+                onClick={() => {
+                  setAgent(a.id);
+                  go("Trace Explorer");
+                }}
+              >
+                View agent traces
+              </button>
+            </Section>
+          ))}
+        </>
+      )}
+      {page === "Trace Explorer" && (
+        <>
+          <select
+            aria-label="Connected execution status"
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+          >
+            <option value="all">All statuses</option>
+            <option value="success">Successful</option>
+            <option value="failed">Failed</option>
+          </select>
+          <div className="split">
+            <Section title={`Execution traces · ${rows.length}`}>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Trace</th>
+                    <th>Agent</th>
+                    <th>Status</th>
+                    <th>Start</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.slice(0, limit).map((t) => (
+                    <tr key={t.id}>
+                      <td>
+                        <button onClick={() => setTraceId(t.id)}>{t.id}</button>
+                      </td>
+                      <td>{t.agent_id}</td>
+                      <td>{t.execution_status}</td>
+                      <td>{t.timestamp}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {!rows.length && <p>No matching traces.</p>}
+              {rows.length > limit && (
+                <button onClick={() => setLimit((n) => n + 50)}>
+                  Load more
+                </button>
+              )}
+            </Section>
+            <Section title={selectedTrace?.id || "Select a trace"}>
+              {selectedTrace && (
+                <>
+                  <p>
+                    {selectedTrace.execution_status} ·{" "}
+                    {selectedTrace.steps
+                      .reduce((s, t) => s + t.latency, 0)
+                      .toFixed(3)}
+                    s · {selectedTrace.steps.reduce((s, t) => s + t.tokens, 0)}{" "}
+                    tokens · $
+                    {selectedTrace.steps
+                      .reduce((s, t) => s + t.cost, 0)
+                      .toFixed(4)}
+                  </p>
+                  <button
+                    onClick={() =>
+                      run(async () => {
+                        await navigator.clipboard.writeText(selectedTrace.id);
+                        setNotice("Trace ID copied");
+                      })
+                    }
+                  >
+                    Copy trace ID
+                  </button>
+                  <details>
+                    <summary>Raw redacted trace</summary>
+                    <Json value={selectedTrace} />
+                  </details>
+                  {selectedTrace.steps.map((s, i) => (
+                    <details key={i} className={s.error ? "failed-step" : ""}>
+                      <summary>
+                        {s.step_name} · {s.error ? "Failed" : "Complete"}
+                      </summary>
+                      <Json value={s} />
+                    </details>
+                  ))}
+                  {snapshot.clusters
+                    .filter((c) => c.trace_ids.includes(selectedTrace.id))
+                    .map((c) => (
+                      <button
+                        key={c.id}
+                        onClick={() => {
+                          setClusterId(c.id);
+                          go("Failure Analysis");
+                        }}
+                      >
+                        Investigate related cluster ↗
+                      </button>
+                    ))}
+                </>
+              )}
+            </Section>
+          </div>
+        </>
+      )}
+      {page === "Failure Analysis" && (
+        <>
+          <Section title="Failure clusters · ranked by impact">
+            <table>
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th>Agent / step</th>
+                  <th>Occurrences</th>
+                  <th>Impact score</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {snapshot.clusters.map((c) => (
+                  <tr key={c.id}>
+                    <td>{c.error_type}</td>
+                    <td>
+                      {c.agent_id} / {c.step}
+                    </td>
+                    <td>{c.frequency}</td>
+                    <td>{c.score?.toFixed(4)}</td>
+                    <td>
+                      <button
+                        onClick={() => {
+                          setClusterId(c.id);
+                          setDiagnosis(null);
+                        }}
+                      >
+                        Investigate
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!snapshot.clusters.length && (
+              <p>No recurring failures have been identified.</p>
+            )}
+          </Section>
+          {cluster && (
+            <Section title={cluster.error_type}>
+              <p>
+                Observed evidence: {cluster.trace_ids.length} traces at{" "}
+                {cluster.step}.
+              </p>
+              {cluster.trace_ids.slice(0, 5).map((id) => (
+                <button
+                  key={id}
+                  onClick={() => {
+                    setTraceId(id);
+                    go("Trace Explorer");
+                  }}
+                >
+                  {id} ↗
+                </button>
+              ))}
+              <div className="actions">
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    run(async () =>
+                      setDiagnosis(
+                        await request(
+                          "/clusters/" + cluster.id + "/diagnose",
+                          "POST",
+                        ),
+                      ),
+                    )
+                  }
+                >
+                  Generate diagnosis
+                </button>
+              </div>
+              {diagnosis && (
+                <>
+                  <h3>Diagnosis · {snapshot.health.intelligence}</h3>
+                  <Json value={diagnosis} />
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      run(async () => {
+                        const p = await request(
+                          "/diagnoses/" + diagnosis.id + "/patch",
+                          "POST",
+                        );
+                        await inspect(p.id);
+                        await refresh();
+                        go("Optimization Workspace");
+                      })
+                    }
+                  >
+                    Propose patch →
+                  </button>
+                </>
+              )}
+            </Section>
+          )}
+        </>
+      )}
+      {page === "Optimization Workspace" && (
+        <>
+          <Section title="Configuration proposals">
+            {snapshot.patches
+              .filter((p) => !query || p.id.includes(query))
+              .map((p) => (
+                <button
+                  key={p.id}
+                  className="activity"
+                  disabled={busy}
+                  onClick={() => run(() => inspect(p.id))}
+                >
+                  {p.id} · revision {p.revision} · {p.status}
+                </button>
+              ))}
+            {!snapshot.patches.length && (
+              <p>Investigate a failure and propose a patch to begin.</p>
+            )}
+          </Section>
+          {patch && (
+            <Section title={patch.id + " · " + patch.status}>
+              <p>
+                Baseline {patch.base_version} · Agent {patch.agent_id}
+              </p>
+              <Json value={patch.diagnosis} />
+              <div className="diff">
+                <Json value={patch.original} />
+                <textarea
+                  aria-label="Connected configuration draft"
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                />
+              </div>
+              <ConfigDiff
+                before={JSON.stringify(patch.original, null, 2)}
+                after={draft}
+              />
+              <p>
+                {patch.reason} · Expected improvement:{" "}
+                {patch.expected_improvement}
+              </p>
+              <div className="actions">
+                <button
+                  onClick={() =>
+                    setDraft(JSON.stringify(patch.modified, null, 2))
+                  }
+                >
+                  Revert edits
+                </button>
+                <button
+                  disabled={busy || !pendingEdit}
+                  onClick={() =>
+                    run(async () => {
+                      const p = await request(
+                        "/patches/" + patch.id,
+                        "PUT",
+                        JSON.parse(draft),
+                      );
+                      await inspect(p.id);
+                      await refresh();
+                      setNotice("New immutable draft revision saved.");
+                    })
+                  }
+                >
+                  Save new revision
+                </button>
+                <button
+                  disabled={
+                    busy ||
+                    pendingEdit ||
+                    !["draft", "verified"].includes(patch.status)
+                  }
+                  onClick={() =>
+                    run(async () => {
+                      const parsed = seeds.split(",").map((x) => x.trim());
+                      if (
+                        parsed.some(
+                          (x) => !x || !Number.isSafeInteger(Number(x)),
+                        )
+                      )
+                        throw Error("Seeds must be integers.");
+                      await request(
+                        "/patches/" + patch.id + "/evaluate",
+                        "POST",
+                        { seeds: parsed.map(Number), judge },
+                      );
+                      await inspect(patch.id);
+                      await refresh();
+                      go("Evaluations");
+                    })
+                  }
+                >
+                  Run replay →
+                </button>
+              </div>
+              {pendingEdit && (
+                <p>Save this edited revision before running replay.</p>
+              )}
+              <p>
+                Replay seeds: {seeds}. Failing cases and sealed passing cases
+                are held by the service. Sealed inputs are never exposed here.
+              </p>
+            </Section>
+          )}
+        </>
+      )}
+      {page === "Evaluations" && (
+        <>
+          <Section title="Evaluation archive">
+            <select
+              aria-label="Connected evaluation"
+              value={archive || patch?.evaluation_id || ""}
+              onChange={(e) => {
+                setArchive(e.target.value);
+                const ev = snapshot.evaluations.find(
+                  (v) => v.id === e.target.value,
+                );
+                if (ev) run(async()=>{await inspect(ev.patch_id);setArchivedReport(await request('/evaluations/'+ev.id));setArchive(ev.id)});
+              }}
+            >
+              <option value="">Select evaluation</option>
+              {snapshot.evaluations.map((e) => (
+                <option key={e.id}>{e.id}</option>
+              ))}
+            </select>
+          </Section>
+          <Report report={archivedReport||patch?.evaluation} />
+          {patch?.evaluation && (
+            <Section title="Human review">
+              <p>
+                {patch.id} · {patch.status}. The server enforces eligibility and
+                the current baseline at approval time.
+              </p>
+              <ConfigDiff
+                before={JSON.stringify(patch.original, null, 2)}
+                after={JSON.stringify(patch.modified, null, 2)}
+              />
+              <label>
+                Reviewer
+                <input
+                  value={reviewer}
+                  onChange={(e) => setReviewer(e.target.value)}
+                />
+              </label>
+              <label>
+                Comment
+                <textarea
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                />
+              </label>
+              <div className="actions">
+                {["approve", "request_changes", "reject"].map((action) => (
+                  <button
+                    key={action}
+                    disabled={
+                      busy ||
+                      pendingEdit || (archive&&archive!==patch.evaluation_id) ||
+                      !reviewer.trim() ||
+                      ["approved", "rejected", "superseded"].includes(
+                        patch.status,
+                      ) ||
+                      (action === "approve" && !patch.evaluation.eligible)
+                    }
+                    onClick={() => run(() => decide(action))}
+                  >
+                    {action.replaceAll("_", " ")}
+                  </button>
+                ))}
+              </div>
+            </Section>
+          )}
+        </>
+      )}
+      {page === "Version History" && (
+        <>
+          <Section title="Configuration versions">
+            <table>
+              <thead>
+                <tr>
+                  <th>Version</th>
+                  <th>Agent</th>
+                  <th>Status</th>
+                  <th>Write-back</th>
+                  <th>Evidence</th>
+                </tr>
+              </thead>
+              <tbody>
+                {snapshot.versions.map((v) => (
+                  <tr key={v.id}>
+                    <td>
+                      v{v.number} <small>{v.id}</small>
+                    </td>
+                    <td>{v.agent_id}</td>
+                    <td>{v.status}</td>
+                    <td>
+                      {v.sync || "baseline"}
+                      {v.sync === "pending" || v.sync === "prompt_written" ? (
+                        <button
+                          disabled={busy}
+                          onClick={() =>
+                            run(async () => {
+                              await request(
+                                "/versions/" + v.id + "/sync",
+                                "POST",
+                              );
+                              await refresh();
+                            })
+                          }
+                        >
+                          Retry write-back
+                        </button>
+                      ) : null}
+                    </td>
+                    <td>
+                      {linked(v.id, "patch") && (
+                        <button
+                          disabled={busy}
+                          onClick={() =>
+                            run(async () => {
+                              await inspect(linked(v.id, "patch"));
+                              go("Evaluations");
+                            })
+                          }
+                        >
+                          Open evaluation ↗
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="actions">
+              <select
+                aria-label="Connected compare baseline"
+                value={fromVersion}
+                onChange={(e) => setFromVersion(e.target.value)}
+              >
+                <option value="">Compare from…</option>
+                {snapshot.versions.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    v{v.number} · {v.agent_id} · {v.id}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Connected compare proposed"
+                value={toVersion}
+                onChange={(e) => setToVersion(e.target.value)}
+              >
+                <option value="">Compare to…</option>
+                {snapshot.versions.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    v{v.number} · {v.agent_id} · {v.id}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {fromVersion && toVersion && (
+              <ConfigDiff
+                before={JSON.stringify(
+                  snapshot.versions.find((v) => v.id === fromVersion)?.config,
+                  null,
+                  2,
+                )}
+                after={JSON.stringify(
+                  snapshot.versions.find((v) => v.id === toVersion)?.config,
+                  null,
+                  2,
+                )}
+              />
+            )}
+          </Section>
+          <Section title="Reviewer decisions">
+            <Json value={snapshot.approvals} />
+          </Section>
+          <Section title="Playbook">
+            <Json value={snapshot.playbook} />
+          </Section>
+        </>
+      )}
+      {page === "Integrations" && (
+        <>
+          <Section title="Langfuse">
+            <p>
+              Configuration: {snapshot.health.langfuse}. Server-side credentials
+              are used; credentials are never entered into this page.
+            </p>
+            <button
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  await request("/health");
+                  setNotice(
+                    "Layer B service is reachable. Langfuse configuration: " +
+                      snapshot.health.langfuse +
+                      ". This health check does not verify remote credentials.",
+                  );
+                })
+              }
+            >
+              Check service status
+            </button>
+            <p>
+              Capabilities: trace ingestion/retrieval, approved prompt versions,
+              evaluation scores. Pending write-back can be retried in Version
+              History.
+            </p>
+          </Section>
+          <Section title="LangSmith / Traceport">
+            <p>
+              Unavailable · optional integration. No connector is installed.
+            </p>
+          </Section>
+        </>
+      )}
+      {page === "Settings" && (
+        <>
+          <Section title="Replay settings">
+            <label>
+              Seeds
+              <input value={seeds} onChange={(e) => setSeeds(e.target.value)} />
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={judge}
+                onChange={(e) => setJudge(e.target.checked)}
+              />{" "}
+              Request a secondary judge
+            </label>
+            <p>
+              Execution limits are part of the registered agent configuration.
+              Patches cannot change the service's execution cap.
+            </p>
+          </Section>
+          <Section title="Privacy & approvals">
+            <p>
+              Layer B redacts trace payloads and checks draft privacy. Human
+              approval is required for version creation. Server-side gates
+              protect sealed cases and stale baselines.
+            </p>
+            <p>
+              Runtime: {snapshot.health.intelligence} · storage:{" "}
+              {snapshot.health.storage} · Langfuse: {snapshot.health.langfuse}
+            </p>
+          </Section>
+        </>
+      )}
+    </div>
+  );
+}

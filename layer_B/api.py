@@ -39,6 +39,20 @@ def overview():
             "failed": len(s.traces(failed=True)), "clusters": s.clusters(),
             "patches": len(s.store.list("Patch")), "versions": len(s.store.list("ConfigVersion"))}
 
+@app.get("/workspace")
+def workspace():
+    """Read the persisted workspace without initiating provider synchronization."""
+    s = get_service()
+    result = {"health": s.health(), "clusters": s.clusters(sync=False)}
+    for name, kind in {"agents": "Agent", "traces": "Trace", "patches": "Patch",
+                       "versions": "ConfigVersion", "diagnoses": "Diagnosis",
+                       "evaluations": "Evaluation", "approvals": "Approval",
+                       "playbook": "Playbook"}.items():
+        result[name] = s.store.list(kind)
+    result["links"] = [dict(row) for row in s.store.db.execute(
+        "SELECT source,target,relation FROM links ORDER BY source,target,relation")]
+    return s.redactor.clean(result)
+
 @app.post("/agents")
 def register(body: Registration):
     return {"agent_id": get_service().register(body.agent_id, body.config)}

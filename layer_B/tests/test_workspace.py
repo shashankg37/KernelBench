@@ -1,0 +1,76 @@
+"""API contract checks use an in-process client, with no network or model calls."""
+from fastapi.testclient import TestClient
+from layer_B.web import app
+from layer_B.service import Service
+from layer_B.models import Config
+from layer_B.integrations import LocalIntelligence
+
+def test_workspace_snapshot_preserves_config_and_lineage_without_provider_sync(monkeypatch):
+    service = Service(":memory:", ai=LocalIntelligence(), offline=True)
+    service.register("support", Config())
+    import layer_B.api as routes
+    monkeypatch.setattr(routes, "get_service", lambda: service)
+    try:
+        with TestClient(app) as client:
+            response = client.get("/layer-b/workspace")
+            assert response.status_code == 200
+            snapshot = response.json()
+            assert snapshot["agents"][0]["id"] == "support"
+            assert snapshot["versions"][0]["config"]["system_prompt"] == Config().system_prompt
+            assert snapshot["health"]["langfuse"] == "local"
+            assert snapshot["traces"] == []
+            assert snapshot["links"][0]["relation"] == "baseline"
+    finally:
+        service.store.close()
+
+def test_connected_api_journey_and_partial_writeback_retry(monkeypatch):
+    from layer_B.agent import SupportAgent, inject_fault, make_trace
+    from layer_B.demo import REQUESTS
+    import layer_B.api as routes
+
+    class Provider:
+        prompts = 0
+        scores = 0
+        def write_prompt(self, name, config):
+            self.prompts += 1
+            return {"version": 7}
+        def write_score(self, *args):
+            self.scores += 1
+            if self.scores == 1:
+                raise RuntimeError("simulated score write outage")
+
+    service = Service(":memory:", ai=LocalIntelligence(), offline=True)
+    cfg = inject_fault("vague_description")
+    service.register("support", cfg)
+    text, kind = REQUESTS["vague_description"]
+    trace = make_trace(SupportAgent(cfg).run(text, kind))
+    trace.agent_id = "support"
+    service.ingest(trace, publish=False)
+    service.lf = provider = Provider()
+    monkeypatch.setattr(routes, "get_service", lambda: service)
+    try:
+        with TestClient(app) as client:
+            snapshot = client.get("/layer-b/workspace").json()
+            cluster = snapshot["clusters"][0]
+            assert cluster["frequency"] == 1
+            diagnosis = client.post(f"/layer-b/clusters/{cluster['id']}/diagnose").json()
+            patch = client.post(f"/layer-b/diagnoses/{diagnosis['id']}/patch").json()
+            result = client.post(f"/layer-b/patches/{patch['id']}/evaluate",
+                                 json={"seeds": [101, 202, 303], "judge": True})
+            assert result.status_code == 200
+            assert result.json()["eligible"]
+            evaluation = client.get(f"/layer-b/evaluations/{result.json()['id']}").json()
+            assert evaluation["failing"]["proposed"]["summary"]["pass_rate"]["mean"] == 1
+            decision = client.post(f"/layer-b/patches/{patch['id']}/decide",
+                                   json={"reviewer": "Test reviewer", "action": "approve"})
+            assert decision.status_code == 200
+            vid = decision.json()["version_id"]
+            after = client.get("/layer-b/workspace").json()
+            version = next(v for v in after["versions"] if v["id"] == vid)
+            assert version["sync"] == "prompt_written"
+            assert after["playbook"] and after["approvals"]
+            assert client.post(f"/layer-b/versions/{vid}/sync").json()["sync"] == "synced"
+            assert provider.prompts == 1
+            assert provider.scores == 2
+    finally:
+        service.store.close()

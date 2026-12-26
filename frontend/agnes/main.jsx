@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { clusters, traces, baseline, metrics, stages } from "./data";
 import "./style.css";
 import ConfigDiff from "./ConfigDiff";
+import ConnectedWorkspace from "./ConnectedWorkspace";
 import { DataState, WorkspaceBoundary } from "./WorkspaceState";
 import {
   windowTraces,
@@ -61,6 +62,11 @@ function Empty({ children }) {
   );
 }
 function App() {
+  const [mode, setMode] = useState(
+    new URLSearchParams(location.search).get("source") === "connected"
+      ? "connected"
+      : "demo",
+  );
   const [loaded] = useState(() => {
     try {
       return { data: loadWorkspace(localStorage, key), error: "" };
@@ -536,7 +542,7 @@ function App() {
             >
               <span>{icons[i]}</span>
               {p}
-              {p === "Failure Analysis" && <em>4</em>}
+              {mode === "demo" && p === "Failure Analysis" && <em>4</em>}
             </button>
           ))}
         </nav>
@@ -556,45 +562,52 @@ function App() {
           <div>
             Workspace <span>/</span> <strong>{page}</strong>
           </div>
-          <div className="global-search">
-            <input
-              aria-label="Global search"
-              placeholder="Search traces, agents, versions…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            {search && (
-              <div className="search-results">
-                {searchItems.length ? (
-                  searchItems.map((x, i) => (
-                    <button
-                      key={i}
-                      onClick={() => {
-                        if (x.trace) setTrace(x.trace);
-                        if (x.cluster) setCluster(x.cluster);
-                        go(x.page);
-                      }}
-                    >
-                      {x.name}
-                      <small>{x.page}</small>
-                    </button>
-                  ))
-                ) : (
-                  <p>No matching records</p>
-                )}
-              </div>
-            )}
-          </div>
-          <button
+          {mode === "demo" && (
+            <div className="global-search">
+              <input
+                aria-label="Global search"
+                placeholder="Search traces, agents, versions…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              {search && (
+                <div className="search-results">
+                  {searchItems.length ? (
+                    searchItems.map((x, i) => (
+                      <button
+                        key={i}
+                        onClick={() => {
+                          if (x.trace) setTrace(x.trace);
+                          if (x.cluster) setCluster(x.cluster);
+                          go(x.page);
+                        }}
+                      >
+                        {x.name}
+                        <small>{x.page}</small>
+                      </button>
+                    ))
+                  ) : (
+                    <p>No matching records</p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+          {mode==='demo'&&<button
             onClick={() => setNotice(state.activities.slice(0, 5).join(" • "))}
           >
             ♧ Activity ({state.activities.length})
-          </button>
+          </button>}
         </div>
         <main>
           <div className="demo-banner">
-            <span>◉ DEMONSTRATION WORKSPACE</span> Illustrative data · No live
-            model calls or external write-back
+            <span>
+              ◉{" "}
+              {mode === "demo"
+                ? "DEMONSTRATION WORKSPACE"
+                : "CONNECTED WORKSPACE"}
+            </span>{" "}
+            {mode==='demo'?'Illustrative data · No live model calls or external write-back':'Persisted Layer B records · Provider access follows server configuration'}
           </div>
           <header>
             <div>
@@ -624,7 +637,9 @@ function App() {
                 }
               </p>
             </div>
-            <Badge tone="green">● Demo environment</Badge>
+            <Badge tone="green">
+              {mode === "demo" ? "● Demo environment" : "● Layer B workspace"}
+            </Badge>
           </header>
           {loadError && (
             <div role="alert" className="notice">
@@ -649,1362 +664,1425 @@ function App() {
               </button>
             </div>
           )}
-          <div className="toolbar">
-            <select aria-label="Current agent">
-              <option>Customer Support Tool Agent</option>
-            </select>
-            <Badge tone="green">● Active · experiencing failures</Badge>
-            <div className="spacer" />
-            <select
-              aria-label="Date range"
-              value={range}
-              onChange={(e) => {
-                setRange(e.target.value);
-                setTraceLimit(50);
-                setNotice("Demo snapshot selected: " + e.target.value);
-              }}
-            >
-              <option>7 days</option>
-              <option>24 hours</option>
-              <option>30 days</option>
-            </select>
-            <select
-              aria-label="Demonstration data state"
-              value={previewStatus}
-              onChange={(e) => setPreviewStatus(e.target.value)}
-            >
-              <option value="success">Preview: populated</option>
-              <option value="loading">Preview: loading</option>
-              <option value="empty">Preview: empty</option>
-              <option value="error">Preview: connection error</option>
-              <option value="partial">Preview: partial snapshot</option>
-            </select>
-            <button onClick={() => setPreviewStatus("loading")}>
-              ↻ Refresh
-            </button>
+          <div className="source-toolbar">
+            <label>
+              Data source{" "}
+              <select
+                aria-label="Workspace data source"
+                value={mode}
+                onChange={(e) => {
+                  setBusy(-1);
+                  replay.current = null;
+                  setMode(e.target.value);
+                }}
+              >
+                <option value="demo">Demonstration data</option>
+                <option value="connected">Connected data · Layer B</option>
+              </select>
+            </label>
           </div>
-          <p className="sync-meta">
-            Demo source connected · Last synchronization: {lastSync}
-          </p>
-          <DataState
-            status={previewStatus}
-            onRetry={() => setPreviewStatus("loading")}
-          >
-            {page === "Overview" && (
-              <>
-                <div className="section-label">
-                  EXECUTION HEALTH{" "}
-                  <span>Compared with previous period · {range}</span>
-                </div>
-                <div className="kpis">
-                  {kpis.map(([title, value, change], i) => (
-                    <button
-                      className="kpi"
-                      key={title}
-                      onClick={() => {
-                        setFilter(i === 1 ? "Failed" : "All");
-                        go(i === 5 ? "Failure Analysis" : "Trace Explorer");
-                      }}
-                    >
-                      <span>{title}</span>
-                      <strong>{value}</strong>
-                      <div>
-                        <b>{change}</b> vs previous
-                      </div>
-                      <svg viewBox="0 0 160 25" aria-label="Illustrative trend">
-                        <path
-                          d={trendPath(
-                            chart.map((b) => b[fields[i]]),
-                            160,
-                            25,
-                          )}
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                        />
-                      </svg>
-                    </button>
-                  ))}
-                </div>
-                <div className="grid-two">
-                  <Panel
-                    title="Execution overview"
-                    subtitle="Successful, failed, and slow executions · illustrative"
-                    action={<Badge>Last {range}</Badge>}
-                  >
-                    <div className="bar-chart">
-                      {chart.map((b, i) => (
-                        <div
-                          key={i}
-                          title={`${b.total} executions · ${b.failed} failed · ${b.slow} slow`}
-                          style={{
-                            height:
-                              Math.max(
-                                3,
-                                (b.total /
-                                  Math.max(...chart.map((x) => x.total), 1)) *
-                                  100,
-                              ) + "%",
+          {mode === "connected" ? (
+            <ConnectedWorkspace page={page} go={go} />
+          ) : (
+            <>
+              <div className="toolbar">
+                <select aria-label="Current agent">
+                  <option>Customer Support Tool Agent</option>
+                </select>
+                <Badge tone="green">● Active · experiencing failures</Badge>
+                <div className="spacer" />
+                <select
+                  aria-label="Date range"
+                  value={range}
+                  onChange={(e) => {
+                    setRange(e.target.value);
+                    setTraceLimit(50);
+                    setNotice("Demo snapshot selected: " + e.target.value);
+                  }}
+                >
+                  <option>7 days</option>
+                  <option>24 hours</option>
+                  <option>30 days</option>
+                </select>
+                <select
+                  aria-label="Demonstration data state"
+                  value={previewStatus}
+                  onChange={(e) => setPreviewStatus(e.target.value)}
+                >
+                  <option value="success">Preview: populated</option>
+                  <option value="loading">Preview: loading</option>
+                  <option value="empty">Preview: empty</option>
+                  <option value="error">Preview: connection error</option>
+                  <option value="partial">Preview: partial snapshot</option>
+                </select>
+                <button onClick={() => setPreviewStatus("loading")}>
+                  ↻ Refresh
+                </button>
+              </div>
+              <p className="sync-meta">
+                Demo source connected · Last synchronization: {lastSync}
+              </p>
+              <DataState
+                status={previewStatus}
+                onRetry={() => setPreviewStatus("loading")}
+              >
+                {page === "Overview" && (
+                  <>
+                    <div className="section-label">
+                      EXECUTION HEALTH{" "}
+                      <span>Compared with previous period · {range}</span>
+                    </div>
+                    <div className="kpis">
+                      {kpis.map(([title, value, change], i) => (
+                        <button
+                          className="kpi"
+                          key={title}
+                          onClick={() => {
+                            setFilter(i === 1 ? "Failed" : "All");
+                            go(i === 5 ? "Failure Analysis" : "Trace Explorer");
                           }}
                         >
-                          <i
-                            style={{
-                              height: (b.failed / (b.total || 1)) * 100 + "%",
-                            }}
-                          />
-                          <b
-                            style={{
-                              height: (b.slow / (b.total || 1)) * 100 + "%",
-                            }}
-                          />
-                          <span>{b.label}</span>
-                        </div>
+                          <span>{title}</span>
+                          <strong>{value}</strong>
+                          <div>
+                            <b>{change}</b> vs previous
+                          </div>
+                          <svg
+                            viewBox="0 0 160 25"
+                            aria-label="Illustrative trend"
+                          >
+                            <path
+                              d={trendPath(
+                                chart.map((b) => b[fields[i]]),
+                                160,
+                                25,
+                              )}
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                            />
+                          </svg>
+                        </button>
                       ))}
                     </div>
-                    <div className="legend">
-                      ● Successful <span>● Failed</span> ◦ Slow
-                    </div>
-                  </Panel>
-                  <Panel
-                    title="Latency & cost analysis"
-                    subtitle="Illustrative averages in seven time buckets"
-                    action={
-                      <select
-                        aria-label="Chart metric"
-                        value={chartMetric}
-                        onChange={(e) => setChartMetric(e.target.value)}
+                    <div className="grid-two">
+                      <Panel
+                        title="Execution overview"
+                        subtitle="Successful, failed, and slow executions · illustrative"
+                        action={<Badge>Last {range}</Badge>}
                       >
-                        <option>Latency</option>
-                        <option>Cost</option>
-                      </select>
-                    }
-                  >
-                    <div className="line-chart">
-                      <div className="chart-value">
-                        {chartMetric === "Cost"
-                          ? money(stats.cost / (stats.total || 1))
-                          : stats.latency.toFixed(2) + "s"}{" "}
-                        <small>
-                          average {chartMetric === "Cost" ? "cost" : "latency"}
-                        </small>
-                      </div>
-                      <svg
-                        viewBox="0 0 450 110"
-                        role="img"
-                        aria-label="Demonstration trend"
-                      >
-                        <path
-                          d={trendPath(
-                            chart.map((b) =>
-                              chartMetric === "Cost"
-                                ? b.cost / (b.total || 1)
-                                : b.latency,
-                            ),
-                          )}
-                          fill="none"
-                          stroke="#297c65"
-                          strokeWidth="3"
-                        />
-                      </svg>
-                    </div>
-                  </Panel>
-                </div>
-                <div className="grid-two">
-                  <Panel
-                    title="Failure distribution"
-                    subtitle={`${clusterRows.reduce((s, c) => s + c.count, 0)} categorized failures · ${stats.failed - clusterRows.reduce((s, c) => s + c.count, 0)} other failures`}
-                  >
-                    {clusterRows.map((c) => (
-                      <div className="distribution" key={c.id}>
-                        <span>{c.name}</span>
-                        <meter
-                          value={c.count}
-                          max={Math.max(...clusterRows.map((c) => c.count), 1)}
-                        />
-                        <strong>{c.count}</strong>
-                      </div>
-                    ))}
-                  </Panel>
-                  <Panel
-                    title="Recent activity"
-                    subtitle="Your trace-to-fix feedback loop"
-                  >
-                    {state.activities.slice(0, 5).map((a, i) => (
-                      <button
-                        className="activity"
-                        key={i}
-                        onClick={() =>
-                          go(
-                            a.includes("evaluation")
-                              ? "Evaluations"
-                              : a.includes("version")
-                                ? "Version History"
-                                : "Failure Analysis",
-                          )
+                        <div className="bar-chart">
+                          {chart.map((b, i) => (
+                            <div
+                              key={i}
+                              title={`${b.total} executions · ${b.failed} failed · ${b.slow} slow`}
+                              style={{
+                                height:
+                                  Math.max(
+                                    3,
+                                    (b.total /
+                                      Math.max(
+                                        ...chart.map((x) => x.total),
+                                        1,
+                                      )) *
+                                      100,
+                                  ) + "%",
+                              }}
+                            >
+                              <i
+                                style={{
+                                  height:
+                                    (b.failed / (b.total || 1)) * 100 + "%",
+                                }}
+                              />
+                              <b
+                                style={{
+                                  height: (b.slow / (b.total || 1)) * 100 + "%",
+                                }}
+                              />
+                              <span>{b.label}</span>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="legend">
+                          ● Successful <span>● Failed</span> ◦ Slow
+                        </div>
+                      </Panel>
+                      <Panel
+                        title="Latency & cost analysis"
+                        subtitle="Illustrative averages in seven time buckets"
+                        action={
+                          <select
+                            aria-label="Chart metric"
+                            value={chartMetric}
+                            onChange={(e) => setChartMetric(e.target.value)}
+                          >
+                            <option>Latency</option>
+                            <option>Cost</option>
+                          </select>
                         }
                       >
-                        <span>◉</span>
-                        <div>
-                          {a}
-                          <small>Demonstration workspace</small>
+                        <div className="line-chart">
+                          <div className="chart-value">
+                            {chartMetric === "Cost"
+                              ? money(stats.cost / (stats.total || 1))
+                              : stats.latency.toFixed(2) + "s"}{" "}
+                            <small>
+                              average{" "}
+                              {chartMetric === "Cost" ? "cost" : "latency"}
+                            </small>
+                          </div>
+                          <svg
+                            viewBox="0 0 450 110"
+                            role="img"
+                            aria-label="Demonstration trend"
+                          >
+                            <path
+                              d={trendPath(
+                                chart.map((b) =>
+                                  chartMetric === "Cost"
+                                    ? b.cost / (b.total || 1)
+                                    : b.latency,
+                                ),
+                              )}
+                              fill="none"
+                              stroke="#297c65"
+                              strokeWidth="3"
+                            />
+                          </svg>
                         </div>
-                        <span>↗</span>
-                      </button>
-                    ))}
-                  </Panel>
-                </div>
-                <Panel
-                  title="Recent failure clusters"
-                  subtitle="Prioritized by frequency × cumulative execution cost"
-                  action={
-                    <button onClick={() => go("Failure Analysis")}>
-                      View all failures →
-                    </button>
-                  }
-                >
-                  {clusterTable}
-                </Panel>
-              </>
-            )}
-            {page === "Agents" && (
-              <>
-                <Panel
-                  title="Connected agents"
-                  subtitle="1 agent in this demonstration workspace"
-                >
-                  <div className="agent-card">
-                    <div className="agent-icon">◇</div>
-                    <div>
-                      <h2>Customer Support Tool Agent</h2>
-                      <p>
-                        Resolves customer support policies with a knowledge-base
-                        search tool.
-                      </p>
-                      <Badge>LangGraph</Badge>{" "}
-                      <Badge>Agnes · agnes-3.0-pro</Badge>
+                      </Panel>
                     </div>
-                    <div className="spacer" />
-                    <Badge tone="green">Active</Badge>
-                  </div>
-                  <div className="stats">
-                    <span>{stats.total.toLocaleString()} executions</span>
-                    <span>
-                      {stats.total - stats.failed} successful · {stats.failed}{" "}
-                      failed
-                    </span>
-                    <span>{stats.success.toFixed(1)}% success</span>
-                    <span>{stats.latency.toFixed(2)}s average latency</span>
-                    <span>
-                      {money(stats.cost / (stats.total || 1))} average cost
-                    </span>
-                  </div>
-                  <p>
-                    Created 01 Dec 2026 · Last active 26 Dec 2026, 15:00 UTC ·
-                    Configuration {state.versions.at(-1)?.id || "v1.0"}
-                  </p>
-                  <div className="actions">
-                    <button onClick={() => go("Trace Explorer")}>
-                      View traces
-                    </button>
-                    <button onClick={() => go("Failure Analysis")}>
-                      View failures
-                    </button>
-                    <button onClick={() => go("Version History")}>
-                      Optimization history
-                    </button>
-                  </div>
-                </Panel>
-                <Panel
-                  title="Current configuration"
-                  subtitle="Read-only inspection"
-                >
-                  <pre>
-                    {JSON.stringify(
-                      state.versions.at(-1)?.config || baseline,
-                      null,
-                      2,
-                    )}
-                  </pre>
-                  <p>
-                    Tool definitions: search_knowledge_base(query: string) →
-                    policy text
-                  </p>
-                  <div className="distribution">
-                    <span>Knowledge base tool usage</span>
-                    <meter value="88" max="100" />
-                    88%
-                  </div>
-                </Panel>
-                <Panel title="Configuration history">
-                  <p>v1.0 · 01 Dec 2026 · Initial baseline · Approved</p>
-                  {state.versions.map((v) => (
-                    <p key={v.id}>
-                      {v.id} · {v.time} ·{" "}
-                      {v.comment || "Verified configuration correction"} ·
-                      Approved
-                    </p>
-                  ))}
-                </Panel>
-              </>
-            )}
-            {page === "Trace Explorer" && (
-              <>
-                <div className="filters">
-                  <input
-                    aria-label="Search traces"
-                    placeholder="Search trace ID or error…"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
-                  <select
-                    aria-label="Trace status"
-                    value={filter}
-                    onChange={(e) => setFilter(e.target.value)}
-                  >
-                    {["All", "Successful", "Failed", "Slow"].map((x) => (
-                      <option key={x}>{x}</option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label="Error category"
-                    value={errorType}
-                    onChange={(e) => setErrorType(e.target.value)}
-                  >
-                    <option>All</option>
-                    {clusters.map((c) => (
-                      <option key={c.id}>{c.name}</option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label="Sort traces"
-                    value={sort}
-                    onChange={(e) => setSort(e.target.value)}
-                  >
-                    <option value="time">Newest first</option>
-                    <option value="latency">Highest latency</option>
-                    <option value="cost">Highest cost</option>
-                  </select>
-                </div>
-                <div className="split">
-                  <Panel
-                    title={`Execution traces · ${filtered.length}`}
-                    subtitle="Filtered demonstration snapshot · load more rows below"
-                  >
-                    <div className="scroll">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>Trace / agent</th>
-                            <th>Status</th>
-                            <th>Latency</th>
-                            <th>Tokens / cost</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {filtered.slice(0, traceLimit).map((t) => (
-                            <tr
-                              key={t.id}
-                              className={trace.id === t.id ? "active-row" : ""}
-                              onClick={() => setTrace(t)}
-                            >
-                              <td>
-                                <button
-                                  className="link"
-                                  onClick={() => setTrace(t)}
-                                >
-                                  {t.id}
-                                </button>
-                                <small>{t.agent}</small>
-                                <small>{t.time}</small>
-                              </td>
-                              <td>
-                                <Badge tone={t.failed ? "red" : "green"}>
-                                  {t.failed ? "Failed" : "Success"}
-                                </Badge>
-                                <small>{t.failed ? t.category : "—"}</small>
-                              </td>
-                              <td>{t.latency}s</td>
-                              <td>
-                                {t.tokens}
-                                <small>{money(t.cost)}</small>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                      {filtered.length > traceLimit && (
-                        <button onClick={() => setTraceLimit((n) => n + 50)}>
-                          Load 50 more traces ({filtered.length - traceLimit}{" "}
-                          remaining)
-                        </button>
-                      )}
-                      {!filtered.length && (
-                        <Empty>No traces match these filters.</Empty>
-                      )}
-                    </div>
-                  </Panel>
-                  <Panel
-                    title={trace.id}
-                    subtitle={`${trace.time} · ${trace.latency}s · ${trace.tokens} tokens · ${money(trace.cost)}`}
-                  >
-                    {!filtered.some((t) => t.id === trace.id) && (
-                      <p className="notice">
-                        Pinned trace is outside the current filters. Choose a
-                        listed trace to inspect the current view.
-                      </p>
-                    )}
-                    <div className="actions">
-                      <button
-                        onClick={async () => {
-                          try {
-                            await navigator.clipboard.writeText(trace.id);
-                            setNotice("Trace ID copied");
-                          } catch {
-                            setNotice("Copy this ID: " + trace.id);
-                          }
-                        }}
+                    <div className="grid-two">
+                      <Panel
+                        title="Failure distribution"
+                        subtitle={`${clusterRows.reduce((s, c) => s + c.count, 0)} categorized failures · ${stats.failed - clusterRows.reduce((s, c) => s + c.count, 0)} other failures`}
                       >
-                        Copy ID
-                      </button>
-                      <button onClick={() => setRaw(!raw)}>
-                        View raw trace
-                      </button>
+                        {clusterRows.map((c) => (
+                          <div className="distribution" key={c.id}>
+                            <span>{c.name}</span>
+                            <meter
+                              value={c.count}
+                              max={Math.max(
+                                ...clusterRows.map((c) => c.count),
+                                1,
+                              )}
+                            />
+                            <strong>{c.count}</strong>
+                          </div>
+                        ))}
+                      </Panel>
+                      <Panel
+                        title="Recent activity"
+                        subtitle="Your trace-to-fix feedback loop"
+                      >
+                        {state.activities.slice(0, 5).map((a, i) => (
+                          <button
+                            className="activity"
+                            key={i}
+                            onClick={() =>
+                              go(
+                                a.includes("evaluation")
+                                  ? "Evaluations"
+                                  : a.includes("version")
+                                    ? "Version History"
+                                    : "Failure Analysis",
+                              )
+                            }
+                          >
+                            <span>◉</span>
+                            <div>
+                              {a}
+                              <small>Demonstration workspace</small>
+                            </div>
+                            <span>↗</span>
+                          </button>
+                        ))}
+                      </Panel>
                     </div>
-                    {raw ? (
-                      <pre>{JSON.stringify(trace, null, 2)}</pre>
-                    ) : (
-                      <>
-                        <details open>
-                          <summary>
-                            Agent execution ·{" "}
-                            {trace.failed ? "Failed" : "Complete"}
-                          </summary>
-                          {traceSteps(trace).map((item) => (
-                            <details
-                              key={item.name}
-                              open={step === item.name}
-                              className={
-                                item.status === "Failed"
-                                  ? "failed-step"
-                                  : item.context
-                                    ? "context-step"
-                                    : ""
-                              }
-                            >
-                              <summary
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  setStep(step === item.name ? "" : item.name);
-                                }}
-                              >
-                                ↳ {item.name} · {item.status}
-                                {item.context ? " · " + item.context : ""}
-                              </summary>
-                              <dl>
-                                <dt>Type</dt>
-                                <dd>{item.type}</dd>
-                                <dt>Input</dt>
-                                <dd>{item.input}</dd>
-                                <dt>Output</dt>
-                                <dd>{item.output}</dd>
-                                <dt>Error</dt>
-                                <dd>{item.error}</dd>
-                                <dt>Latency / tokens / cost</dt>
-                                <dd>
-                                  {item.latency.toFixed(2)}s / {item.tokens} /{" "}
-                                  {money(item.cost)}
-                                </dd>
-                              </dl>
-                            </details>
-                          ))}
-                        </details>
-                      </>
-                    )}
-                    {trace.failed &&
-                      clusters.some((c) => c.name === trace.category) && (
-                        <button
-                          onClick={() =>
-                            investigate(
-                              clusters.find((c) => c.name === trace.category),
-                            )
-                          }
-                        >
-                          Open related failure cluster ↗
+                    <Panel
+                      title="Recent failure clusters"
+                      subtitle="Prioritized by frequency × cumulative execution cost"
+                      action={
+                        <button onClick={() => go("Failure Analysis")}>
+                          View all failures →
                         </button>
-                      )}
-                    <small>
-                      Personal data is redacted in all demonstration trace
-                      fields.
-                    </small>
-                  </Panel>
-                </div>
-              </>
-            )}
-            {page === "Failure Analysis" && (
-              <>
-                <div className="stats panel">
-                  <span>{stats.failed} failed traces</span>
-                  <span>4 clusters</span>
-                  <span>
-                    {
-                      Object.values(workspace.works).filter((w) => !w.diagnosis)
-                        .length
-                    }{" "}
-                    undiagnosed
-                  </span>
-                  <span>
-                    {
-                      Object.values(workspace.works).filter(
-                        (w) => w.status !== "Monitoring",
-                      ).length
-                    }{" "}
-                    proposed fixes
-                  </span>
-                </div>
-                <Panel
-                  title="Failure clusters"
-                  subtitle="Ranked by frequency × cumulative cost"
-                >
-                  {clusterTable}
-                </Panel>
-                <div className="grid-two">
-                  <Panel
-                    title={cluster.name}
-                    subtitle={`${cluster.id} · ${cluster.count} occurrences · ${money(cluster.cost)} cumulative cost`}
-                  >
-                    <p>
-                      A recurring failure in {cluster.step.toLowerCase()}{" "}
-                      prevents the agent from completing customer support
-                      requests.
-                    </p>
-                    <h3>Observed trace evidence</h3>
-                    <p>
-                      {cluster.count} traces share this error category. The same
-                      execution step fails repeatedly.
-                    </p>
-                    {scope
-                      .filter((t) => t.failed && t.category === cluster.name)
-                      .slice(0, 3)
-                      .map((t) => (
-                        <button
-                          className="activity"
-                          key={t.id}
-                          onClick={() => {
-                            setTrace(t);
-                            go("Trace Explorer");
-                          }}
-                        >
-                          {t.id} · {cluster.step} · {t.latency}s ·{" "}
-                          {money(t.cost)} ↗
-                        </button>
-                      ))}
-                    {!scope.some(
-                      (t) => t.failed && t.category === cluster.name,
-                    ) && (
-                      <Empty>
-                        No representative failures in this date range. Select a
-                        wider date range.
-                      </Empty>
-                    )}
-                    <button
-                      className="primary"
-                      disabled={!cluster.count}
-                      onClick={diagnose}
-                    >
-                      Generate demo diagnosis
-                    </button>
-                  </Panel>
-                  <Panel
-                    title="AI diagnosis"
-                    subtitle="Illustrative Agnes 3.0 Pro conclusion · separate from observed evidence"
-                  >
-                    {state.diagnosis ? (
-                      <>
-                        <Badge>Confidence: 89% · illustrative</Badge>
-                        <h3>Ambiguous configuration instructions</h3>
-                        <p>
-                          The prompt and tool description omit explicit routing
-                          and output requirements. Unbounded retries amplify the
-                          initial failure.
-                        </p>
-                        <dl>
-                          <dt>Affected component</dt>
-                          <dd>{cluster.step}</dd>
-                          <dt>Recommended correction</dt>
-                          <dd>
-                            Clarify the system prompt and tool schema
-                            expectations; cap retries at two.
-                          </dd>
-                          <dt>Supporting evidence</dt>
-                          <dd>{cluster.id} · representative redacted traces</dd>
-                        </dl>
-                        <button className="primary" onClick={propose}>
-                          Propose patch →
-                        </button>
-                      </>
-                    ) : (
-                      <Empty>
-                        Generate a diagnosis to inspect the proposed correction.
-                      </Empty>
-                    )}
-                  </Panel>
-                </div>
-              </>
-            )}
-            {page === "Optimization Workspace" && (
-              <>
-                <div className="pipeline">
-                  {[
-                    "Monitoring",
-                    "Triage",
-                    "Diagnosis",
-                    "Patch Proposed",
-                    "Verification",
-                    "Awaiting Approval",
-                    "Approved",
-                    "Version Written",
-                  ].map((s) => (
-                    <span
-                      key={s}
-                      className={state.status === s ? "current" : ""}
-                    >
-                      {s}
-                    </span>
-                  ))}
-                </div>
-                <Panel
-                  title="{state.id} · Configuration correction"
-                  subtitle={`Customer Support Tool Agent · ${cluster.id} · ${state.baselineVersion} → v1.${state.versions.length + 1}`}
-                >
-                  <Badge>{state.status}</Badge>
-                  <p>
-                    Root cause: ambiguous tool routing, missing required answer
-                    fields, and excessive retries. Supporting evidence:{" "}
-                    {cluster.id}. Diagnosis confidence: 89% (illustrative).
-                  </p>
-                  <div className="actions">
-                    <button onClick={propose}>Regenerate proposal</button>
-                    <button
-                      onClick={() =>
-                        update(
-                          {
-                            draft: JSON.stringify(
-                              state.baselineConfig || baseline,
-                              null,
-                              2,
-                            ),
-                            evaluation: null,
-                          },
-                          "Draft reverted to baseline",
-                        )
                       }
                     >
-                      Revert modifications
-                    </button>
-                  </div>
-                </Panel>
-                <Panel
-                  title="Configuration diff"
-                  subtitle="System prompt · Tool description · Retry policy"
-                >
-                  <div className="diff">
-                    <div>
-                      <h3>Baseline · {state.baselineVersion}</h3>
+                      {clusterTable}
+                    </Panel>
+                  </>
+                )}
+                {page === "Agents" && (
+                  <>
+                    <Panel
+                      title="Connected agents"
+                      subtitle="1 agent in this demonstration workspace"
+                    >
+                      <div className="agent-card">
+                        <div className="agent-icon">◇</div>
+                        <div>
+                          <h2>Customer Support Tool Agent</h2>
+                          <p>
+                            Resolves customer support policies with a
+                            knowledge-base search tool.
+                          </p>
+                          <Badge>LangGraph</Badge>{" "}
+                          <Badge>Agnes · agnes-3.0-pro</Badge>
+                        </div>
+                        <div className="spacer" />
+                        <Badge tone="green">Active</Badge>
+                      </div>
+                      <div className="stats">
+                        <span>{stats.total.toLocaleString()} executions</span>
+                        <span>
+                          {stats.total - stats.failed} successful ·{" "}
+                          {stats.failed} failed
+                        </span>
+                        <span>{stats.success.toFixed(1)}% success</span>
+                        <span>{stats.latency.toFixed(2)}s average latency</span>
+                        <span>
+                          {money(stats.cost / (stats.total || 1))} average cost
+                        </span>
+                      </div>
+                      <p>
+                        Created 01 Dec 2026 · Last active 26 Dec 2026, 15:00 UTC
+                        · Configuration {state.versions.at(-1)?.id || "v1.0"}
+                      </p>
+                      <div className="actions">
+                        <button onClick={() => go("Trace Explorer")}>
+                          View traces
+                        </button>
+                        <button onClick={() => go("Failure Analysis")}>
+                          View failures
+                        </button>
+                        <button onClick={() => go("Version History")}>
+                          Optimization history
+                        </button>
+                      </div>
+                    </Panel>
+                    <Panel
+                      title="Current configuration"
+                      subtitle="Read-only inspection"
+                    >
                       <pre>
                         {JSON.stringify(
-                          state.baselineConfig || baseline,
+                          state.versions.at(-1)?.config || baseline,
                           null,
                           2,
                         )}
                       </pre>
-                    </div>
-                    <div>
-                      <h3>Proposed configuration · editable JSON</h3>
-                      <textarea
-                        aria-label="Proposed configuration"
-                        value={state.draft}
-                        onChange={(e) =>
-                          update({
-                            draft: e.target.value,
-                            evaluation: null,
-                            status: "Patch Proposed",
-                          })
-                        }
-                      />
-                    </div>
-                  </div>
-                  <ConfigDiff
-                    before={JSON.stringify(
-                      state.baselineConfig || baseline,
-                      null,
-                      2,
-                    )}
-                    after={state.draft}
-                  />
-                  <p>
-                    Change summary: add explicit policy fields, clarify
-                    knowledge-base tool use, and reduce retries from five to
-                    two.
-                  </p>
-                  <button
-                    onClick={() => {
-                      try {
-                        validateDraft(state.draft);
-                        setDraftError("");
-                        update({}, "Draft saved locally");
-                      } catch {
-                        setDraftError(
-                          "Invalid JSON. Correct the configuration before saving.",
-                        );
-                      }
-                    }}
-                  >
-                    Save draft
-                  </button>
-                  {draftError && (
-                    <p role="alert" className="error">
-                      {draftError}
-                    </p>
-                  )}
-                </Panel>
-                <div className="grid-two">
-                  <Panel
-                    title="Failing dataset"
-                    subtitle={`Source: ${cluster.id}`}
-                  >
-                    <strong>100 test cases</strong>
-                    <p>
-                      FAIL-001 through FAIL-100 · cluster-specific support
-                      requests.
-                    </p>
-                  </Panel>
-                  <Panel
-                    title="Sealed passing dataset"
-                    subtitle="Protected regression cases"
-                  >
-                    <strong>50 sealed cases</strong>
-                    <p>
-                      Expected behavior: preserve correct routing, valid
-                      arguments, required fields, and execution limits. Case
-                      contents stay sealed.
-                    </p>
-                  </Panel>
-                </div>
-                <Panel
-                  title="Replay verification"
-                  subtitle={`Seeds: ${state.settings.seeds} · Execution limit: ${state.settings.cap}`}
-                >
-                  <p>
-                    Demo replay applies transparent configuration fixtures to
-                    your baseline and edited draft. Scores are illustrative; no
-                    agent or model is executed.
-                  </p>
-                  <button
-                    className="primary"
-                    disabled={
-                      previewStatus !== "success" ||
-                      busy >= 0 ||
-                      !state.diagnosis
-                    }
-                    onClick={evaluate}
-                  >
-                    {busy >= 0
-                      ? "Running demonstration…"
-                      : "Start demo replay evaluation"}
-                  </button>
-                  {busy >= 0 && (
-                    <ol>
-                      {stages.map((s, i) => (
-                        <li key={s}>
-                          {i < busy ? "✓" : i === busy ? "◉" : "○"} {s}
-                        </li>
-                      ))}
-                    </ol>
-                  )}
-                </Panel>
-              </>
-            )}
-            {page === "Evaluations" && (
-              <Panel
-                title="Evaluation archive"
-                subtitle="Reports retain their original configuration and review evidence"
-              >
-                <select
-                  aria-label="Select evaluation report"
-                  value={state.evaluation?.id || ""}
-                  onChange={(e) => setViewedReport(e.target.value)}
-                >
-                  <option value="">Current cluster report</option>
-                  {workspace.evaluations.map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {e.id} · {e.optimizationId} · {e.clusterId}
-                    </option>
-                  ))}
-                </select>
-              </Panel>
-            )}
-            {page === "Evaluations" &&
-              (!state.evaluation ? (
-                <Panel title="No current evaluation">
-                  <Empty>
-                    Run a replay from the Optimization Workspace to compare the
-                    proposed configuration.
-                  </Empty>
-                  <button onClick={() => go("Optimization Workspace")}>
-                    Open workspace →
-                  </button>
-                </Panel>
-              ) : (
-                <>
-                  <Panel
-                    title="{state.evaluation.id} · Replay comparison"
-                    subtitle={`Baseline ${state.evaluation.baselineVersion} · ${state.evaluation.optimizationId} · 150 test cases · ${state.evaluation.seeds.length} seeds`}
-                  >
-                    <Badge tone="green">Demonstration completed</Badge>
-                    <div className="stats">
-                      <span>
-                        Failing pass rate +
-                        {(
-                          state.evaluation.stats.patched.mean -
-                          state.evaluation.stats.baseline.mean
-                        ).toFixed(1)}{" "}
-                        pp
-                      </span>
-                      <span>
-                        Sealed passing:{" "}
-                        {state.evaluation.gates.noRegression
-                          ? "no regression"
-                          : "regression detected"}
-                      </span>
-                      <span>
-                        Redaction:{" "}
-                        {state.evaluation.gates.redaction ? "passed" : "failed"}{" "}
-                        (illustrative)
-                      </span>
-                    </div>
-                  </Panel>
-                  <Panel
-                    title="Failing dataset"
-                    subtitle="Illustrative measurements; not evidence from a live run"
-                  >
-                    {comparison(state.evaluation.failing)}
-                  </Panel>
-                  <Panel
-                    title="Sealed passing dataset"
-                    subtitle="Reported independently from failing cases"
-                  >
-                    {comparison(state.evaluation.passing)}
-                  </Panel>
-                  <Panel
-                    title="Multi-seed comparison"
-                    subtitle="Seed-specific illustrative results · population standard deviation"
-                  >
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>Seed</th>
-                          <th>Baseline</th>
-                          <th>Patched</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {state.evaluation.perSeed.map((s) => (
-                          <tr key={s.seed}>
-                            <td>{s.seed}</td>
-                            <td>{s.baseline}%</td>
-                            <td>{s.patched}%</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    {Object.entries(state.evaluation.stats).map(([name, s]) => (
-                      <p key={name}>
-                        {name}: mean {s.mean.toFixed(2)}% · std{" "}
-                        {s.std.toFixed(2)} · min {s.min}% · max {s.max}%
+                      <p>
+                        Tool definitions: search_knowledge_base(query: string) →
+                        policy text
                       </p>
-                    ))}
-                  </Panel>
-                  <div className="grid-two">
+                      <div className="distribution">
+                        <span>Knowledge base tool usage</span>
+                        <meter value="88" max="100" />
+                        88%
+                      </div>
+                    </Panel>
+                    <Panel title="Configuration history">
+                      <p>v1.0 · 01 Dec 2026 · Initial baseline · Approved</p>
+                      {state.versions.map((v) => (
+                        <p key={v.id}>
+                          {v.id} · {v.time} ·{" "}
+                          {v.comment || "Verified configuration correction"} ·
+                          Approved
+                        </p>
+                      ))}
+                    </Panel>
+                  </>
+                )}
+                {page === "Trace Explorer" && (
+                  <>
+                    <div className="filters">
+                      <input
+                        aria-label="Search traces"
+                        placeholder="Search trace ID or error…"
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                      />
+                      <select
+                        aria-label="Trace status"
+                        value={filter}
+                        onChange={(e) => setFilter(e.target.value)}
+                      >
+                        {["All", "Successful", "Failed", "Slow"].map((x) => (
+                          <option key={x}>{x}</option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label="Error category"
+                        value={errorType}
+                        onChange={(e) => setErrorType(e.target.value)}
+                      >
+                        <option>All</option>
+                        {clusters.map((c) => (
+                          <option key={c.id}>{c.name}</option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label="Sort traces"
+                        value={sort}
+                        onChange={(e) => setSort(e.target.value)}
+                      >
+                        <option value="time">Newest first</option>
+                        <option value="latency">Highest latency</option>
+                        <option value="cost">Highest cost</option>
+                      </select>
+                    </div>
+                    <div className="split">
+                      <Panel
+                        title={`Execution traces · ${filtered.length}`}
+                        subtitle="Filtered demonstration snapshot · load more rows below"
+                      >
+                        <div className="scroll">
+                          <table>
+                            <thead>
+                              <tr>
+                                <th>Trace / agent</th>
+                                <th>Status</th>
+                                <th>Latency</th>
+                                <th>Tokens / cost</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {filtered.slice(0, traceLimit).map((t) => (
+                                <tr
+                                  key={t.id}
+                                  className={
+                                    trace.id === t.id ? "active-row" : ""
+                                  }
+                                  onClick={() => setTrace(t)}
+                                >
+                                  <td>
+                                    <button
+                                      className="link"
+                                      onClick={() => setTrace(t)}
+                                    >
+                                      {t.id}
+                                    </button>
+                                    <small>{t.agent}</small>
+                                    <small>{t.time}</small>
+                                  </td>
+                                  <td>
+                                    <Badge tone={t.failed ? "red" : "green"}>
+                                      {t.failed ? "Failed" : "Success"}
+                                    </Badge>
+                                    <small>{t.failed ? t.category : "—"}</small>
+                                  </td>
+                                  <td>{t.latency}s</td>
+                                  <td>
+                                    {t.tokens}
+                                    <small>{money(t.cost)}</small>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                          {filtered.length > traceLimit && (
+                            <button
+                              onClick={() => setTraceLimit((n) => n + 50)}
+                            >
+                              Load 50 more traces (
+                              {filtered.length - traceLimit} remaining)
+                            </button>
+                          )}
+                          {!filtered.length && (
+                            <Empty>No traces match these filters.</Empty>
+                          )}
+                        </div>
+                      </Panel>
+                      <Panel
+                        title={trace.id}
+                        subtitle={`${trace.time} · ${trace.latency}s · ${trace.tokens} tokens · ${money(trace.cost)}`}
+                      >
+                        {!filtered.some((t) => t.id === trace.id) && (
+                          <p className="notice">
+                            Pinned trace is outside the current filters. Choose
+                            a listed trace to inspect the current view.
+                          </p>
+                        )}
+                        <div className="actions">
+                          <button
+                            onClick={async () => {
+                              try {
+                                await navigator.clipboard.writeText(trace.id);
+                                setNotice("Trace ID copied");
+                              } catch {
+                                setNotice("Copy this ID: " + trace.id);
+                              }
+                            }}
+                          >
+                            Copy ID
+                          </button>
+                          <button onClick={() => setRaw(!raw)}>
+                            View raw trace
+                          </button>
+                        </div>
+                        {raw ? (
+                          <pre>{JSON.stringify(trace, null, 2)}</pre>
+                        ) : (
+                          <>
+                            <details open>
+                              <summary>
+                                Agent execution ·{" "}
+                                {trace.failed ? "Failed" : "Complete"}
+                              </summary>
+                              {traceSteps(trace).map((item) => (
+                                <details
+                                  key={item.name}
+                                  open={step === item.name}
+                                  className={
+                                    item.status === "Failed"
+                                      ? "failed-step"
+                                      : item.context
+                                        ? "context-step"
+                                        : ""
+                                  }
+                                >
+                                  <summary
+                                    onClick={(e) => {
+                                      e.preventDefault();
+                                      setStep(
+                                        step === item.name ? "" : item.name,
+                                      );
+                                    }}
+                                  >
+                                    ↳ {item.name} · {item.status}
+                                    {item.context ? " · " + item.context : ""}
+                                  </summary>
+                                  <dl>
+                                    <dt>Type</dt>
+                                    <dd>{item.type}</dd>
+                                    <dt>Input</dt>
+                                    <dd>{item.input}</dd>
+                                    <dt>Output</dt>
+                                    <dd>{item.output}</dd>
+                                    <dt>Error</dt>
+                                    <dd>{item.error}</dd>
+                                    <dt>Latency / tokens / cost</dt>
+                                    <dd>
+                                      {item.latency.toFixed(2)}s / {item.tokens}{" "}
+                                      / {money(item.cost)}
+                                    </dd>
+                                  </dl>
+                                </details>
+                              ))}
+                            </details>
+                          </>
+                        )}
+                        {trace.failed &&
+                          clusters.some((c) => c.name === trace.category) && (
+                            <button
+                              onClick={() =>
+                                investigate(
+                                  clusters.find(
+                                    (c) => c.name === trace.category,
+                                  ),
+                                )
+                              }
+                            >
+                              Open related failure cluster ↗
+                            </button>
+                          )}
+                        <small>
+                          Personal data is redacted in all demonstration trace
+                          fields.
+                        </small>
+                      </Panel>
+                    </div>
+                  </>
+                )}
+                {page === "Failure Analysis" && (
+                  <>
+                    <div className="stats panel">
+                      <span>{stats.failed} failed traces</span>
+                      <span>4 clusters</span>
+                      <span>
+                        {
+                          Object.values(workspace.works).filter(
+                            (w) => !w.diagnosis,
+                          ).length
+                        }{" "}
+                        undiagnosed
+                      </span>
+                      <span>
+                        {
+                          Object.values(workspace.works).filter(
+                            (w) => w.status !== "Monitoring",
+                          ).length
+                        }{" "}
+                        proposed fixes
+                      </span>
+                    </div>
                     <Panel
-                      title="Deterministic checks"
-                      subtitle="Illustrative counts · 100 failing cases per seed · aggregate counts"
+                      title="Failure clusters"
+                      subtitle="Ranked by frequency × cumulative cost"
+                    >
+                      {clusterTable}
+                    </Panel>
+                    <div className="grid-two">
+                      <Panel
+                        title={cluster.name}
+                        subtitle={`${cluster.id} · ${cluster.count} occurrences · ${money(cluster.cost)} cumulative cost`}
+                      >
+                        <p>
+                          A recurring failure in {cluster.step.toLowerCase()}{" "}
+                          prevents the agent from completing customer support
+                          requests.
+                        </p>
+                        <h3>Observed trace evidence</h3>
+                        <p>
+                          {cluster.count} traces share this error category. The
+                          same execution step fails repeatedly.
+                        </p>
+                        {scope
+                          .filter(
+                            (t) => t.failed && t.category === cluster.name,
+                          )
+                          .slice(0, 3)
+                          .map((t) => (
+                            <button
+                              className="activity"
+                              key={t.id}
+                              onClick={() => {
+                                setTrace(t);
+                                go("Trace Explorer");
+                              }}
+                            >
+                              {t.id} · {cluster.step} · {t.latency}s ·{" "}
+                              {money(t.cost)} ↗
+                            </button>
+                          ))}
+                        {!scope.some(
+                          (t) => t.failed && t.category === cluster.name,
+                        ) && (
+                          <Empty>
+                            No representative failures in this date range.
+                            Select a wider date range.
+                          </Empty>
+                        )}
+                        <button
+                          className="primary"
+                          disabled={!cluster.count}
+                          onClick={diagnose}
+                        >
+                          Generate demo diagnosis
+                        </button>
+                      </Panel>
+                      <Panel
+                        title="AI diagnosis"
+                        subtitle="Illustrative Agnes 3.0 Pro conclusion · separate from observed evidence"
+                      >
+                        {state.diagnosis ? (
+                          <>
+                            <Badge>Confidence: 89% · illustrative</Badge>
+                            <h3>Ambiguous configuration instructions</h3>
+                            <p>
+                              The prompt and tool description omit explicit
+                              routing and output requirements. Unbounded retries
+                              amplify the initial failure.
+                            </p>
+                            <dl>
+                              <dt>Affected component</dt>
+                              <dd>{cluster.step}</dd>
+                              <dt>Recommended correction</dt>
+                              <dd>
+                                Clarify the system prompt and tool schema
+                                expectations; cap retries at two.
+                              </dd>
+                              <dt>Supporting evidence</dt>
+                              <dd>
+                                {cluster.id} · representative redacted traces
+                              </dd>
+                            </dl>
+                            <button className="primary" onClick={propose}>
+                              Propose patch →
+                            </button>
+                          </>
+                        ) : (
+                          <Empty>
+                            Generate a diagnosis to inspect the proposed
+                            correction.
+                          </Empty>
+                        )}
+                      </Panel>
+                    </div>
+                  </>
+                )}
+                {page === "Optimization Workspace" && (
+                  <>
+                    <div className="pipeline">
+                      {[
+                        "Monitoring",
+                        "Triage",
+                        "Diagnosis",
+                        "Patch Proposed",
+                        "Verification",
+                        "Awaiting Approval",
+                        "Approved",
+                        "Version Written",
+                      ].map((s) => (
+                        <span
+                          key={s}
+                          className={state.status === s ? "current" : ""}
+                        >
+                          {s}
+                        </span>
+                      ))}
+                    </div>
+                    <Panel
+                      title="{state.id} · Configuration correction"
+                      subtitle={`Customer Support Tool Agent · ${cluster.id} · ${state.baselineVersion} → v1.${state.versions.length + 1}`}
+                    >
+                      <Badge>{state.status}</Badge>
+                      <p>
+                        Root cause: ambiguous tool routing, missing required
+                        answer fields, and excessive retries. Supporting
+                        evidence: {cluster.id}. Diagnosis confidence: 89%
+                        (illustrative).
+                      </p>
+                      <div className="actions">
+                        <button onClick={propose}>Regenerate proposal</button>
+                        <button
+                          onClick={() =>
+                            update(
+                              {
+                                draft: JSON.stringify(
+                                  state.baselineConfig || baseline,
+                                  null,
+                                  2,
+                                ),
+                                evaluation: null,
+                              },
+                              "Draft reverted to baseline",
+                            )
+                          }
+                        >
+                          Revert modifications
+                        </button>
+                      </div>
+                    </Panel>
+                    <Panel
+                      title="Configuration diff"
+                      subtitle="System prompt · Tool description · Retry policy"
+                    >
+                      <div className="diff">
+                        <div>
+                          <h3>Baseline · {state.baselineVersion}</h3>
+                          <pre>
+                            {JSON.stringify(
+                              state.baselineConfig || baseline,
+                              null,
+                              2,
+                            )}
+                          </pre>
+                        </div>
+                        <div>
+                          <h3>Proposed configuration · editable JSON</h3>
+                          <textarea
+                            aria-label="Proposed configuration"
+                            value={state.draft}
+                            onChange={(e) =>
+                              update({
+                                draft: e.target.value,
+                                evaluation: null,
+                                status: "Patch Proposed",
+                              })
+                            }
+                          />
+                        </div>
+                      </div>
+                      <ConfigDiff
+                        before={JSON.stringify(
+                          state.baselineConfig || baseline,
+                          null,
+                          2,
+                        )}
+                        after={state.draft}
+                      />
+                      <p>
+                        Change summary: add explicit policy fields, clarify
+                        knowledge-base tool use, and reduce retries from five to
+                        two.
+                      </p>
+                      <button
+                        onClick={() => {
+                          try {
+                            validateDraft(state.draft);
+                            setDraftError("");
+                            update({}, "Draft saved locally");
+                          } catch {
+                            setDraftError(
+                              "Invalid JSON. Correct the configuration before saving.",
+                            );
+                          }
+                        }}
+                      >
+                        Save draft
+                      </button>
+                      {draftError && (
+                        <p role="alert" className="error">
+                          {draftError}
+                        </p>
+                      )}
+                    </Panel>
+                    <div className="grid-two">
+                      <Panel
+                        title="Failing dataset"
+                        subtitle={`Source: ${cluster.id}`}
+                      >
+                        <strong>100 test cases</strong>
+                        <p>
+                          FAIL-001 through FAIL-100 · cluster-specific support
+                          requests.
+                        </p>
+                      </Panel>
+                      <Panel
+                        title="Sealed passing dataset"
+                        subtitle="Protected regression cases"
+                      >
+                        <strong>50 sealed cases</strong>
+                        <p>
+                          Expected behavior: preserve correct routing, valid
+                          arguments, required fields, and execution limits. Case
+                          contents stay sealed.
+                        </p>
+                      </Panel>
+                    </div>
+                    <Panel
+                      title="Replay verification"
+                      subtitle={`Seeds: ${state.settings.seeds} · Execution limit: ${state.settings.cap}`}
+                    >
+                      <p>
+                        Demo replay applies transparent configuration fixtures
+                        to your baseline and edited draft. Scores are
+                        illustrative; no agent or model is executed.
+                      </p>
+                      <button
+                        className="primary"
+                        disabled={
+                          previewStatus !== "success" ||
+                          busy >= 0 ||
+                          !state.diagnosis
+                        }
+                        onClick={evaluate}
+                      >
+                        {busy >= 0
+                          ? "Running demonstration…"
+                          : "Start demo replay evaluation"}
+                      </button>
+                      {busy >= 0 && (
+                        <ol>
+                          {stages.map((s, i) => (
+                            <li key={s}>
+                              {i < busy ? "✓" : i === busy ? "◉" : "○"} {s}
+                            </li>
+                          ))}
+                        </ol>
+                      )}
+                    </Panel>
+                  </>
+                )}
+                {page === "Evaluations" && (
+                  <Panel
+                    title="Evaluation archive"
+                    subtitle="Reports retain their original configuration and review evidence"
+                  >
+                    <select
+                      aria-label="Select evaluation report"
+                      value={state.evaluation?.id || ""}
+                      onChange={(e) => setViewedReport(e.target.value)}
+                    >
+                      <option value="">Current cluster report</option>
+                      {workspace.evaluations.map((e) => (
+                        <option key={e.id} value={e.id}>
+                          {e.id} · {e.optimizationId} · {e.clusterId}
+                        </option>
+                      ))}
+                    </select>
+                  </Panel>
+                )}
+                {page === "Evaluations" &&
+                  (!state.evaluation ? (
+                    <Panel title="No current evaluation">
+                      <Empty>
+                        Run a replay from the Optimization Workspace to compare
+                        the proposed configuration.
+                      </Empty>
+                      <button onClick={() => go("Optimization Workspace")}>
+                        Open workspace →
+                      </button>
+                    </Panel>
+                  ) : (
+                    <>
+                      <Panel
+                        title="{state.evaluation.id} · Replay comparison"
+                        subtitle={`Baseline ${state.evaluation.baselineVersion} · ${state.evaluation.optimizationId} · 150 test cases · ${state.evaluation.seeds.length} seeds`}
+                      >
+                        <Badge tone="green">Demonstration completed</Badge>
+                        <div className="stats">
+                          <span>
+                            Failing pass rate +
+                            {(
+                              state.evaluation.stats.patched.mean -
+                              state.evaluation.stats.baseline.mean
+                            ).toFixed(1)}{" "}
+                            pp
+                          </span>
+                          <span>
+                            Sealed passing:{" "}
+                            {state.evaluation.gates.noRegression
+                              ? "no regression"
+                              : "regression detected"}
+                          </span>
+                          <span>
+                            Redaction:{" "}
+                            {state.evaluation.gates.redaction
+                              ? "passed"
+                              : "failed"}{" "}
+                            (illustrative)
+                          </span>
+                        </div>
+                      </Panel>
+                      <Panel
+                        title="Failing dataset"
+                        subtitle="Illustrative measurements; not evidence from a live run"
+                      >
+                        {comparison(state.evaluation.failing)}
+                      </Panel>
+                      <Panel
+                        title="Sealed passing dataset"
+                        subtitle="Reported independently from failing cases"
+                      >
+                        {comparison(state.evaluation.passing)}
+                      </Panel>
+                      <Panel
+                        title="Multi-seed comparison"
+                        subtitle="Seed-specific illustrative results · population standard deviation"
+                      >
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>Seed</th>
+                              <th>Baseline</th>
+                              <th>Patched</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {state.evaluation.perSeed.map((s) => (
+                              <tr key={s.seed}>
+                                <td>{s.seed}</td>
+                                <td>{s.baseline}%</td>
+                                <td>{s.patched}%</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                        {Object.entries(state.evaluation.stats).map(
+                          ([name, s]) => (
+                            <p key={name}>
+                              {name}: mean {s.mean.toFixed(2)}% · std{" "}
+                              {s.std.toFixed(2)} · min {s.min}% · max {s.max}%
+                            </p>
+                          ),
+                        )}
+                      </Panel>
+                      <div className="grid-two">
+                        <Panel
+                          title="Deterministic checks"
+                          subtitle="Illustrative counts · 100 failing cases per seed · aggregate counts"
+                        >
+                          <table>
+                            <thead>
+                              <tr>
+                                <th>Check</th>
+                                <th>Baseline pass / fail</th>
+                                <th>Patched pass / fail</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {state.evaluation.checks.map((c) => (
+                                <tr key={c.name}>
+                                  <td>{c.name}</td>
+                                  <td>
+                                    {c.baseline} / {c.total - c.baseline} (
+                                    {((c.baseline / c.total) * 100).toFixed(1)}
+                                    %)
+                                  </td>
+                                  <td>
+                                    {c.patched} / {c.total - c.patched} (
+                                    {((c.patched / c.total) * 100).toFixed(1)}%)
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </Panel>
+                        <Panel
+                          title="LLM judge scores"
+                          subtitle="Secondary, illustrative scores; separate from deterministic checks"
+                        >
+                          {state.evaluation.judge ? (
+                            <>
+                              <p>Answer relevance: 4.6 / 5</p>
+                              <p>Answer completeness: 4.5 / 5</p>
+                              <p>Instruction following: 4.7 / 5</p>
+                              <Badge>No live model call performed</Badge>
+                            </>
+                          ) : (
+                            <Empty>
+                              LLM judge disabled in evaluation settings.
+                            </Empty>
+                          )}
+                        </Panel>
+                      </div>
+                      <Panel
+                        title="Evaluated configuration"
+                        subtitle={
+                          state.evaluation.optimizationId +
+                          " · " +
+                          state.evaluation.createdAt
+                        }
+                      >
+                        <ConfigDiff
+                          before={JSON.stringify(
+                            state.evaluation.baselineConfig || baseline,
+                            null,
+                            2,
+                          )}
+                          after={state.evaluation.draft}
+                        />
+                      </Panel>
+                      <Panel
+                        title="Acceptance conditions"
+                        subtitle="A human decision is required"
+                      >
+                        <p>
+                          {state.evaluation.gates.improvement ? "✓" : "✕"}{" "}
+                          Failing dataset improves
+                        </p>
+                        <p>
+                          {state.evaluation.gates.noRegression ? "✓" : "✕"}{" "}
+                          Sealed passing dataset does not regress
+                        </p>
+                        <p>
+                          {state.evaluation.gates.deterministic ? "✓" : "✕"}{" "}
+                          Deterministic checks reported
+                        </p>
+                        <p>
+                          {state.evaluation.gates.redaction ? "✓" : "✕"}{" "}
+                          Redaction checks passed
+                        </p>
+                        <p>
+                          These conditions describe the demonstration report
+                          only. If any condition fails, approval is blocked.
+                          Change the draft and run replay again.
+                        </p>
+                        <label>
+                          Reviewer
+                          <input
+                            value={reviewer}
+                            onChange={(e) => setReviewer(e.target.value)}
+                            placeholder="Your name"
+                          />
+                        </label>
+                        <label>
+                          Reviewer comment
+                          <textarea
+                            value={comment}
+                            onChange={(e) => setComment(e.target.value)}
+                            placeholder="Optional review notes"
+                          />
+                        </label>
+                        <div className="actions">
+                          <button
+                            className="primary"
+                            disabled={
+                              !eligible ||
+                              !reviewer.trim() ||
+                              state.status === "Version Written"
+                            }
+                            ref={reviewButton}
+                            onClick={() => setDialog(true)}
+                          >
+                            Approve patch
+                          </button>
+                          <button
+                            disabled={
+                              previewStatus !== "success" ||
+                              !currentReview ||
+                              !reviewer.trim()
+                            }
+                            onClick={() => decide("request_changes")}
+                          >
+                            Request changes
+                          </button>
+                          <button
+                            disabled={
+                              previewStatus !== "success" ||
+                              !currentReview ||
+                              !reviewer.trim()
+                            }
+                            onClick={() => decide("reject")}
+                          >
+                            Reject patch
+                          </button>
+                        </div>
+                      </Panel>
+                    </>
+                  ))}
+                {page === "Version History" && (
+                  <>
+                    <Panel
+                      title="Review decisions"
+                      subtitle="Includes requests for changes and rejected proposals"
+                    >
+                      {workspace.decisions.length ? (
+                        workspace.decisions.map((d) => (
+                          <p key={d.id}>
+                            {d.id} · {d.action} · {d.reviewer}
+                            <small>
+                              {d.optimizationId} · {d.evaluationId} · {d.time}
+                            </small>
+                            {d.comment}
+                          </p>
+                        ))
+                      ) : (
+                        <Empty>No review decisions yet.</Empty>
+                      )}
+                    </Panel>
+                    <Panel
+                      title="Configuration versions"
+                      subtitle="Human decisions and configuration lineage"
+                      action={
+                        <select
+                          aria-label="Sort versions"
+                          value={versionSort}
+                          onChange={(e) => setVersionSort(e.target.value)}
+                        >
+                          <option value="newest">Newest first</option>
+                          <option value="oldest">Oldest first</option>
+                          <option value="reviewer">Reviewer</option>
+                        </select>
+                      }
                     >
                       <table>
                         <thead>
                           <tr>
-                            <th>Check</th>
-                            <th>Baseline pass / fail</th>
-                            <th>Patched pass / fail</th>
+                            <th>Version</th>
+                            <th>Previous</th>
+                            <th>Change</th>
+                            <th>Review</th>
+                            <th>Write-back</th>
                           </tr>
                         </thead>
                         <tbody>
-                          {state.evaluation.checks.map((c) => (
-                            <tr key={c.name}>
-                              <td>{c.name}</td>
-                              <td>
-                                {c.baseline} / {c.total - c.baseline} (
-                                {((c.baseline / c.total) * 100).toFixed(1)}%)
-                              </td>
-                              <td>
-                                {c.patched} / {c.total - c.patched} (
-                                {((c.patched / c.total) * 100).toFixed(1)}%)
-                              </td>
-                            </tr>
-                          ))}
+                          <tr>
+                            <td>
+                              v1.0<small>01 Dec 2026</small>
+                            </td>
+                            <td>—</td>
+                            <td>Initial baseline</td>
+                            <td>Approved</td>
+                            <td>Demo baseline</td>
+                          </tr>
+                          {[...state.versions]
+                            .sort((a, b) =>
+                              versionSort === "reviewer"
+                                ? a.reviewer.localeCompare(b.reviewer)
+                                : (versionSort === "oldest" ? 1 : -1) *
+                                  a.time.localeCompare(b.time),
+                            )
+                            .map((v) => (
+                              <tr key={v.id}>
+                                <td>
+                                  {v.id}
+                                  <small>{v.time}</small>
+                                </td>
+                                <td>{v.previous}</td>
+                                <td>
+                                  Prompt, tool description, retry policy
+                                  <small>{v.comment}</small>
+                                  <button
+                                    onClick={() => {
+                                      setCluster(
+                                        clusters.find(
+                                          (c) => c.id === v.clusterId,
+                                        ),
+                                      );
+                                      go("Optimization Workspace");
+                                    }}
+                                  >
+                                    {v.optimizationId} ↗
+                                  </button>
+                                </td>
+                                <td>
+                                  {v.reviewer}
+                                  <small>
+                                    Approved · failing{" "}
+                                    {v.evaluation.failing[0][1].toFixed(1)}% /
+                                    sealed {v.evaluation.passing[0][1]}%
+                                  </small>
+                                  <button
+                                    onClick={() => {
+                                      setViewedReport(v.evaluation.id);
+                                      go("Evaluations");
+                                    }}
+                                  >
+                                    {v.evaluation.id} ↗
+                                  </button>
+                                </td>
+                                <td>
+                                  <Badge>Simulated · not sent</Badge>
+                                </td>
+                              </tr>
+                            ))}
                         </tbody>
                       </table>
-                    </Panel>
-                    <Panel
-                      title="LLM judge scores"
-                      subtitle="Secondary, illustrative scores; separate from deterministic checks"
-                    >
-                      {state.evaluation.judge ? (
-                        <>
-                          <p>Answer relevance: 4.6 / 5</p>
-                          <p>Answer completeness: 4.5 / 5</p>
-                          <p>Instruction following: 4.7 / 5</p>
-                          <Badge>No live model call performed</Badge>
-                        </>
-                      ) : (
+                      {!state.versions.length && (
                         <Empty>
-                          LLM judge disabled in evaluation settings.
+                          No approved changes yet. Complete a replay and human
+                          review to create a demo version.
                         </Empty>
                       )}
                     </Panel>
-                  </div>
-                  <Panel
-                    title="Evaluated configuration"
-                    subtitle={
-                      state.evaluation.optimizationId +
-                      " · " +
-                      state.evaluation.createdAt
-                    }
-                  >
-                    <ConfigDiff
-                      before={JSON.stringify(
-                        state.evaluation.baselineConfig || baseline,
-                        null,
-                        2,
-                      )}
-                      after={state.evaluation.draft}
-                    />
-                  </Panel>
-                  <Panel
-                    title="Acceptance conditions"
-                    subtitle="A human decision is required"
-                  >
-                    <p>
-                      {state.evaluation.gates.improvement ? "✓" : "✕"} Failing
-                      dataset improves
-                    </p>
-                    <p>
-                      {state.evaluation.gates.noRegression ? "✓" : "✕"} Sealed
-                      passing dataset does not regress
-                    </p>
-                    <p>
-                      {state.evaluation.gates.deterministic ? "✓" : "✕"}{" "}
-                      Deterministic checks reported
-                    </p>
-                    <p>
-                      {state.evaluation.gates.redaction ? "✓" : "✕"} Redaction
-                      checks passed
-                    </p>
-                    <p>
-                      These conditions describe the demonstration report only.
-                      If any condition fails, approval is blocked. Change the
-                      draft and run replay again.
-                    </p>
-                    <label>
-                      Reviewer
-                      <input
-                        value={reviewer}
-                        onChange={(e) => setReviewer(e.target.value)}
-                        placeholder="Your name"
-                      />
-                    </label>
-                    <label>
-                      Reviewer comment
-                      <textarea
-                        value={comment}
-                        onChange={(e) => setComment(e.target.value)}
-                        placeholder="Optional review notes"
-                      />
-                    </label>
-                    <div className="actions">
-                      <button
-                        className="primary"
-                        disabled={
-                          !eligible ||
-                          !reviewer.trim() ||
-                          state.status === "Version Written"
-                        }
-                        ref={reviewButton}
-                        onClick={() => setDialog(true)}
-                      >
-                        Approve patch
-                      </button>
-                      <button
-                        disabled={
-                          previewStatus !== "success" ||
-                          !currentReview ||
-                          !reviewer.trim()
-                        }
-                        onClick={() => decide("request_changes")}
-                      >
-                        Request changes
-                      </button>
-                      <button
-                        disabled={
-                          previewStatus !== "success" ||
-                          !currentReview ||
-                          !reviewer.trim()
-                        }
-                        onClick={() => decide("reject")}
-                      >
-                        Reject patch
-                      </button>
-                    </div>
-                  </Panel>
-                </>
-              ))}
-            {page === "Version History" && (
-              <>
-                <Panel
-                  title="Review decisions"
-                  subtitle="Includes requests for changes and rejected proposals"
-                >
-                  {workspace.decisions.length ? (
-                    workspace.decisions.map((d) => (
-                      <p key={d.id}>
-                        {d.id} · {d.action} · {d.reviewer}
-                        <small>
-                          {d.optimizationId} · {d.evaluationId} · {d.time}
-                        </small>
-                        {d.comment}
-                      </p>
-                    ))
-                  ) : (
-                    <Empty>No review decisions yet.</Empty>
-                  )}
-                </Panel>
-                <Panel
-                  title="Configuration versions"
-                  subtitle="Human decisions and configuration lineage"
-                  action={
-                    <select
-                      aria-label="Sort versions"
-                      value={versionSort}
-                      onChange={(e) => setVersionSort(e.target.value)}
-                    >
-                      <option value="newest">Newest first</option>
-                      <option value="oldest">Oldest first</option>
-                      <option value="reviewer">Reviewer</option>
-                    </select>
-                  }
-                >
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Version</th>
-                        <th>Previous</th>
-                        <th>Change</th>
-                        <th>Review</th>
-                        <th>Write-back</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td>
-                          v1.0<small>01 Dec 2026</small>
-                        </td>
-                        <td>—</td>
-                        <td>Initial baseline</td>
-                        <td>Approved</td>
-                        <td>Demo baseline</td>
-                      </tr>
-                      {[...state.versions]
-                        .sort((a, b) =>
-                          versionSort === "reviewer"
-                            ? a.reviewer.localeCompare(b.reviewer)
-                            : (versionSort === "oldest" ? 1 : -1) *
-                              a.time.localeCompare(b.time),
-                        )
-                        .map((v) => (
-                          <tr key={v.id}>
-                            <td>
-                              {v.id}
-                              <small>{v.time}</small>
-                            </td>
-                            <td>{v.previous}</td>
-                            <td>
-                              Prompt, tool description, retry policy
-                              <small>{v.comment}</small>
-                              <button
-                                onClick={() => {
-                                  setCluster(
-                                    clusters.find((c) => c.id === v.clusterId),
-                                  );
-                                  go("Optimization Workspace");
-                                }}
-                              >
-                                {v.optimizationId} ↗
-                              </button>
-                            </td>
-                            <td>
-                              {v.reviewer}
-                              <small>
-                                Approved · failing{" "}
-                                {v.evaluation.failing[0][1].toFixed(1)}% /
-                                sealed {v.evaluation.passing[0][1]}%
-                              </small>
-                              <button
-                                onClick={() => {
-                                  setViewedReport(v.evaluation.id);
-                                  go("Evaluations");
-                                }}
-                              >
-                                {v.evaluation.id} ↗
-                              </button>
-                            </td>
-                            <td>
-                              <Badge>Simulated · not sent</Badge>
-                            </td>
-                          </tr>
+                    {state.versions.length > 0 && (
+                      <Panel title="Compare configuration versions">
+                        <div className="actions">
+                          <select
+                            aria-label="Compare from version"
+                            value={fromVersion}
+                            onChange={(e) => setFromVersion(e.target.value)}
+                          >
+                            {[{ id: "v1.0" }, ...state.versions].map((v) => (
+                              <option key={v.id}>{v.id}</option>
+                            ))}
+                          </select>
+                          <select
+                            aria-label="Compare to version"
+                            value={toVersion || state.versions.at(-1).id}
+                            onChange={(e) => setToVersion(e.target.value)}
+                          >
+                            {[{ id: "v1.0" }, ...state.versions].map((v) => (
+                              <option key={v.id}>{v.id}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <ConfigDiff
+                          before={JSON.stringify(
+                            state.versions.find((v) => v.id === fromVersion)
+                              ?.config || baseline,
+                            null,
+                            2,
+                          )}
+                          after={JSON.stringify(
+                            state.versions.find(
+                              (v) =>
+                                v.id ===
+                                (toVersion || state.versions.at(-1).id),
+                            )?.config || baseline,
+                            null,
+                            2,
+                          )}
+                        />
+                        <h3>Playbook</h3>
+                        {state.playbook.map((rule) => (
+                          <p key={rule.id}>
+                            {rule.id} · {rule.text}
+                            <small>
+                              {rule.versionId} · {rule.evaluationId} ·{" "}
+                              {rule.clusterId}
+                            </small>
+                          </p>
                         ))}
-                    </tbody>
-                  </table>
-                  {!state.versions.length && (
-                    <Empty>
-                      No approved changes yet. Complete a replay and human
-                      review to create a demo version.
-                    </Empty>
-                  )}
-                </Panel>
-                {state.versions.length > 0 && (
-                  <Panel title="Compare configuration versions">
-                    <div className="actions">
-                      <select
-                        aria-label="Compare from version"
-                        value={fromVersion}
-                        onChange={(e) => setFromVersion(e.target.value)}
-                      >
-                        {[{ id: "v1.0" }, ...state.versions].map((v) => (
-                          <option key={v.id}>{v.id}</option>
-                        ))}
-                      </select>
-                      <select
-                        aria-label="Compare to version"
-                        value={toVersion || state.versions.at(-1).id}
-                        onChange={(e) => setToVersion(e.target.value)}
-                      >
-                        {[{ id: "v1.0" }, ...state.versions].map((v) => (
-                          <option key={v.id}>{v.id}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <ConfigDiff
-                      before={JSON.stringify(
-                        state.versions.find((v) => v.id === fromVersion)
-                          ?.config || baseline,
-                        null,
-                        2,
-                      )}
-                      after={JSON.stringify(
-                        state.versions.find(
-                          (v) =>
-                            v.id === (toVersion || state.versions.at(-1).id),
-                        )?.config || baseline,
-                        null,
-                        2,
-                      )}
-                    />
-                    <h3>Playbook</h3>
-                    {state.playbook.map((rule) => (
-                      <p key={rule.id}>
-                        {rule.id} · {rule.text}
-                        <small>
-                          {rule.versionId} · {rule.evaluationId} ·{" "}
-                          {rule.clusterId}
-                        </small>
-                      </p>
-                    ))}
-                  </Panel>
+                      </Panel>
+                    )}
+                  </>
                 )}
-              </>
-            )}
-            {page === "Integrations" && (
-              <div className="grid-two">
-                {["Langfuse", "LangSmith / Traceport"].map((name, i) => (
-                  <Panel
-                    key={name}
-                    title={name}
-                    subtitle={
-                      i
-                        ? "Optional integration · unavailable in this prototype"
-                        : "Trace ingestion, retrieval, prompt versions, evaluation scores"
-                    }
-                  >
-                    <Badge tone={state.integration && !i ? "green" : ""}>
-                      {i
-                        ? "Unavailable"
-                        : state.integration
-                          ? "Demo connection configured"
-                          : "Disconnected"}
-                    </Badge>
-                    <p>
-                      {i
-                        ? "Trace retrieval, execution inspection, external references. This integration is not required."
-                        : "No credentials are collected by the prototype. Configure the Layer B backend for live Langfuse access."}
-                    </p>
-                    <p>
-                      Last synchronization:{" "}
-                      {state.integration && !i
-                        ? "simulated snapshot · 26 Dec 2026"
-                        : "Never"}
-                    </p>
-                    <div className="actions">
-                      <button
-                        disabled={!!i}
-                        onClick={() =>
-                          update(
-                            { integration: !state.integration },
-                            state.integration
-                              ? "Demo integration disconnected"
-                              : "Demo integration connected",
-                          )
+                {page === "Integrations" && (
+                  <div className="grid-two">
+                    {["Langfuse", "LangSmith / Traceport"].map((name, i) => (
+                      <Panel
+                        key={name}
+                        title={name}
+                        subtitle={
+                          i
+                            ? "Optional integration · unavailable in this prototype"
+                            : "Trace ingestion, retrieval, prompt versions, evaluation scores"
                         }
                       >
-                        {state.integration && !i
-                          ? "Disconnect"
-                          : "Connect demo"}
-                      </button>
-                      <button
-                        disabled={!!i}
-                        onClick={() =>
-                          setNotice(
-                            state.integration
-                              ? "Demo connection test passed. No external request was sent."
-                              : "Configure the demo connection first.",
-                          )
-                        }
-                      >
-                        Test connection
-                      </button>
+                        <Badge tone={state.integration && !i ? "green" : ""}>
+                          {i
+                            ? "Unavailable"
+                            : state.integration
+                              ? "Demo connection configured"
+                              : "Disconnected"}
+                        </Badge>
+                        <p>
+                          {i
+                            ? "Trace retrieval, execution inspection, external references. This integration is not required."
+                            : "No credentials are collected by the prototype. Configure the Layer B backend for live Langfuse access."}
+                        </p>
+                        <p>
+                          Last synchronization:{" "}
+                          {state.integration && !i
+                            ? "simulated snapshot · 26 Dec 2026"
+                            : "Never"}
+                        </p>
+                        <div className="actions">
+                          <button
+                            disabled={!!i}
+                            onClick={() =>
+                              update(
+                                { integration: !state.integration },
+                                state.integration
+                                  ? "Demo integration disconnected"
+                                  : "Demo integration connected",
+                              )
+                            }
+                          >
+                            {state.integration && !i
+                              ? "Disconnect"
+                              : "Connect demo"}
+                          </button>
+                          <button
+                            disabled={!!i}
+                            onClick={() =>
+                              setNotice(
+                                state.integration
+                                  ? "Demo connection test passed. No external request was sent."
+                                  : "Configure the demo connection first.",
+                              )
+                            }
+                          >
+                            Test connection
+                          </button>
+                        </div>
+                      </Panel>
+                    ))}
+                  </div>
+                )}
+                {page === "Settings" && (
+                  <>
+                    <Panel title="Evaluation settings">
+                      <label>
+                        Replay seeds (comma separated)
+                        <input
+                          value={state.settings.seeds}
+                          onChange={(e) =>
+                            update({
+                              settings: {
+                                ...state.settings,
+                                seeds: e.target.value,
+                              },
+                            })
+                          }
+                        />
+                      </label>
+                      <label>
+                        Maximum execution steps
+                        <input
+                          type="number"
+                          min="1"
+                          max="100"
+                          value={state.settings.cap}
+                          onChange={(e) =>
+                            update({
+                              settings: {
+                                ...state.settings,
+                                cap: Number(e.target.value),
+                              },
+                            })
+                          }
+                        />
+                      </label>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={state.settings.judge}
+                          onChange={(e) =>
+                            update({
+                              settings: {
+                                ...state.settings,
+                                judge: e.target.checked,
+                              },
+                            })
+                          }
+                        />{" "}
+                        Include secondary LLM judge
+                      </label>
+                      <p>
+                        Dataset: 100 failing / 50 sealed passing cases.
+                        Deterministic checks are always required.
+                      </p>
+                    </Panel>
+                    <div className="grid-two">
+                      <Panel title="Privacy & redaction">
+                        <Badge tone="green">Enabled · demonstration</Badge>
+                        <p>
+                          Personal identifiers, tokens, and credentials are
+                          redacted. Sensitive fields: email, phone, API keys,
+                          authorization.
+                        </p>
+                        <button
+                          onClick={() =>
+                            setNotice(
+                              "Demo redaction test: email [REDACTED] · token [REDACTED] · passed",
+                            )
+                          }
+                        >
+                          Run demo redaction test
+                        </button>
+                      </Panel>
+                      <Panel title="Approval settings">
+                        <p>Human approval: required</p>
+                        <p>Version write-back: simulated only</p>
+                        <p>Evaluation and redaction gates: required</p>
+                      </Panel>
                     </div>
-                  </Panel>
-                ))}
-              </div>
-            )}
-            {page === "Settings" && (
-              <>
-                <Panel title="Evaluation settings">
-                  <label>
-                    Replay seeds (comma separated)
-                    <input
-                      value={state.settings.seeds}
-                      onChange={(e) =>
-                        update({
-                          settings: {
-                            ...state.settings,
-                            seeds: e.target.value,
-                          },
-                        })
-                      }
-                    />
-                  </label>
-                  <label>
-                    Maximum execution steps
-                    <input
-                      type="number"
-                      min="1"
-                      max="100"
-                      value={state.settings.cap}
-                      onChange={(e) =>
-                        update({
-                          settings: {
-                            ...state.settings,
-                            cap: Number(e.target.value),
-                          },
-                        })
-                      }
-                    />
-                  </label>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={state.settings.judge}
-                      onChange={(e) =>
-                        update({
-                          settings: {
-                            ...state.settings,
-                            judge: e.target.checked,
-                          },
-                        })
-                      }
-                    />{" "}
-                    Include secondary LLM judge
-                  </label>
-                  <p>
-                    Dataset: 100 failing / 50 sealed passing cases.
-                    Deterministic checks are always required.
-                  </p>
-                </Panel>
-                <div className="grid-two">
-                  <Panel title="Privacy & redaction">
-                    <Badge tone="green">Enabled · demonstration</Badge>
-                    <p>
-                      Personal identifiers, tokens, and credentials are
-                      redacted. Sensitive fields: email, phone, API keys,
-                      authorization.
-                    </p>
-                    <button
-                      onClick={() =>
-                        setNotice(
-                          "Demo redaction test: email [REDACTED] · token [REDACTED] · passed",
-                        )
-                      }
-                    >
-                      Run demo redaction test
-                    </button>
-                  </Panel>
-                  <Panel title="Approval settings">
-                    <p>Human approval: required</p>
-                    <p>Version write-back: simulated only</p>
-                    <p>Evaluation and redaction gates: required</p>
-                  </Panel>
-                </div>
-                <Panel title="Agent & platform information">
-                  <p>Default model: Agnes 3.0 Pro (illustrative route)</p>
-                  <p>Execution limit: {state.settings.cap} · Retry count: 2</p>
-                  <p>
-                    AGNES prototype v1.0 · Backend: demo mode · Trace ingestion:
-                    illustrative snapshot
-                  </p>
-                  <button
-                    onClick={() => {
-                      if (
-                        confirm(
-                          "Reset all local demo drafts, evaluations, and approved versions?",
-                        )
-                      ) {
-                        setLoadError("");
-                        setBusy(-1);
-                        replay.current = null;
-                        setViewedReport("");
-                        setWorkspace(createWorkspace());
-                        setNotice("Demo reset");
-                      }
-                    }}
-                  >
-                    Reset demonstration
-                  </button>
-                </Panel>
-              </>
-            )}
-          </DataState>
+                    <Panel title="Agent & platform information">
+                      <p>Default model: Agnes 3.0 Pro (illustrative route)</p>
+                      <p>
+                        Execution limit: {state.settings.cap} · Retry count: 2
+                      </p>
+                      <p>
+                        AGNES prototype v1.0 · Backend: demo mode · Trace
+                        ingestion: illustrative snapshot
+                      </p>
+                      <button
+                        onClick={() => {
+                          if (
+                            confirm(
+                              "Reset all local demo drafts, evaluations, and approved versions?",
+                            )
+                          ) {
+                            setLoadError("");
+                            setBusy(-1);
+                            replay.current = null;
+                            setViewedReport("");
+                            setWorkspace(createWorkspace());
+                            setNotice("Demo reset");
+                          }
+                        }}
+                      >
+                        Reset demonstration
+                      </button>
+                    </Panel>
+                  </>
+                )}
+              </DataState>
+            </>
+          )}
           <footer>
             AGNES <span>Trace → understand → improve</span>
-            <span>Demonstration data · stored in this browser</span>
+            <span>
+              {mode === "demo"
+                ? "Demonstration data · stored in this browser"
+                : "Layer B service · persisted records"}
+            </span>
           </footer>
         </main>
       </div>

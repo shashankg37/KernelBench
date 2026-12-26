@@ -11,13 +11,29 @@ settings, reviews, and approved versions in this browser's local storage. Follow
 Failure Analysis → Generate demo diagnosis → Propose patch → Start demo replay
 evaluation → Approve patch → Confirm demo approval to demonstrate the full loop.
 The reviewer name is required. Approval creates a local version and Playbook entry;
-it does not write to Langfuse. The supplied illustrative report is available only
-for the supplied proposal. Custom configurations require real backend evaluation.
+it does not write to Langfuse. Demo replay applies configuration fixtures to the selected baseline and draft.
+Its scores remain illustrative; the demo does not execute an agent or model.
 Use the Preview selector to inspect loading, empty, connection-error, and partial
 data states. Date ranges filter the actual illustrative snapshot. Run
 `npm run test:agnes` for the analytics and workflow model checks.
-Reset local demonstration state from Settings. Live Layer B integration remains
-separate; see `layer_B/README.md` for its API and provider configuration.
+Reset local demonstration state from Settings.
+
+For connected data, run the same-origin Layer B launcher:
+
+```powershell
+.\layer_B\.venv\Scripts\python.exe -m uvicorn layer_B.web:app --host 127.0.0.1 --port 4175
+```
+
+Open `http://127.0.0.1:4175/agnes/?source=connected`. The Data source selector
+switches between the independent demo and persisted Layer B records. Connected
+mode supports diagnosis, immutable draft edits, replay, human review, version
+comparison, and Langfuse write-back retries. No sample records are inserted into
+the connected service automatically. Register/ingest through its API or synchronize
+configured Langfuse traces. `LocalIntelligence` means deterministic local diagnosis;
+`AgnesIntelligence` uses the configured provider. Replay runs the local LangGraph
+agent; its seeded timing is synthetic. Langfuse writes occur only after an explicit
+approval when that integration is configured. See `layer_B/README.md` for provider
+settings. Model API keys and integration credentials stay in the backend process.
 
 This repository is the CLI-first backend for the Self-Improving Kernel Optimization Workbench. Agnes Harness coordinates agent work; the Python service owns the optimization ledger; generated kernels execute on a user-started Google Colab T4 worker.
 
