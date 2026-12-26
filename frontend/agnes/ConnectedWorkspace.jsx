@@ -8,6 +8,7 @@ import SeedComparison, {
 import { selectTraces, scopedClusters, sourceSearch,displayRecord } from "./connected-data";
 import { agentMetrics } from "./agent-profile";
 import { formatMetric } from "./report-data";
+import { TimelineChart, FailureChart, StatusChart } from './AnalyticsCharts';
 
 async function request(path, method = "GET", body) {
   const response = await fetch("/layer-b" + path, {
@@ -455,9 +456,13 @@ export default function ConnectedWorkspace({ page, go }) {
                 }}
               >
                 <span>{title}</span>
-                <strong>{value}</strong>
+                <strong className={typeof value==='string'&&value.startsWith('Not ')?'metric-unavailable':undefined}>{value}</strong>
               </button>
             ))}
+          </div>
+          <div className="analytics-grid">
+            <TimelineChart traces={scopedRows}/>
+            <FailureChart clusters={currentClusters} onSelect={row=>{setClusterId(row.id);go('Failure Analysis')}}/>
           </div>
           <Section title="Optimization opportunities">
             <p>
@@ -549,6 +554,7 @@ export default function ConnectedWorkspace({ page, go }) {
       )}
       {page === "Trace Explorer" && (
         <>
+          <TimelineChart traces={rows}/>
           <select
             aria-label="Connected execution status"
             value={status}
@@ -638,6 +644,7 @@ export default function ConnectedWorkspace({ page, go }) {
       )}
       {page === "Failure Analysis" && (
         <>
+          <FailureChart clusters={currentClusters} onSelect={row=>setClusterId(row.id)}/>
           <Section title="Failure clusters">
             <table>
               <thead>
@@ -735,6 +742,7 @@ export default function ConnectedWorkspace({ page, go }) {
       )}
       {page === "Optimization Workspace" && (
         <>
+          <StatusChart title="Proposal status" records={snapshot.patches.filter(p=>(agent==='all'||p.agent_id===agent)&&(!query||p.id.includes(query)))}/>
           <Section title="Configuration proposals">
             {snapshot.patches
               .filter((p) => agent === "all" || p.agent_id === agent)
@@ -925,6 +933,7 @@ export default function ConnectedWorkspace({ page, go }) {
       )}
       {page === "Version History" && (
         <>
+          <StatusChart title="Configuration version status" records={snapshot.versions.filter(v=>agent==='all'||v.agent_id===agent)}/>
           <Section title="Configuration versions">
             <table>
               <thead>

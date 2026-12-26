@@ -13,6 +13,15 @@ decisions, and Playbook entries are stored by the service and survive a reload.
 Unmeasured timing, unmetered cost, and unavailable model judge scores are labeled
 as unavailable. Run `npm run test:agnes` for the frontend model checks.
 
+All nine Layer B screens share the KernelBench layout with warm dark surfaces
+and gold accents from the supplied UI reference. Charts use persisted records:
+daily execution volume (UTC, latest 14-day window), failure concentration,
+agent outcomes and executed tool calls, proposal/version status, and replay seed
+comparisons. Hover and keyboard focus highlight tiles and chart rows; failure
+bars open their supporting investigation. Agent/date filters scope trace charts;
+status charts show stored records for the selected agent. Missing measurements
+are not plotted as zero.
+
 For connected data, run the same-origin Layer B launcher:
 
 ```powershell

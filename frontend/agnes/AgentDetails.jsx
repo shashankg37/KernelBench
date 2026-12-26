@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 import { agentMetrics, normalizedConfiguration } from "./agent-profile";
+import { BarChart } from './AnalyticsCharts';
 
 export default function AgentDetails({
   name,
@@ -76,6 +77,7 @@ export default function AgentDetails({
           </button>
           <button onClick={onHistory}>Optimization history</button>
         </div>
+        <BarChart title="Execution outcomes" rows={[{label:'Successful',value:m.successful},{label:'Failed',value:m.failed}]} note="Recorded executions in the selected date range."/>
       </section>
       <section ref={configuration} className="panel">
         <h2>Current configuration</h2>
@@ -116,14 +118,7 @@ export default function AgentDetails({
         </div>
         <h3>Tool usage distribution</h3>
         {calls ? (
-          Object.entries(m.tools).map(([name, count]) => (
-            <div className="distribution" key={name}>
-              <span>{name}</span>
-              <meter value={count} max={calls} />
-              <strong>{((count / calls) * 100).toFixed(0)}%</strong>
-              <small>{count} calls</small>
-            </div>
-          ))
+          <BarChart title="Executed tool calls" rows={Object.entries(m.tools).map(([label,value])=>({label,value}))} note="Skipped steps are excluded."/>
         ) : (
           <p>No tool calls in the selected traces.</p>
         )}

@@ -1,5 +1,23 @@
 # Updated application verification
 
+## Layer B theme and analytics follow-up
+
+Applied the shared design to all nine pages, with warm near-black/gold styling
+from the supplied UI reference. Added persisted-data execution timelines,
+failure bars with investigation links, agent outcome/tool-call charts, and
+proposal/version status charts. Replay seed comparison charts use the same theme.
+
+Frontend checks: 29 passed, including UTC grouping, missing dates, unknown
+statuses, empty datasets, and reporting records outside the chart window.
+Production build passed. Browser checks covered all nine pages at 1440×900 and
+390×844, agent/status filters, empty chart states, failure-bar navigation,
+keyboard chart readouts, chart data tables, tile hover highlighting, and an
+archived evaluation. No page-level horizontal overflow or console errors were
+observed. Tables scroll within their sections on narrow screens.
+
+The runtime still uses the isolated local test data described below; no external
+provider or GPU execution was added by this visual update.
+
 Verified the updated checkout at commit `7a7325a` using the running services on
 ports 4174 (frontend), 8765 (KernelBench API), and 4175 (Layer B).
 
