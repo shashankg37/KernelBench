@@ -17,7 +17,7 @@ export const pages = {
   runs: { url: 'workbench/runs.html', View: Runs, label: 'My runs', icon: '▤' },
   workspace: { url: 'workbench/studio.html', View: Studio, label: 'Workspace', icon: '▦', run: true },
   candidates: { url: 'workbench/candidates.html', View: Candidates, label: 'Candidates & review', icon: '◇', run: true },
-  evaluation: { url: 'workbench/evaluation.html', View: Evaluation, label: 'Evaluation & benchmarks', icon: '', run: true },
+  evaluation: { url: 'workbench/evaluation.html', View: Evaluation, label: 'Evaluation & benchmarks', icon: '▥', run: true },
   replay: { url: 'workbench/replay.html', View: Replay, label: 'Replay the evidence', icon: '↺', run: true },
   playbook: { url: 'workbench/playbook.html', View: Playbook, label: 'Playbook', icon: '▧' },
   signin: { url: 'sign-in/index.html', View: SignIn },

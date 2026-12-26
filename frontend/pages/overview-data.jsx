@@ -12,7 +12,7 @@ const matches = (run, filter) => filter === 'all' || (filter === 'verified' ? ru
   : filter === 'attention' ? attention(run) : filter === 'approved' ? !!run.approved : run.status === filter);
 
 export function OpenRun({ run }) {
-  return <a className="row-open" href={runUrl('candidates', run.run_id)} aria-label={`Open ${run.operator_id} run ${run.run_id}`}>{icon('arrow')}</a>;
+  return <a className="row-open" href={runUrl('candidates', run.run_id)} aria-label={`Open ${run.operator_id} run ${run.run_id}`}>Open</a>;
 }
 
 export function useOverview(initial, page) {

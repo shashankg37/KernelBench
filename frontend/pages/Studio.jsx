@@ -138,7 +138,7 @@ export default function Studio({ initial }) {
       <aside className={"agent-panel"} aria-label={"Optimization assistant"}>
         <div className={"agent-heading"}>
           <div>
-            <span className={"agent-spark"}>{""}</span>
+
             {" KernelBench "}
             <small>{"RUN ASSISTANT"}</small>
           </div>
@@ -152,22 +152,22 @@ export default function Studio({ initial }) {
           </div>
           <div className={"agent-steps"}>
             <div>
-              <span>{"01"}</span>
+
               <strong>{"Operator input"}</strong>
               <small id={"step-operator"}>{run ? `${run.spec.operator_id} , ${run.spec.dtype}` : "Select a run"}</small>
             </div>
             <div>
-              <span>{"02"}</span>
+
               <strong>{"Candidate generation"}</strong>
               <small id={"step-candidates"}>{candidates.length ? candidates.length + " candidate(s)" : "Awaiting candidates"}</small>
             </div>
             <div>
-              <span>{"03"}</span>
+
               <strong>{"GPU verification"}</strong>
               <small id={"step-evaluation"}>{evaluations.length ? evaluations.length + " evaluation(s)" : "Awaiting evaluation"}</small>
             </div>
             <div>
-              <span>{"04"}</span>
+
               <strong>{"Human review"}</strong>
               <small id={"step-approval"}>{approvals.length ? approvals.length + " decision(s)" : "Awaiting decision"}</small>
             </div>

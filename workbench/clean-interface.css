@@ -18,3 +18,7 @@ h1,h2,h3,h4,h1 em,h2 em,h1 i,h2 i{font-family:Inter,Arial,sans-serif!important;f
 .intro{align-self:start}.intro h2{margin-bottom:20px}.intro p{max-width:45ch}
 .secondary-action{border:1px solid var(--line,#34363e);padding:8px 12px;background:transparent;color:inherit;border-radius:3px}
 .studio-statusbar,.agent-steps>div>span:first-child{font-variant-numeric:tabular-nums}
+
+.auth button,.auth input,.auth a.button{border-radius:3px!important}.auth button.email,.auth button.primary{background:#e6e8ed!important;color:#17191e!important}.auth .provider{box-shadow:none!important;background:transparent!important}
+
+.row-open{width:auto!important;min-width:0!important;border:0!important;border-radius:0!important;padding:2px 0!important;text-decoration:underline}.machine-pill,.speedup-pill{border:0!important;border-radius:0!important;background:transparent!important}

@@ -69,3 +69,8 @@ export function sourceSearch(snapshot, query) {
     .filter((item) => item.label.toLowerCase().includes(query.toLowerCase()))
     .slice(0, 8);
 }
+export function displayRecord(value){
+ if(Array.isArray(value))return value.map(displayRecord);
+ if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([key,item])=>[key,key==='latency'?'Not measured':key==='cost'?'Not metered':key==='confidence'?'Not estimated':displayRecord(item)]));
+ return value;
+}

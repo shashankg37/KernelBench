@@ -5,7 +5,7 @@ import SeedComparison, {
   SeedStats,
   DeterministicChecks,
 } from "./SeedComparison";
-import { selectTraces, scopedClusters, sourceSearch } from "./connected-data";
+import { selectTraces, scopedClusters, sourceSearch,displayRecord } from "./connected-data";
 import { agentMetrics } from "./agent-profile";
 import { formatMetric } from "./report-data";
 
@@ -34,7 +34,7 @@ function Section({ title, children }) {
   );
 }
 function Json({ value }) {
-  return <pre>{JSON.stringify(value, null, 2)}</pre>;
+  return <pre>{JSON.stringify(displayRecord(value), null, 2)}</pre>;
 }
 function Report({ report,modelJudge=false }) {
   if (!report) return <p>No evaluation has been run for this revision.</p>;
@@ -247,7 +247,7 @@ export default function ConnectedWorkspace({ page, go }) {
     setArchive("");
     setArchivedReport(null);
     setDraft(JSON.stringify(data.modified, null, 2));
-    setDiagnosis(data.diagnosis);
+
     return data;
   }
 
@@ -262,7 +262,7 @@ export default function ConnectedWorkspace({ page, go }) {
     status,
     query,
   });
-  const currentClusters = scopedClusters(snapshot || emptySnapshot, scopedRows);
+  const currentClusters = scopedClusters(snapshot || emptySnapshot, scopedRows).sort((a,b)=>b.frequency-a.frequency||a.error_type.localeCompare(b.error_type));
   const metrics = agentMetrics(scopedRows);
   const results = snapshot ? sourceSearch(snapshot, query) : [];
   const cluster = currentClusters.find((c) => c.id === clusterId);
@@ -407,7 +407,7 @@ export default function ConnectedWorkspace({ page, go }) {
                   })
                 }
               >
-                {label} , {page} 
+                {label} , {page}
               </button>
             ))
           ) : (
@@ -474,7 +474,7 @@ export default function ConnectedWorkspace({ page, go }) {
                   go("Failure Analysis");
                 }}
               >
-                {c.error_type} , {c.frequency} failures , {c.step} 
+                {c.error_type} , {c.frequency} failures , {c.step}
               </button>
             ))}
           </Section>
@@ -593,15 +593,7 @@ export default function ConnectedWorkspace({ page, go }) {
               {selectedTrace && (
                 <>
                   <p>
-                    {selectedTrace.execution_status} ,{" "}
-                    {selectedTrace.steps
-                      .reduce((s, t) => s + t.latency, 0)
-                      .toFixed(3)}
-                    s , {selectedTrace.steps.reduce((s, t) => s + t.tokens, 0)}{" "}
-                    tokens , $
-                    {selectedTrace.steps
-                      .reduce((s, t) => s + t.cost, 0)
-                      .toFixed(4)}
+                    {selectedTrace.execution_status}, {selectedTrace.steps.reduce((s,t)=>s+t.tokens,0)} tokens. Timing is not measured and cost is not metered.
                   </p>
                   <button
                     onClick={() =>
@@ -635,7 +627,7 @@ export default function ConnectedWorkspace({ page, go }) {
                           go("Failure Analysis");
                         }}
                       >
-                        Investigate related cluster 
+                        Investigate related cluster
                       </button>
                     ))}
                 </>
@@ -646,14 +638,14 @@ export default function ConnectedWorkspace({ page, go }) {
       )}
       {page === "Failure Analysis" && (
         <>
-          <Section title="Failure clusters , ranked by impact">
+          <Section title="Failure clusters">
             <table>
               <thead>
                 <tr>
                   <th>Category</th>
                   <th>Agent / step</th>
                   <th>Occurrences</th>
-                  <th>Impact score</th>
+
                   <th />
                 </tr>
               </thead>
@@ -665,7 +657,7 @@ export default function ConnectedWorkspace({ page, go }) {
                       {c.agent_id} / {c.step}
                     </td>
                     <td>{c.frequency}</td>
-                    <td>{c.score?.toFixed(4)}</td>
+
                     <td>
                       <button
                         onClick={() => {
@@ -698,7 +690,7 @@ export default function ConnectedWorkspace({ page, go }) {
                     go("Trace Explorer");
                   }}
                 >
-                  {id} 
+                  {id}
                 </button>
               ))}
               <div className="actions">
@@ -707,10 +699,7 @@ export default function ConnectedWorkspace({ page, go }) {
                   onClick={() =>
                     run(async () =>
                       setDiagnosis(
-                        await request(
-                          "/clusters/" + cluster.id + "/diagnose",
-                          "POST",
-                        ),
+                        {...await request('/clusters/'+cluster.id+'/diagnose','POST'),clusterId:cluster.id},
                       ),
                     )
                   }
@@ -718,7 +707,7 @@ export default function ConnectedWorkspace({ page, go }) {
                   Generate diagnosis
                 </button>
               </div>
-              {diagnosis && (
+              {diagnosis && diagnosis.clusterId===cluster.id && (
                 <>
                   <h3>Diagnosis , {snapshot.health.intelligence}</h3>
                   <Json value={diagnosis} />
@@ -736,7 +725,7 @@ export default function ConnectedWorkspace({ page, go }) {
                       })
                     }
                   >
-                    Propose patch 
+                    Propose patch
                   </button>
                 </>
               )}
@@ -846,7 +835,7 @@ export default function ConnectedWorkspace({ page, go }) {
                     })
                   }
                 >
-                  Run replay 
+                  Run replay
                 </button>
               </div>
               {pendingEdit && (
@@ -987,7 +976,7 @@ export default function ConnectedWorkspace({ page, go }) {
                               })
                             }
                           >
-                            Open evaluation 
+                            Open evaluation
                           </button>
                         )}
                       </td>

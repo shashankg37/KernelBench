@@ -46,7 +46,7 @@ await Promise.all([
 const require = createRequire(new URL('../package.json', import.meta.url));
 const { renderedPages } = require(renderBundle);
 const bundle = await readFile(new URL('../workbench/react-app.js', import.meta.url));
-const version = createHash('sha256').update(bundle).update(await readFile(new URL('../workbench/enhancements.css', import.meta.url))).digest('hex').slice(0, 12);
+const version = createHash('sha256').update(bundle).update(await readFile(new URL('../workbench/enhancements.css', import.meta.url))).update(await readFile(new URL('../workbench/clean-interface.css', import.meta.url))).digest('hex').slice(0, 12);
 for (const { page, path, html } of renderedPages) {
   const file = new URL('../' + path, import.meta.url);
   const original = await readFile(file, 'utf8');

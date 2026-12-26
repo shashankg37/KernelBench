@@ -4,6 +4,7 @@ import {
   selectTraces,
   scopedClusters,
   sourceSearch,
+  displayRecord,
 } from "./connected-data.js";
 const snapshot = {
   traces: [
@@ -45,4 +46,11 @@ test("connected search resolves versions, agents and trace records", () => {
   assert.equal(sourceSearch(snapshot, "version-a")[0].page, "Version History");
   assert.equal(sourceSearch(snapshot, "a1")[0].record.agent_id, "a");
   assert.deepEqual(sourceSearch(snapshot, ""), []);
+});
+
+test('unmeasured source fields are not displayed as measured figures',()=>{
+ const record={id:'trace',latency:.3,cost:.02,diagnosis:{confidence:.95},steps:[{latency:.1}]};
+ const visible=displayRecord(record);
+ assert.equal(visible.latency,'Not measured');assert.equal(visible.cost,'Not metered');assert.equal(visible.diagnosis.confidence,'Not estimated');
+ assert.equal(visible.id,'trace');assert.equal(record.latency,.3);
 });
