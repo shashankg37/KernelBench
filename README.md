@@ -6,17 +6,12 @@ Run `npm ci` and `npm run build:agnes`, then `python server.py --port 4174`.
 Open `http://127.0.0.1:4174/agnes/` for the nine-screen agent observability
 prototype. The existing KernelBench workbench remains at `/workbench/`.
 
-The AGNES prototype uses explicitly labeled demonstration data and saves drafts,
-settings, reviews, and approved versions in this browser's local storage. Follow
-Failure Analysis → Generate demo diagnosis → Propose patch → Start demo replay
-evaluation → Approve patch → Confirm demo approval to demonstrate the full loop.
-The reviewer name is required. Approval creates a local version and Playbook entry;
-it does not write to Langfuse. Demo replay applies configuration fixtures to the selected baseline and draft.
-Its scores remain illustrative; the demo does not execute an agent or model.
-Use the Preview selector to inspect loading, empty, connection-error, and partial
-data states. Date ranges filter the actual illustrative snapshot. Run
-`npm run test:agnes` for the analytics and workflow model checks.
-Reset local demonstration state from Settings.
+The interface reads persisted Layer B records. Follow Failure Analysis → Generate
+diagnosis → Propose patch → Run replay → human review. A reviewer name and an
+explicit confirmation are required for approval. Approved versions, reviewer
+decisions, and Playbook entries are stored by the service and survive a reload.
+Unmeasured timing, unmetered cost, and unavailable model judge scores are labeled
+as unavailable. Run `npm run test:agnes` for the frontend model checks.
 
 For connected data, run the same-origin Layer B launcher:
 
@@ -24,9 +19,8 @@ For connected data, run the same-origin Layer B launcher:
 .\layer_B\.venv\Scripts\python.exe -m uvicorn layer_B.web:app --host 127.0.0.1 --port 4175
 ```
 
-Open `http://127.0.0.1:4175/agnes/?source=connected`. The Data source selector
-switches between the independent demo and persisted Layer B records. Connected
-mode supports diagnosis, immutable draft edits, replay, human review, version
+Open `http://127.0.0.1:4175/agnes/`, or `/agnes/` on port 4174 through its
+same-origin proxy. The workspace supports diagnosis, immutable draft edits, replay, human review, version
 comparison, and Langfuse write-back retries. No sample records are inserted into
 the connected service automatically. Register/ingest through its API or synchronize
 configured Langfuse traces. `LocalIntelligence` means deterministic local diagnosis;
