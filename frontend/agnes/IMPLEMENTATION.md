@@ -23,6 +23,13 @@ Source: user-provided AGNES product specification (pasted-text-1.txt).
 ## Verification evidence
 
 - `npm run build:agnes` succeeds.
+- `node --test frontend/agnes/workflow.test.js`: 7 checks pass for cluster
+  isolation, report consistency, validation, review gates, and version lineage.
+- Cluster work is isolated; evaluations and decisions are archived with IDs.
+  Versions link to their original reports and structured Playbook records.
+- Line-level configuration diffs, version selectors, sortable cluster headings,
+  storage errors, and dialog keyboard/focus handling are implemented. These UI
+  interactions still need rendered verification.
 - Browser verification was denied by the browser origin approval gate. No rendered
   appearance, click flow, reload persistence, or responsive behavior is yet verified.
 
@@ -31,20 +38,15 @@ Source: user-provided AGNES product specification (pasted-text-1.txt).
 - Complete an authorized rendered UI audit of all nine screens and the full
   failure → diagnosis → draft → replay → review → version journey.
 - Make date ranges change the actual displayed dataset instead of just the label.
-- Add sortable cluster/agent/version tables and richer agent details.
-- Scope diagnosis and patch state to the selected cluster instead of shared demo
-  state; preserve immutable optimization/evaluation IDs and historical reports.
-- Add true line-level added/removed/modified highlighting in the configuration diff.
+- Add agent/version table sorting and richer agent details.
 - Match trace step details and failure position to each error category; provide
   preceding/following context instead of the same failure step for all examples.
-- Make seed-specific illustrative values, their statistics, deterministic counts,
-  and aggregate comparisons internally consistent; validate all replay settings.
 - Add reusable loading, error, empty, success and partial states across every major
-  screen; handle storage quota or unavailable storage gracefully.
-- Improve review lifecycle gates and keyboard/focus handling for confirmation.
-- Persist a structured Playbook entry and decision history rather than derive text
-  from the existence of approved versions.
-- Select and compare arbitrary versions; link versions to immutable evaluations.
+  screen; verify the implemented storage error handling in a browser.
+- Verify implemented review gates and dialog focus handling in the rendered app.
+- Verify archived report navigation and arbitrary version comparison in the browser.
+- Support re-evaluation against an approved baseline. The current supplied demo
+  report explicitly supports v1.0 only; a second stale-baseline approval is blocked.
 - Decide and implement connected Layer B mode for real diagnosis/evaluation and
   Langfuse write-back, while preserving an independent demonstrable mock mode.
 - Test existing frontend bridge behavior after adding the `/agnes/` static route.
