@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { clusters, traces, baseline, metrics, stages } from "./data";
 import "./style.css";
 import ConfigDiff from "./ConfigDiff";
+import AgentDetails from "./AgentDetails";
 import ConnectedWorkspace from "./ConnectedWorkspace";
 import { DataState, WorkspaceBoundary } from "./WorkspaceState";
 import {
@@ -528,7 +529,7 @@ function App() {
         <div className="workspace">
           <span className="avatar">AC</span>
           <div>
-            Acme Engineering<small>Development workspace</small>
+            {mode==='demo'?'Acme Engineering':'Layer B workspace'}<small>{mode==='demo'?'Development workspace':'Connected service'}</small>
           </div>
           <span>⌄</span>
         </div>
@@ -552,7 +553,7 @@ function App() {
           <div className="workspace">
             <span className="avatar">JD</span>
             <div>
-              Jamie Davis<small>Workspace administrator</small>
+              {mode==='demo'?'Jamie Davis':'Local operator'}<small>{mode==='demo'?'Workspace administrator':'Human reviewer'}</small>
             </div>
           </div>
         </div>
@@ -913,87 +914,7 @@ function App() {
                     </Panel>
                   </>
                 )}
-                {page === "Agents" && (
-                  <>
-                    <Panel
-                      title="Connected agents"
-                      subtitle="1 agent in this demonstration workspace"
-                    >
-                      <div className="agent-card">
-                        <div className="agent-icon">◇</div>
-                        <div>
-                          <h2>Customer Support Tool Agent</h2>
-                          <p>
-                            Resolves customer support policies with a
-                            knowledge-base search tool.
-                          </p>
-                          <Badge>LangGraph</Badge>{" "}
-                          <Badge>Agnes · agnes-3.0-pro</Badge>
-                        </div>
-                        <div className="spacer" />
-                        <Badge tone="green">Active</Badge>
-                      </div>
-                      <div className="stats">
-                        <span>{stats.total.toLocaleString()} executions</span>
-                        <span>
-                          {stats.total - stats.failed} successful ·{" "}
-                          {stats.failed} failed
-                        </span>
-                        <span>{stats.success.toFixed(1)}% success</span>
-                        <span>{stats.latency.toFixed(2)}s average latency</span>
-                        <span>
-                          {money(stats.cost / (stats.total || 1))} average cost
-                        </span>
-                      </div>
-                      <p>
-                        Created 01 Dec 2026 · Last active 26 Dec 2026, 15:00 UTC
-                        · Configuration {state.versions.at(-1)?.id || "v1.0"}
-                      </p>
-                      <div className="actions">
-                        <button onClick={() => go("Trace Explorer")}>
-                          View traces
-                        </button>
-                        <button onClick={() => go("Failure Analysis")}>
-                          View failures
-                        </button>
-                        <button onClick={() => go("Version History")}>
-                          Optimization history
-                        </button>
-                      </div>
-                    </Panel>
-                    <Panel
-                      title="Current configuration"
-                      subtitle="Read-only inspection"
-                    >
-                      <pre>
-                        {JSON.stringify(
-                          state.versions.at(-1)?.config || baseline,
-                          null,
-                          2,
-                        )}
-                      </pre>
-                      <p>
-                        Tool definitions: search_knowledge_base(query: string) →
-                        policy text
-                      </p>
-                      <div className="distribution">
-                        <span>Knowledge base tool usage</span>
-                        <meter value="88" max="100" />
-                        88%
-                      </div>
-                    </Panel>
-                    <Panel title="Configuration history">
-                      <p>v1.0 · 01 Dec 2026 · Initial baseline · Approved</p>
-                      {state.versions.map((v) => (
-                        <p key={v.id}>
-                          {v.id} · {v.time} ·{" "}
-                          {v.comment || "Verified configuration correction"} ·
-                          Approved
-                        </p>
-                      ))}
-                    </Panel>
-                  </>
-                )}
+                {page==='Agents'&&<AgentDetails name="Customer Support Tool Agent" description="Resolves customer support policy questions with a knowledge-base search tool. Demonstration agent." model="Agnes · agnes-3.0-pro (illustrative)" createdAt="2026-12-01T00:00:00Z" config={state.versions.at(-1)?.config||baseline} currentVersion={state.versions.at(-1)?.id||'v1.0'} traces={scope.map(t=>({...t,steps:traceSteps(t).map(s=>({...s,step_type:s.type,step_name:s.type==='tool'?'search_knowledge_base':s.name}))}))} versions={[{id:'v1.0',createdAt:'2026-12-01T00:00:00Z',description:'Initial baseline',status:'Approved'},...state.versions.map(v=>({id:v.id,createdAt:v.time,description:v.comment||'Configuration correction',score:'Failing '+v.evaluation.failing[0][1].toFixed(1)+'% / sealed '+v.evaluation.passing[0][1]+'%',status:'Approved'}))]} onTraces={()=>{setFilter('All');go('Trace Explorer')}} onFailures={()=>go('Failure Analysis')} onHistory={()=>go('Version History')}/>}
                 {page === "Trace Explorer" && (
                   <>
                     <div className="filters">

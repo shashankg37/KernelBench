@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import ConfigDiff from "./ConfigDiff";
+import AgentDetails from "./AgentDetails";
 
 async function request(path, method = "GET", body) {
   const response = await fetch("/layer-b" + path, {
@@ -385,25 +386,7 @@ export default function ConnectedWorkspace({ page, go }) {
               </p>
             </Section>
           )}
-          {snapshot.agents.map((a) => (
-            <Section title={a.id} key={a.id}>
-              <p>LangGraph support agent · active version {a.active_version}</p>
-              <Json
-                value={
-                  snapshot.versions.find((v) => v.id === a.active_version)
-                    ?.config
-                }
-              />
-              <button
-                onClick={() => {
-                  setAgent(a.id);
-                  go("Trace Explorer");
-                }}
-              >
-                View agent traces
-              </button>
-            </Section>
-          ))}
+          {snapshot.agents.filter(a=>agent==='all'||a.id===agent).map(a=><AgentDetails key={a.id} name={a.id} description="Connected LangGraph knowledge-base support agent. Metrics come from the selected date range." model={'Deterministic agent · '+snapshot.health.intelligence+' for optimization'} createdAt={a.created_at} config={snapshot.versions.find(v=>v.id===a.active_version)?.config} currentVersion={a.active_version} traces={snapshot.traces.filter(t=>t.agent_id===a.id&&(range==='all'||Date.parse(t.timestamp)>=Date.now()-Number(range)*86400000))} versions={snapshot.versions.filter(v=>v.agent_id===a.id).map(v=>({id:v.id,label:'v'+v.number,createdAt:v.created_at,description:v.status==='baseline'?'Initial baseline':'Approved configuration correction',score:v.evaluation_id?'Evaluation '+v.evaluation_id:undefined,status:v.status}))} onTraces={()=>{setAgent(a.id);setStatus('all');go('Trace Explorer')}} onFailures={()=>{setAgent(a.id);go('Failure Analysis')}} onHistory={()=>{setAgent(a.id);go('Version History')}}/>)}
         </>
       )}
       {page === "Trace Explorer" && (

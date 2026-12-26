@@ -44,14 +44,37 @@ def workspace():
     """Read the persisted workspace without initiating provider synchronization."""
     s = get_service()
     result = {"health": s.health(), "clusters": s.clusters(sync=False)}
+    created = {row["id"]: row["created"] for row in s.store.db.execute("SELECT id,created FROM entities")}
     for name, kind in {"agents": "Agent", "traces": "Trace", "patches": "Patch",
                        "versions": "ConfigVersion", "diagnoses": "Diagnosis",
                        "evaluations": "Evaluation", "approvals": "Approval",
                        "playbook": "Playbook"}.items():
-        result[name] = s.store.list(kind)
+        result[name] = [{**row, "created_at": created[row["id"]]} for row in s.store.list(kind)]
     result["links"] = [dict(row) for row in s.store.db.execute(
         "SELECT source,target,relation FROM links ORDER BY source,target,relation")]
-    return s.redactor.clean(result)
+    # Generated identifiers and ISO timestamps are structural data. Applying
+    # phone-number patterns to them can break links and date filtering.
+    import re
+    from datetime import datetime
+    def clean(value, field=""):
+        if field.lower() in s.redactor.fields:
+            return "[REDACTED]"
+        if isinstance(value, dict):
+            return {key: clean(item, key) for key, item in value.items()}
+        if isinstance(value, list):
+            return [clean(item, field) for item in value]
+        if isinstance(value, str):
+            if re.fullmatch(r"(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:-result)?|cluster-[0-9a-f]{24}", value):
+                return value
+            if field in ("timestamp", "created_at"):
+                try:
+                    datetime.fromisoformat(value)
+                    return value
+                except ValueError:
+                    pass
+            return s.redactor.clean(value)
+        return value
+    return clean(result)
 
 @app.post("/agents")
 def register(body: Registration):
