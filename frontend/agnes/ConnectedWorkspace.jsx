@@ -275,9 +275,12 @@ export default function ConnectedWorkspace({ page, go }) {
       throw Error("Historical reports cannot approve the current patch.");
     if (!reviewer.trim()) throw Error("Enter a reviewer name.");
     if (
-      action === "approve" &&
       !confirm(
-        "Approve this exact revision? A configuration version, scores, and Playbook entry will be stored. If Langfuse is configured, the version and scores will be sent there.",
+        action === "approve"
+          ? "Approve this exact revision? A configuration version, scores, and Playbook entry will be stored. If Langfuse is configured, the version and scores will be sent there."
+          : action === "reject"
+            ? "Record rejection of this patch? No configuration version will be created."
+            : "Request changes with this reviewer comment? No configuration version will be created.",
       )
     )
       return;
@@ -771,6 +774,9 @@ export default function ConnectedWorkspace({ page, go }) {
                 <Json value={patch.original} />
                 <textarea
                   aria-label="Connected configuration draft"
+                  readOnly={["approved", "rejected", "superseded"].includes(
+                    patch.status,
+                  )}
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                 />
@@ -792,7 +798,13 @@ export default function ConnectedWorkspace({ page, go }) {
                   Revert edits
                 </button>
                 <button
-                  disabled={busy || !pendingEdit}
+                  disabled={
+                    busy ||
+                    !pendingEdit ||
+                    ["approved", "rejected", "superseded"].includes(
+                      patch.status,
+                    )
+                  }
                   onClick={() =>
                     run(async () => {
                       const p = await request(

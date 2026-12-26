@@ -1,4 +1,5 @@
 import { baseline, proposed, clusters } from "./data.js";
+import { diagnosisFor } from "./diagnosis.js";
 
 export const suppliedDraft = JSON.stringify(proposed, null, 2);
 export function newWork(clusterId) {
@@ -300,6 +301,8 @@ export function reviewWorkspace(
       clusterId,
       decisionId: decision.id,
       writeback: "Simulated · not sent",
+      patchCategory: diagnosisFor(clusterId).patch,
+      changeSummary: diagnosisFor(clusterId).correction,
     };
     result.versions = [...workspace.versions, version];
     result.playbook = [
@@ -311,7 +314,7 @@ export function reviewWorkspace(
         optimizationId: work.id,
         evaluationId: work.evaluation.id,
         createdAt: now,
-        text: "Require explicit tool routing and answer fields; bound retries.",
+        text: diagnosisFor(clusterId).correction,
         demo: true,
       },
     ];

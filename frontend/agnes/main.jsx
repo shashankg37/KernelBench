@@ -5,6 +5,7 @@ import "./style.css";
 import ConfigDiff from "./ConfigDiff";
 import AgentDetails from "./AgentDetails";
 import SeedComparison from "./SeedComparison";
+import { retainedOptimization } from "./report-data";
 import { diagnosisFor, activityTarget } from "./diagnosis";
 import ConnectedWorkspace from "./ConnectedWorkspace";
 import { DataState, WorkspaceBoundary } from "./WorkspaceState";
@@ -80,6 +81,7 @@ function App() {
   const [loadError, setLoadError] = useState(loaded.error);
   const [storageError, setStorageError] = useState("");
   const [viewedReport, setViewedReport] = useState(""),
+    [viewedOptimization, setViewedOptimization] = useState(""),
     [fromVersion, setFromVersion] = useState("v1.0"),
     [toVersion, setToVersion] = useState("");
   const modalRef = useRef(null),
@@ -98,6 +100,10 @@ function App() {
     setWorkspace((s) => ({ ...s, selectedCluster: c.id }));
   }
   const work = workspace.works[cluster.id];
+  const optimizationEvidence = retainedOptimization(
+    workspace,
+    viewedOptimization,
+  );
   const diagnosisDetails = diagnosisFor(cluster.id);
   const historical = workspace.evaluations.find((e) => e.id === viewedReport);
   const state = {
@@ -136,6 +142,7 @@ function App() {
   const [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(-1),
     [dialog, setDialog] = useState(false),
+    [reviewAction, setReviewAction] = useState("approve"),
     [comment, setComment] = useState(""),
     [reviewer, setReviewer] = useState(""),
     [draftError, setDraftError] = useState(""),
@@ -181,7 +188,7 @@ function App() {
             },
           },
           activities: [
-            `Replay evaluation completed · ${result.id}`,
+            `Replay evaluation ${Object.values(result.gates).every(Boolean) ? "completed · awaiting approval" : "failed acceptance gates"} · ${result.id}`,
             ...s.activities,
           ],
         }));
@@ -232,6 +239,7 @@ function App() {
     };
   }, [dialog]);
   function go(p) {
+    if (p !== "Optimization Workspace") setViewedOptimization("");
     if (p !== "Evaluations") setViewedReport("");
     location.hash = encodeURIComponent(p);
     setPage(p);
@@ -1005,6 +1013,7 @@ function App() {
                         onChange={(e) => setErrorType(e.target.value)}
                       >
                         <option>All</option>
+                        <option>Other</option>
                         {clusters.map((c) => (
                           <option key={c.id}>{c.name}</option>
                         ))}
@@ -1266,6 +1275,11 @@ function App() {
                         {state.diagnosis ? (
                           <>
                             <Badge>Confidence: 89% · illustrative</Badge>
+                            <p>
+                              Expected improvement: fewer{" "}
+                              {diagnosisDetails.fault.toLowerCase()} failures
+                              while preserving sealed passing behavior.
+                            </p>
                             <h3>{diagnosisDetails.root}</h3>
                             <p>{diagnosisDetails.reason}</p>
                             <Badge>{diagnosisDetails.fault}</Badge>
@@ -1295,7 +1309,44 @@ function App() {
                     </div>
                   </>
                 )}
-                {page === "Optimization Workspace" && (
+                {page === "Optimization Workspace" && viewedOptimization && (
+                  <Panel
+                    title={viewedOptimization + " · Historical optimization"}
+                    subtitle="Read-only evidence retained with the original replay"
+                  >
+                    {optimizationEvidence ? (
+                      <>
+                        <p>
+                          Baseline {optimizationEvidence.baselineVersion} ·
+                          Cluster {optimizationEvidence.clusterId} · Report{" "}
+                          {optimizationEvidence.id}
+                        </p>
+                        <ConfigDiff
+                          before={JSON.stringify(
+                            optimizationEvidence.baselineConfig || baseline,
+                            null,
+                            2,
+                          )}
+                          after={optimizationEvidence.draft}
+                        />
+                        <button
+                          onClick={() => {
+                            setViewedReport(optimizationEvidence.id);
+                            go("Evaluations");
+                          }}
+                        >
+                          Open original evaluation →
+                        </button>
+                      </>
+                    ) : (
+                      <Empty>No retained evidence for this optimization.</Empty>
+                    )}
+                    <button onClick={() => setViewedOptimization("")}>
+                      Open current cluster draft
+                    </button>
+                  </Panel>
+                )}
+                {page === "Optimization Workspace" && !viewedOptimization && (
                   <>
                     <div className="pipeline">
                       {[
@@ -1689,7 +1740,10 @@ function App() {
                               state.status === "Version Written"
                             }
                             ref={reviewButton}
-                            onClick={() => setDialog(true)}
+                            onClick={() => {
+                              setReviewAction("approve");
+                              setDialog(true);
+                            }}
                           >
                             Approve patch
                           </button>
@@ -1699,7 +1753,10 @@ function App() {
                               !currentReview ||
                               !reviewer.trim()
                             }
-                            onClick={() => decide("request_changes")}
+                            onClick={() => {
+                              setReviewAction("request_changes");
+                              setDialog(true);
+                            }}
                           >
                             Request changes
                           </button>
@@ -1709,7 +1766,10 @@ function App() {
                               !currentReview ||
                               !reviewer.trim()
                             }
-                            onClick={() => decide("reject")}
+                            onClick={() => {
+                              setReviewAction("reject");
+                              setDialog(true);
+                            }}
                           >
                             Reject patch
                           </button>
@@ -1787,7 +1847,9 @@ function App() {
                                 </td>
                                 <td>{v.previous}</td>
                                 <td>
-                                  Prompt, tool description, retry policy
+                                  {v.patchCategory ||
+                                    diagnosisFor(v.clusterId)?.patch ||
+                                    "Configuration correction"}
                                   <small>{v.comment}</small>
                                   <button
                                     onClick={() => {
@@ -1796,6 +1858,7 @@ function App() {
                                           (c) => c.id === v.clusterId,
                                         ),
                                       );
+                                      setViewedOptimization(v.optimizationId);
                                       go("Optimization Workspace");
                                     }}
                                   >
@@ -2080,19 +2143,40 @@ function App() {
             className="modal"
           >
             <Badge>HUMAN REVIEW</Badge>
-            <h2 id="approval-title">Approve configuration change?</h2>
-            <p>
-              This demonstration creates a local configuration version, stores
-              the illustrative evaluation, and adds a Playbook entry.
-            </p>
-            <p>
-              In a connected deployment, approval writes the version and scores
-              to Langfuse. This prototype does not send them externally.
-            </p>
+            <h2 id="approval-title">
+              {reviewAction === "approve"
+                ? "Approve configuration change?"
+                : reviewAction === "reject"
+                  ? "Reject this patch?"
+                  : "Request changes to this patch?"}
+            </h2>
+            {reviewAction === "approve" ? (
+              <>
+                <p>
+                  This demonstration creates a local configuration version,
+                  stores the illustrative evaluation, and adds a Playbook entry.
+                </p>
+                <p>
+                  Demo approval simulates Langfuse write-back. No data is sent
+                  externally from this demonstration.
+                </p>
+              </>
+            ) : (
+              <p>
+                This records your{" "}
+                {reviewAction === "reject"
+                  ? "rejection"
+                  : "request for changes"}{" "}
+                with the reviewer comment. No configuration version or external
+                write-back is created.
+              </p>
+            )}
             <div className="actions">
               <button onClick={() => setDialog(false)}>Cancel</button>
-              <button className="primary" onClick={() => decide("approve")}>
-                Confirm demo approval
+              <button className="primary" onClick={() => decide(reviewAction)}>
+                {reviewAction === "approve"
+                  ? "Confirm demo approval"
+                  : "Confirm reviewer decision"}
               </button>
             </div>
           </div>

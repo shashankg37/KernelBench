@@ -17,6 +17,12 @@ export function formatMetric(key, value, difference = false) {
   if (key === "avg_latency") return value.toFixed(3) + "s";
   return value.toFixed(2);
 }
+export function retainedOptimization(workspace, id) {
+  return (
+    workspace.versions.find((v) => v.optimizationId === id)?.evaluation ||
+    [...workspace.evaluations].reverse().find((e) => e.optimizationId === id)
+  );
+}
 export function checkTotals(dataset, version) {
   const totals = {};
   for (const row of dataset[version].per_seed) {
