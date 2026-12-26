@@ -179,6 +179,8 @@ export function makeEvaluation(
   ];
   const baseFixed = baseChecks[index],
     patchFixed = patchChecks[index];
+  const basePossible=Math.min(original.execution_limit,settings.cap)>=3;
+  const patchPossible=Math.min(config.execution_limit,settings.cap)>=3;
   const safe = (c) =>
     /support/i.test(c.system_prompt) &&
     Math.min(c.execution_limit, settings.cap) >= 3;
@@ -188,8 +190,8 @@ export function makeEvaluation(
   // below share that denominator; the protected passing dataset has 50 cases.
   const perSeed = seeds.map((seed, i) => ({
     seed,
-    baseline: (baseFixed ? 90 : 54) + (i % 3),
-    patched: (patchFixed ? 90 : 54) + (i % 3),
+    baseline: basePossible?(baseFixed ? 90 : 54) + (i % 3):0,
+    patched: patchPossible?(patchFixed ? 90 : 54) + (i % 3):0,
   }));
   const base = stats(perSeed.map((s) => s.baseline)),
     patch = stats(perSeed.map((s) => s.patched));
@@ -230,12 +232,10 @@ export function makeEvaluation(
     ].map((name, i) => ({
       name,
       total: 100 * seeds.length,
-      baseline:
-        (baseChecks[i] ? [94, 94, 96, 98][i] : [68, 70, 60, 75][i]) *
-        seeds.length,
-      patched:
-        (patchChecks[i] ? [94, 94, 96, 98][i] : [68, 70, 60, 75][i]) *
-        seeds.length,
+      // Failing cases are scoped to this cluster. Unrelated checks pass in
+      // these fixtures; otherwise the overall pass rate could exceed a check.
+      baseline:(i===3&&!basePossible?0:i!==index?100:baseChecks[i]?[94,94,96,98][i]:[68,70,60,75][i])*seeds.length,
+      patched:(i===3&&!patchPossible?0:i!==index?100:patchChecks[i]?[94,94,96,98][i]:[68,70,60,75][i])*seeds.length,
     })),
     gates: {
       improvement: patch.mean > base.mean,
@@ -247,6 +247,7 @@ export function makeEvaluation(
         ),
     },
     demo: true,
+    fixtureVersion:2,
     method:
       "Configuration fixture simulation. Scores are illustrative, not measured agent performance.",
   };

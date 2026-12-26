@@ -170,3 +170,16 @@ test("unchanged and regressing edits fail their acceptance gates", () => {
   w.draft = JSON.stringify(cfg);
   assert.equal(makeEvaluation(w, ws.settings, 2).gates.noRegression, false);
 });
+test('overall fixture pass rates cannot exceed any individual deterministic check rate',()=>{
+ for(const id of ['CLU-001','CLU-002','CLU-003','CLU-004']){
+  const ws=createWorkspace();ws.works[id].diagnosis=true;
+  const work=startProposal(ws,id),report=makeEvaluation(work,ws.settings,1);
+  for(const check of report.checks){
+   assert.ok(report.failing[0][0]<=check.baseline/check.total*100);
+   assert.ok(report.failing[0][1]<=check.patched/check.total*100);
+  }
+  const config=JSON.parse(work.draft);config.execution_limit=1;work.draft=JSON.stringify(config);
+  const limited=makeEvaluation(work,ws.settings,2);
+  assert.equal(limited.failing[0][1],0);assert.equal(limited.checks[3].patched,0);
+ }
+});

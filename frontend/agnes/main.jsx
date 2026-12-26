@@ -5,7 +5,7 @@ import "./style.css";
 import ConfigDiff from "./ConfigDiff";
 import AgentDetails from "./AgentDetails";
 import SeedComparison from "./SeedComparison";
-import { retainedOptimization } from "./report-data";
+import { retainedOptimization,formatMetric } from "./report-data";
 import { diagnosisFor, activityTarget } from "./diagnosis";
 import ConnectedWorkspace from "./ConnectedWorkspace";
 import { DataState, WorkspaceBoundary } from "./WorkspaceState";
@@ -552,10 +552,9 @@ function App() {
                 {u !== "$" ? u : ""}
               </td>
               <td>
-                {(b - a).toFixed(2)}
-                {u}
+                {formatMetric(['pass_rate','tool_error_rate','avg_steps','avg_cost','avg_latency'][i],u==='%'?(b-a)/100:b-a,true)}
               </td>
-              <td>{(((b - a) / a) * 100).toFixed(1)}%</td>
+              <td>{a?(((b - a) / a) * 100).toFixed(1)+'%':'—'}</td>
             </tr>
           ))}
         </tbody>
@@ -1579,6 +1578,7 @@ function App() {
                         subtitle={`Baseline ${state.evaluation.baselineVersion} · ${state.evaluation.optimizationId} · 150 test cases · ${state.evaluation.seeds.length} seeds`}
                       >
                         <Badge tone="green">Demonstration completed</Badge>
+                        {state.evaluation.fixtureVersion!==2&&<p role="status" className="notice">Legacy demo fixture report. Re-run replay for corrected check-count consistency; this historical record is preserved.</p>}
                         <div className="stats">
                           <span>
                             Failing pass rate +
