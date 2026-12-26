@@ -30,17 +30,44 @@ export const proposed = {
   retry_policy: { max_retries: 2 },
   execution_limit: 10,
 };
-export const traces = Array.from({ length: 48 }, (_, i) => ({
-  id: `TRC-${String(2450 - i).padStart(5, "0")}`,
-  agent: "Customer Support Tool Agent",
-  failed: i % 3 === 0,
-  category: categories[i % 4],
-  time: new Date(Date.UTC(2026, 11, 26, 14, 58 - i)).toISOString(),
-  latency: +(1.2 + (i % 8) * 0.64).toFixed(2),
-  tokens: 640 + i * 13,
-  cost: +(0.02 + (i % 7) * 0.009).toFixed(3),
-  input: "What is the refund policy for my order? Email: [REDACTED]",
-}));
+export const snapshotTime = Date.UTC(2026, 11, 26, 15);
+const day = 86400000;
+function samplePeriod(total, failedCount, offset, idOffset) {
+  return Array.from({ length: total }, (_, i) => {
+    const rank = Math.floor(((i + 1) * failedCount) / total) - 1;
+    const failed =
+      Math.floor(((i + 1) * failedCount) / total) >
+      Math.floor((i * failedCount) / total);
+    const category = !failed
+      ? "None"
+      : rank < 45
+        ? categories[0]
+        : rank < 77
+          ? categories[1]
+          : rank < 98
+            ? categories[2]
+            : rank < 113
+              ? categories[3]
+              : "Other";
+    return {
+      id: `TRC-${String(idOffset + total - i).padStart(5, "0")}`,
+      agent: "Customer Support Tool Agent",
+      failed,
+      category,
+      time: new Date(
+        snapshotTime - offset * day - (i / total) * 30 * day,
+      ).toISOString(),
+      latency: +(1.2 + (i % 8) * 0.46 + (failed ? 0.3 : 0)).toFixed(2),
+      tokens: 640 + (i % 30) * 13,
+      cost: +(0.026 + (i % 7) * 0.008).toFixed(3),
+      input: "What is the refund policy for my order? Email: [REDACTED]",
+    };
+  });
+}
+export const traces = [
+  ...samplePeriod(2450, 186, 0, 0),
+  ...samplePeriod(2172, 205, 30, 2450),
+];
 export const metrics = [
   "Pass rate",
   "Tool error rate",

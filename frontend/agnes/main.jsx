@@ -1,14 +1,16 @@
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import {
-  clusters,
-  traces,
-  baseline,
-  metrics,
-  stages,
-} from "./data";
+import { clusters, traces, baseline, metrics, stages } from "./data";
 import "./style.css";
 import ConfigDiff from "./ConfigDiff";
+import {
+  windowTraces,
+  summarize,
+  summarizeClusters,
+  buckets,
+  trendPath,
+  traceSteps,
+} from "./analytics.js";
 import {
   createWorkspace,
   loadWorkspace,
@@ -77,8 +79,11 @@ function App() {
   const [page, setPage] = useState(
     decodeURIComponent(location.hash.slice(1)) || "Overview",
   );
+  const [range, setRange] = useState("30 days");
   const cluster =
-    clusters.find((c) => c.id === workspace.selectedCluster) || clusters[0];
+    summarizeClusters(windowTraces(range)).find(
+      (c) => c.id === workspace.selectedCluster,
+    ) || clusters[0];
   function setCluster(c) {
     setWorkspace((s) => ({ ...s, selectedCluster: c.id }));
   }
@@ -94,13 +99,17 @@ function App() {
     state.evaluation?.id === work.evaluation?.id &&
     work.status === "Awaiting Approval";
   const [trace, setTrace] = useState(traces[0]);
-  const [clusterSort,setClusterSort]=useState({field:'priority',ascending:false});
+  const [chartMetric, setChartMetric] = useState("Latency");
+  const [traceLimit, setTraceLimit] = useState(50);
+  const [clusterSort, setClusterSort] = useState({
+    field: "priority",
+    ascending: false,
+  });
   const [query, setQuery] = useState(""),
     [filter, setFilter] = useState("All"),
     [errorType, setErrorType] = useState("All"),
     [sort, setSort] = useState("time");
-  const [range, setRange] = useState("7 days"),
-    [notice, setNotice] = useState(""),
+  const [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(-1),
     [dialog, setDialog] = useState(false),
     [comment, setComment] = useState(""),
@@ -285,7 +294,40 @@ function App() {
   }
   const edited = state.draft !== JSON.stringify(proposed, null, 2);
   const eligible = currentReview && canApprove(work);
-  const filtered = traces
+  const scope = windowTraces(range),
+    stats = summarize(scope),
+    previous = summarize(windowTraces(range, true));
+  const clusterRows = summarizeClusters(scope),
+    chart = buckets(range);
+  const fields = ["total", "failed", "success", "latency", "cost", "clusters"];
+  const kpis = fields.map((field, i) => {
+    const value = stats[field],
+      prior = previous[field];
+    const text =
+      i === 2
+        ? value.toFixed(1) + "%"
+        : i === 3
+          ? value.toFixed(2) + "s"
+          : i === 4
+            ? "$" + value.toFixed(2)
+            : value.toLocaleString();
+    const delta = prior ? ((value - prior) / prior) * 100 : null;
+    return [
+      [
+        "Total traces",
+        "Failed traces",
+        "Success rate",
+        "Average latency",
+        "Execution cost",
+        "Failure clusters",
+      ][i],
+      text,
+      delta === null
+        ? "No prior data"
+        : (delta >= 0 ? "+" : "") + delta.toFixed(1) + "%",
+    ];
+  });
+  const filtered = scope
     .filter(
       (t) =>
         (filter === "All" ||
@@ -331,22 +373,72 @@ function App() {
             "Status",
             "",
           ].map((x) => (
-            <th key={x} aria-sort={clusterSort.field===x?(clusterSort.ascending?'ascending':'descending'):'none'}>{x&&x!=='Status'?<button className="sort-heading" onClick={()=>setClusterSort({field:x,ascending:clusterSort.field===x?!clusterSort.ascending:true})}>{x} ↕</button>:x}</th>
+            <th
+              key={x}
+              aria-sort={
+                clusterSort.field === x
+                  ? clusterSort.ascending
+                    ? "ascending"
+                    : "descending"
+                  : "none"
+              }
+            >
+              {x && x !== "Status" ? (
+                <button
+                  className="sort-heading"
+                  onClick={() =>
+                    setClusterSort({
+                      field: x,
+                      ascending:
+                        clusterSort.field === x ? !clusterSort.ascending : true,
+                    })
+                  }
+                >
+                  {x} ↕
+                </button>
+              ) : (
+                x
+              )}
+            </th>
           ))}
         </tr>
       </thead>
       <tbody>
-        {[...clusters]
-          .sort((a,b)=>{const field=clusterSort.field;const value=c=>field==='Failure cluster'?c.name:field==='Affected step'?c.step:field==='Occurrences'?c.count:field==='Cost impact'?c.cost:c.count*c.cost;const x=value(a),y=value(b);const delta=typeof x==='string'?x.localeCompare(y):x-y;return delta*(clusterSort.ascending?1:-1)})
+        {[...clusterRows]
+          .sort((a, b) => {
+            const field = clusterSort.field;
+            const value = (c) =>
+              field === "Failure cluster"
+                ? c.name
+                : field === "Affected step"
+                  ? c.step
+                  : field === "Occurrences"
+                    ? c.count
+                    : field === "Cost impact"
+                      ? c.cost
+                      : c.count * c.cost;
+            const x = value(a),
+              y = value(b);
+            const delta = typeof x === "string" ? x.localeCompare(y) : x - y;
+            return delta * (clusterSort.ascending ? 1 : -1);
+          })
           .map((c) => (
             <tr key={c.id}>
               <td>
                 <strong>{c.name}</strong>
-                <small>{c.id} · last seen 8 min ago</small>
+                <small>
+                  {c.id} ·{" "}
+                  {c.last
+                    ? new Date(c.last).toLocaleString()
+                    : "No traces in range"}
+                </small>
               </td>
               <td>
                 {c.count}{" "}
-                <small>{((c.count / 186) * 100).toFixed(1)}% of failures</small>
+                <small>
+                  {((c.count / (stats.failed || 1)) * 100).toFixed(1)}% of
+                  failures
+                </small>
               </td>
               <td>{c.step}</td>
               <td>{money(c.cost)}</td>
@@ -549,6 +641,7 @@ function App() {
               value={range}
               onChange={(e) => {
                 setRange(e.target.value);
+                setTraceLimit(50);
                 setNotice("Demo snapshot selected: " + e.target.value);
               }}
             >
@@ -574,14 +667,7 @@ function App() {
                 <span>Compared with previous period · {range}</span>
               </div>
               <div className="kpis">
-                {[
-                  ["Total traces", "2,450", "+12.8%"],
-                  ["Failed traces", "186", "−8.2%"],
-                  ["Success rate", "92.4%", "+2.1%"],
-                  ["Average latency", "2.8s", "−14.6%"],
-                  ["Execution cost", "$124.80", "−6.3%"],
-                  ["Failure clusters", "4", "−20.0%"],
-                ].map(([title, value, change], i) => (
+                {kpis.map(([title, value, change], i) => (
                   <button
                     className="kpi"
                     key={title}
@@ -597,7 +683,11 @@ function App() {
                     </div>
                     <svg viewBox="0 0 160 25" aria-label="Illustrative trend">
                       <path
-                        d={`M0 22 L20 ${12 + i} L40 17 L60 5 L80 12 L100 7 L120 10 L140 2 L160 5`}
+                        d={trendPath(
+                          chart.map((b) => b[fields[i]]),
+                          160,
+                          25,
+                        )}
                         fill="none"
                         stroke="currentColor"
                         strokeWidth="2"
@@ -613,13 +703,31 @@ function App() {
                   action={<Badge>Last {range}</Badge>}
                 >
                   <div className="bar-chart">
-                    {[
-                      64, 82, 75, 92, 68, 88, 95, 80, 73, 90, 82, 96, 86, 92,
-                    ].map((n, i) => (
-                      <div key={i} style={{ height: n + "%" }}>
-                        <i />
-                        <b />
-                        <span>{i % 2 === 0 ? `${13 + i} Dec` : ""}</span>
+                    {chart.map((b, i) => (
+                      <div
+                        key={i}
+                        title={`${b.total} executions · ${b.failed} failed · ${b.slow} slow`}
+                        style={{
+                          height:
+                            Math.max(
+                              3,
+                              (b.total /
+                                Math.max(...chart.map((x) => x.total), 1)) *
+                                100,
+                            ) + "%",
+                        }}
+                      >
+                        <i
+                          style={{
+                            height: (b.failed / (b.total || 1)) * 100 + "%",
+                          }}
+                        />
+                        <b
+                          style={{
+                            height: (b.slow / (b.total || 1)) * 100 + "%",
+                          }}
+                        />
+                        <span>{b.label}</span>
                       </div>
                     ))}
                   </div>
@@ -629,11 +737,12 @@ function App() {
                 </Panel>
                 <Panel
                   title="Latency & cost analysis"
-                  subtitle="Illustrative daily averages"
+                  subtitle="Illustrative averages in seven time buckets"
                   action={
                     <select
                       aria-label="Chart metric"
-                      onChange={(e) => setFilter(e.target.value)}
+                      value={chartMetric}
+                      onChange={(e) => setChartMetric(e.target.value)}
                     >
                       <option>Latency</option>
                       <option>Cost</option>
@@ -642,9 +751,11 @@ function App() {
                 >
                   <div className="line-chart">
                     <div className="chart-value">
-                      {filter === "Cost" ? "$0.051" : "2.8s"}{" "}
+                      {chartMetric === "Cost"
+                        ? money(stats.cost / (stats.total || 1))
+                        : stats.latency.toFixed(2) + "s"}{" "}
                       <small>
-                        average {filter === "Cost" ? "cost" : "latency"}
+                        average {chartMetric === "Cost" ? "cost" : "latency"}
                       </small>
                     </div>
                     <svg
@@ -653,11 +764,13 @@ function App() {
                       aria-label="Demonstration trend"
                     >
                       <path
-                        d={
-                          filter === "Cost"
-                            ? "M0 80 L40 70 L80 85 L120 40 L160 55 L200 45 L240 65 L280 35 L320 42 L360 20 L410 35 L450 15"
-                            : "M0 20 L40 35 L80 22 L120 65 L160 50 L200 70 L240 55 L280 80 L320 65 L360 95 L410 80 L450 90"
-                        }
+                        d={trendPath(
+                          chart.map((b) =>
+                            chartMetric === "Cost"
+                              ? b.cost / (b.total || 1)
+                              : b.latency,
+                          ),
+                        )}
                         fill="none"
                         stroke="#297c65"
                         strokeWidth="3"
@@ -669,12 +782,15 @@ function App() {
               <div className="grid-two">
                 <Panel
                   title="Failure distribution"
-                  subtitle="113 categorized failures · 73 other failures"
+                  subtitle={`${clusterRows.reduce((s, c) => s + c.count, 0)} categorized failures · ${stats.failed - clusterRows.reduce((s, c) => s + c.count, 0)} other failures`}
                 >
-                  {clusters.map((c) => (
+                  {clusterRows.map((c) => (
                     <div className="distribution" key={c.id}>
                       <span>{c.name}</span>
-                      <meter value={c.count} max="50" />
+                      <meter
+                        value={c.count}
+                        max={Math.max(...clusterRows.map((c) => c.count), 1)}
+                      />
                       <strong>{c.count}</strong>
                     </div>
                   ))}
@@ -741,14 +857,19 @@ function App() {
                   <Badge tone="green">Active</Badge>
                 </div>
                 <div className="stats">
-                  <span>2,450 executions</span>
-                  <span>2,264 successful · 186 failed</span>
-                  <span>92.4% success</span>
-                  <span>2.8s average latency</span>
-                  <span>$0.051 average cost</span>
+                  <span>{stats.total.toLocaleString()} executions</span>
+                  <span>
+                    {stats.total - stats.failed} successful · {stats.failed}{" "}
+                    failed
+                  </span>
+                  <span>{stats.success.toFixed(1)}% success</span>
+                  <span>{stats.latency.toFixed(2)}s average latency</span>
+                  <span>
+                    {money(stats.cost / (stats.total || 1))} average cost
+                  </span>
                 </div>
                 <p>
-                  Created 01 Dec 2026 · Last active 26 Dec 2026, 14:58 UTC ·
+                  Created 01 Dec 2026 · Last active 26 Dec 2026, 15:00 UTC ·
                   Configuration {state.versions.at(-1)?.id || "v1.0"}
                 </p>
                 <div className="actions">
@@ -837,7 +958,7 @@ function App() {
               <div className="split">
                 <Panel
                   title={`Execution traces · ${filtered.length}`}
-                  subtitle="Representative sample of the 2,450-trace snapshot"
+                  subtitle="Filtered demonstration snapshot · load more rows below"
                 >
                   <div className="scroll">
                     <table>
@@ -850,7 +971,7 @@ function App() {
                         </tr>
                       </thead>
                       <tbody>
-                        {filtered.map((t) => (
+                        {filtered.slice(0, traceLimit).map((t) => (
                           <tr
                             key={t.id}
                             className={trace.id === t.id ? "active-row" : ""}
@@ -881,6 +1002,12 @@ function App() {
                         ))}
                       </tbody>
                     </table>
+                    {filtered.length > traceLimit && (
+                      <button onClick={() => setTraceLimit((n) => n + 50)}>
+                        Load 50 more traces ({filtered.length - traceLimit}{" "}
+                        remaining)
+                      </button>
+                    )}
                     {!filtered.length && (
                       <Empty>No traces match these filters.</Empty>
                     )}
@@ -909,75 +1036,64 @@ function App() {
                     <pre>{JSON.stringify(trace, null, 2)}</pre>
                   ) : (
                     <>
-                      {[
-                        "Agent execution",
-                        "User input",
-                        "LLM processing",
-                        "Tool selection",
-                        "Tool execution",
-                        "Response generation",
-                        "Final output",
-                      ].map((s, i) => (
-                        <details
-                          key={s}
-                          open={step === s}
-                          className={
-                            trace.failed && s === "Tool selection"
-                              ? "failed-step"
-                              : ""
-                          }
-                        >
-                          <summary
-                            onClick={(e) => {
-                              e.preventDefault();
-                              setStep(step === s ? "" : s);
-                            }}
+                      <details open>
+                        <summary>
+                          Agent execution ·{" "}
+                          {trace.failed ? "Failed" : "Complete"}
+                        </summary>
+                        {traceSteps(trace).map((item) => (
+                          <details
+                            key={item.name}
+                            open={step === item.name}
+                            className={
+                              item.status === "Failed"
+                                ? "failed-step"
+                                : item.context
+                                  ? "context-step"
+                                  : ""
+                            }
                           >
-                            {i ? "↳ " : ""}
-                            {s}{" "}
-                            {trace.failed && s === "Tool selection"
-                              ? "· Failed"
-                              : "· Complete"}
-                          </summary>
-                          <dl>
-                            <dt>Type</dt>
-                            <dd>{i === 4 ? "tool" : "agent"}</dd>
-                            <dt>Input</dt>
-                            <dd>{trace.input}</dd>
-                            <dt>Output</dt>
-                            <dd>
-                              {trace.failed && s === "Tool selection"
-                                ? "Incorrect tool route selected"
-                                : "Redacted policy context"}
-                            </dd>
-                            <dt>Error</dt>
-                            <dd>
-                              {trace.failed && s === "Tool selection"
-                                ? trace.category
-                                : "None"}
-                            </dd>
-                            <dt>Latency / tokens / cost</dt>
-                            <dd>
-                              {(trace.latency / 7).toFixed(2)}s /{" "}
-                              {Math.round(trace.tokens / 7)} /{" "}
-                              {money(trace.cost / 7)}
-                            </dd>
-                          </dl>
-                        </details>
-                      ))}
+                            <summary
+                              onClick={(e) => {
+                                e.preventDefault();
+                                setStep(step === item.name ? "" : item.name);
+                              }}
+                            >
+                              ↳ {item.name} · {item.status}
+                              {item.context ? " · " + item.context : ""}
+                            </summary>
+                            <dl>
+                              <dt>Type</dt>
+                              <dd>{item.type}</dd>
+                              <dt>Input</dt>
+                              <dd>{item.input}</dd>
+                              <dt>Output</dt>
+                              <dd>{item.output}</dd>
+                              <dt>Error</dt>
+                              <dd>{item.error}</dd>
+                              <dt>Latency / tokens / cost</dt>
+                              <dd>
+                                {item.latency.toFixed(2)}s / {item.tokens} /{" "}
+                                {money(item.cost)}
+                              </dd>
+                            </dl>
+                          </details>
+                        ))}
+                      </details>
                     </>
                   )}
-                  {trace.failed && (
-                    <button
-                      onClick={() =>
-                        investigate(
-                          clusters.find((c) => c.name === trace.category),
-                        )
-                      }
-                    >
-                      Open related failure cluster ↗
-                    </button>
-                  )}
+                  {trace.failed &&
+                    clusters.some((c) => c.name === trace.category) && (
+                      <button
+                        onClick={() =>
+                          investigate(
+                            clusters.find((c) => c.name === trace.category),
+                          )
+                        }
+                      >
+                        Open related failure cluster ↗
+                      </button>
+                    )}
                   <small>
                     Personal data is redacted in all demonstration trace fields.
                   </small>
@@ -988,7 +1104,7 @@ function App() {
           {page === "Failure Analysis" && (
             <>
               <div className="stats panel">
-                <span>186 failed traces</span>
+                <span>{stats.failed} failed traces</span>
                 <span>4 clusters</span>
                 <span>
                   {
@@ -1026,7 +1142,7 @@ function App() {
                     {cluster.count} traces share this error category. The same
                     execution step fails repeatedly.
                   </p>
-                  {traces
+                  {scope
                     .filter((t) => t.failed && t.category === cluster.name)
                     .slice(0, 3)
                     .map((t) => (
@@ -1042,7 +1158,19 @@ function App() {
                         ↗
                       </button>
                     ))}
-                  <button className="primary" onClick={diagnose}>
+                  {!scope.some(
+                    (t) => t.failed && t.category === cluster.name,
+                  ) && (
+                    <Empty>
+                      No representative failures in this date range. Select a
+                      wider date range.
+                    </Empty>
+                  )}
+                  <button
+                    className="primary"
+                    disabled={!cluster.count}
+                    onClick={diagnose}
+                  >
                     Generate demo diagnosis
                   </button>
                 </Panel>
