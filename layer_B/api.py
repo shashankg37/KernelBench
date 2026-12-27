@@ -158,3 +158,24 @@ def playbook():
 def approvals():
     return get_service().store.list("Approval")
 
+
+@app.post("/demo/observe")
+def observe_demo():
+    """Create synthetic local executions for exploring the workspace."""
+    from .agent import FAULTS, SupportAgent, inject_fault, make_trace
+    from .demo import REQUESTS
+    from .models import uid
+
+    service = get_service()
+    run_id = uid()
+    for fault in FAULTS:
+        config = inject_fault(fault)
+        agent_id = f"demo-{run_id}-{fault}"
+        service.register(agent_id, config)
+        agent = SupportAgent(config)
+        for seed in range(3):
+            request, kind = REQUESTS[fault]
+            trace = make_trace(agent.run(request, kind, seed))
+            trace.agent_id = agent_id
+            service.ingest(trace, publish=False)
+    return {"run_id": run_id, "status": "observed"}

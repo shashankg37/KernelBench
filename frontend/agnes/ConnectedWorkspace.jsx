@@ -340,6 +340,16 @@ export default function ConnectedWorkspace({ page, go }) {
         latency is synthetic. Model diagnosis and judge calls depend on server
         configuration.
       </div>
+      {!snapshot.agents.length && (
+        <Section title="Initialize a demonstration">
+          <p>Create synthetic support-agent executions in the local workspace to explore diagnosis and replay.</p>
+          <button disabled={busy} onClick={() => run(async () => {
+            await request("/demo/observe", "POST");
+            await refresh();
+            setNotice("Synthetic executions added to the workspace.");
+          })}>Create demo executions</button>
+        </Section>
+      )}
       <div className="toolbar">
         <input
           aria-label="Search connected records"
