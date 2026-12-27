@@ -3,20 +3,31 @@ set -euo pipefail
 
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 harness_root="${AGNES_HARNESS_ROOT:-$HOME/src/agnes-harness}"
-harness_revision="${AGNES_HARNESS_REVISION:-$(cat "$repo_root/scripts/agnes-harness-revision.txt")}"
 temp_root="${KERNELBENCH_HARNESS_TMPDIR:-$HOME/.cache/kernelbench-harness}"
 
 if [[ "${1:-}" == run ]]; then
-  python="${KERNELBENCH_PYTHON:-$HOME/.venvs/kernelbench/bin/python}"
-  if [[ ! -x "$python" ]]; then
-    python="$repo_root/.venv/bin/python"
-  fi
-  if [[ ! -x "$python" ]]; then
-    echo "Set KERNELBENCH_PYTHON to the Python executable with KernelBench installed." >&2
+  if [[ ! -f /proc/sys/kernel/osrelease ]] || ! grep -qi microsoft /proc/sys/kernel/osrelease; then
+    echo "Run this command inside WSL2 Ubuntu." >&2
     exit 1
   fi
-  shift
-  exec "$python" "$repo_root/scripts/run-workbench.py" "$@"
+  export PATH="$HOME/.local/bin:$PATH"
+  cd "$repo_root"
+  set -a
+  [[ ! -f .env ]] || source <(sed 's/\r$//' .env)
+  set +a
+  if [[ -z "${AGNES_GENERATOR_SELECTOR:-}" ]]; then
+    echo "Set AGNES_GENERATOR_SELECTOR in .env to your granted Agnes 3.0 Flash route." >&2
+    exit 1
+  fi
+  node_bin="$(cd "$harness_root" && mise which node)"
+  export PATH="$(dirname -- "$node_bin"):$PATH"
+  daemon_entry="$harness_root/packages/cli/dist/local/daemon.mjs"
+  if ! ps -eo args= | grep -F "$daemon_entry" | grep -F -- "--workspace $repo_root" >/dev/null; then
+    "$node_bin" "$harness_root/agnes.mjs" daemon stop
+    "$node_bin" "$harness_root/agnes.mjs" daemon start --workspace "$repo_root"
+  fi
+  "$node_bin" "$harness_root/agnes.mjs" dev "$repo_root/.agh/plugins/optimization"
+  exit $?
 fi
 
 if [[ ! -f /proc/sys/kernel/osrelease ]] || ! grep -qi microsoft /proc/sys/kernel/osrelease; then
@@ -48,15 +59,10 @@ if [[ ! -d "$harness_root/.git" ]]; then
     echo "Harness path exists but is not a Git checkout: $harness_root" >&2
     exit 1
   fi
-  git clone --no-checkout https://github.com/AgnesAI-Labs/agnes-harness.git "$harness_root"
-  git -C "$harness_root" checkout --detach "$harness_revision"
+  git clone https://github.com/AgnesAI-Labs/agnes-harness.git "$harness_root"
 fi
 
 cd "$harness_root"
-if [[ "$(git rev-parse HEAD)" != "$(git rev-parse "$harness_revision^{commit}")" ]]; then
-  echo "Harness checkout differs from the pinned revision. Use a separate checkout or set AGNES_HARNESS_REVISION explicitly." >&2
-  exit 1
-fi
 mise install
 mise exec -- node tools/toolchain/run.mjs install --frozen-lockfile
 
@@ -96,11 +102,10 @@ mise exec -- node tools/toolchain/run.mjs --filter @agnes/cli build:local
 mise exec -- node tools/toolchain/run.mjs exec tsc -b packages/plugin-runtime/tsconfig.json packages/protocol/tsconfig.json
 
 bash "$repo_root/.agh/plugins/optimization/scripts/link-harness-deps.sh" "$harness_root"
-bash "$repo_root/layer_B/harness/setup.sh"
 npm_bin="$(mise which npm)"
 mise exec -- "$npm_bin" run check --prefix "$repo_root/.agh/plugins/optimization"
 
 printf '\nHarness setup and plugin checks succeeded.\n'
 printf 'Harness checkout: %s\n' "$harness_root"
 printf 'Linux temp directory: %s\n' "$TMPDIR"
-printf 'Start the workbench with: bash scripts/setup-harness-wsl.sh run\n'
+printf 'Start Harness with: bash scripts/setup-harness-wsl.sh run\n'

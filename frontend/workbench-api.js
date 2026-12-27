@@ -36,10 +36,7 @@ export async function loadPage(page, runId) {
     } catch {}
     return { overview: connected ? summary.value : overview, connected, readiness: readiness.value };
   }
-  if (page === 'replay' && runId) {
-    const replay = await api(runPath(runId) + '/replay');
-    return { replay, events: replay.events };
-  }
+  if (page === 'replay' && runId) return { events: (await api(runPath(runId) + '/replay')).events };
   if (runId && ['candidates', 'evaluation', 'workspace'].includes(page)) {
     const [run, readiness] = await Promise.all([
       api(runPath(runId)),

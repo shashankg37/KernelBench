@@ -1,13 +1,9 @@
 import CodeEditor from '../CodeEditor';
-import { useState } from 'react';
-import { parseShapeCases, tolerancePresets } from '../run-spec';
 import useAction from '../useAction';
 import { api, runPath, runUrl } from '../workbench-api';
 
 export default function Setup({ initial }) {
   const action = useAction();
-  const [dtype, setDtype] = useState('fp32');
-  const [tolerances, setTolerances] = useState(tolerancePresets.fp32);
   const disabled = initial.loading || !!initial.error || action.busy;
   function openRun(event) {
     event.preventDefault();
@@ -22,11 +18,16 @@ export default function Setup({ initial }) {
     const fields = Object.fromEntries(new FormData(event.currentTarget));
     action.perform('Creating the run…', async () => {
       if (!fields.reference_code.trim() || fields.reference_code.length > 100000) throw new Error('Provide reference code between 1 and 100,000 characters.');
-      const { default_seed, ...specFields } = fields;
-      const shapes = parseShapeCases(fields.shapes, default_seed);
+      let shapes;
+      try { shapes = JSON.parse(fields.shapes); }
+      catch { throw new Error('Shapes must be JSON, for example [[1024], [32, 64]].'); }
+      if (!Array.isArray(shapes) || !shapes.length || shapes.length > 32 ||
+          !shapes.every(shape => Array.isArray(shape) && shape.length && shape.length <= 8 &&
+            shape.every(n => Number.isSafeInteger(n) && n > 0))) {
+        throw new Error('Provide 1–32 shapes with 1–8 positive integer dimensions each.');
+      }
       const run = await api('/runs', {
-        ...specFields, shapes, rtol: Number(fields.rtol), atol: Number(fields.atol),
-        warmup_ms: Number(fields.warmup_ms), benchmark_repetitions: Number(fields.benchmark_repetitions),
+        ...fields, shapes: shapes.map(shape => ({ shape })),
         iteration_budget: Number(fields.iteration_budget),
         gpu_time_budget_seconds: Number(fields.gpu_time_budget_seconds),
         playbook_rule_ids: fields.playbook_rule_ids.split(',').map(id => id.trim()).filter(Boolean),
@@ -69,10 +70,7 @@ export default function Setup({ initial }) {
             </label>
             <label>
               {"Data type"}
-              <select name="dtype" value={dtype} onChange={event => {
-                setDtype(event.target.value);
-                setTolerances(tolerancePresets[event.target.value]);
-              }}>
+              <select name={"dtype"}>
                 <option value={"fp32"}>{"Float32"}</option>
                 <option value={"fp16"}>{"Float16"}</option>
                 <option value={"bf16"}>{"BFloat16"}</option>
@@ -103,17 +101,6 @@ export default function Setup({ initial }) {
               <input name={"gpu_time_budget_seconds"} type={"number"} min={"1"} max={"3600"} required defaultValue={"300"} />
             </label>
           </div>
-          <p>Shapes may include individual seeds, for example <code>{'[{"shape":[1024],"seed":42}]'}</code>.</p>
-          <div className="fields">
-            <label>Default seed<input name="default_seed" type="number" step="1" required defaultValue="0" /></label>
-            {['rtol', 'atol'].map(name => <label key={name}>{name === 'rtol' ? 'Relative tolerance' : 'Absolute tolerance'}
-              <input name={name} type="number" min="0" max="1" step="any" required value={tolerances[name]}
-                onChange={event => setTolerances({ ...tolerances, [name]: event.target.value })} />
-            </label>)}
-            <label>Warmup (ms)<input name="warmup_ms" type="number" min="1" max="10000" required defaultValue="25" /></label>
-            <label>Timing repetitions<input name="benchmark_repetitions" type="number" min="1" max="10000" required defaultValue="100" /></label>
-          </div>
-          <p>Tolerance presets are starting points. Adjust them for the operator's numerical requirements.</p>
           <label>
             {"Playbook rule IDs (comma separated, optional)"}
             <input name={"playbook_rule_ids"} placeholder={"pb-…"} />

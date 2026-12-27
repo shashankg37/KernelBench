@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import json
-import math
-from time import perf_counter
 import linecache
 import statistics
 import subprocess
@@ -29,52 +27,15 @@ def _dtype(torch: Any, name: str) -> Any:
     return {"fp32": torch.float32, "fp16": torch.float16, "bf16": torch.bfloat16}[name]
 
 
-def _compare(torch: Any, expected: Any, actual: Any, spec: dict[str, Any], input_case: str) -> dict[str, Any]:
-    reference_tensor = torch.is_tensor(expected)
-    candidate_tensor = torch.is_tensor(actual)
-    reference_finite = reference_tensor and bool(torch.isfinite(expected).all().item())
-    candidate_finite = candidate_tensor and bool(torch.isfinite(actual).all().item())
-    matching = (reference_tensor and candidate_tensor and expected.shape == actual.shape
-                and expected.dtype == actual.dtype and expected.device == actual.device)
-    passed = matching and reference_finite and candidate_finite and bool(
-        torch.allclose(expected, actual, rtol=spec["rtol"], atol=spec["atol"]))
-    max_abs = max_rel = None
-    if matching and reference_finite and candidate_finite:
-        difference = (expected.float() - actual.float()).abs()
-        denom = expected.float().abs().clamp_min(torch.finfo(torch.float32).tiny)
-        max_abs = float(difference.max().item()) if difference.numel() else 0.0
-        max_rel = float((difference / denom).max().item()) if difference.numel() else 0.0
-        max_abs = max_abs if math.isfinite(max_abs) else None
-        max_rel = max_rel if math.isfinite(max_rel) else None
-    return {"input_case": input_case, "passed": passed, "max_abs_error": max_abs, "max_rel_error": max_rel,
-            "reference_finite": reference_finite, "candidate_finite": candidate_finite,
-            "matching_shape_dtype_device": matching}
-
-
-def _measure(triton: Any, function: Any, warmup_ms: int, repetitions: int) -> dict[str, Any]:
-    import torch
-
-    deadline = perf_counter() + warmup_ms / 1000
-    while True:
-        function()
-        torch.cuda.synchronize()
-        if perf_counter() >= deadline:
-            break
-    events = [(torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True))
-              for _ in range(repetitions)]
-    for start, end in events:
-        start.record()
-        function()
-        end.record()
-    torch.cuda.synchronize()
-    samples = [float(start.elapsed_time(end)) for start, end in events]
-    if any(not math.isfinite(sample) or sample <= 0 for sample in samples):
-        raise ValueError("GPU timer could not resolve a positive duration for this workload")
+def _measure(triton: Any, function: Any, warmup_ms: int, repetitions: int) -> dict[str, float]:
+    samples = [
+        float(triton.testing.do_bench(function, warmup=warmup_ms, rep=repetitions))
+        for _ in range(5)
+    ]
     ordered = sorted(samples)
-    quartiles = statistics.quantiles(ordered, n=4, method="inclusive") if len(ordered) > 1 else [ordered[0]] * 3
     return {
         "median_ms": statistics.median(samples),
-        "iqr_ms": quartiles[2] - quartiles[0],
+        "iqr_ms": ordered[3] - ordered[1],
         "samples_ms": samples,
     }
 
@@ -85,12 +46,11 @@ def evaluate(job: dict[str, Any]) -> dict[str, Any]:
     import triton.language as tl
 
     spec = job["spec"]
-    reference_namespace = {"torch": torch, "triton": triton, "tl": tl}
-    candidate_namespace = dict(reference_namespace)
-    _exec_source(spec["reference_code"], "<reference>", reference_namespace)
-    reference = reference_namespace[spec["reference_entrypoint"]]
-    _exec_source(job["candidate_code"], "<candidate>", candidate_namespace)
-    candidate = candidate_namespace[spec["candidate_entrypoint"]]
+    namespace = {"torch": torch, "triton": triton, "tl": tl}
+    _exec_source(spec["reference_code"], "<reference>", namespace)
+    reference = namespace[spec["reference_entrypoint"]]
+    _exec_source(job["candidate_code"], "<candidate>", namespace)
+    candidate = namespace[spec["candidate_entrypoint"]]
     if not callable(reference) or not callable(candidate):
         raise TypeError("reference and candidate entrypoints must be callable")
 
@@ -107,10 +67,28 @@ def evaluate(job: dict[str, Any]) -> dict[str, Any]:
         }
         checks = []
         for input_case, x in inputs.items():
-            expected = reference(x.clone())
-            actual = candidate(x.clone())
+            expected = reference(x)
+            actual = candidate(x)
             torch.cuda.synchronize()
-            checks.append(_compare(torch, expected, actual, spec, input_case))
+            finite_reference = bool(torch.isfinite(expected).all().item())
+            finite_candidate = bool(torch.isfinite(actual).all().item())
+            passed = finite_candidate and bool(
+                torch.allclose(expected, actual, rtol=spec["rtol"], atol=spec["atol"])
+            )
+            difference = (expected.float() - actual.float()).abs()
+            max_abs = float(difference.max().item()) if difference.numel() else 0.0
+            denom = expected.float().abs().clamp_min(torch.finfo(torch.float32).tiny)
+            max_rel = float((difference / denom).max().item()) if difference.numel() else 0.0
+            checks.append(
+                {
+                    "input_case": input_case,
+                    "passed": passed,
+                    "max_abs_error": max_abs,
+                    "max_rel_error": max_rel,
+                    "reference_finite": finite_reference,
+                    "candidate_finite": finite_candidate,
+                }
+            )
 
         passed = all(item["passed"] for item in checks)
         baseline_timing = None

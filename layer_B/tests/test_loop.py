@@ -14,7 +14,7 @@ def service(tmp_path):
     yield s
     s.store.close()
 
-def draft(s, fault="ambiguous_instruction"):
+def draft(s, fault="vague_description"):
     cfg = inject_fault(fault)
     s.register("agent", cfg)
     request, kind = REQUESTS[fault]
@@ -36,8 +36,17 @@ def test_faults_and_full_replay(service, fault):
     assert result["failing"]["proposed"]["summary"]["pass_rate"]["mean"] == 1
     assert result["sealed_passing"]["proposed"]["summary"]["pass_rate"]["mean"] == 1
     assert result["judge"]["relevance"] == 1
+    assert all(result["gates"].values())
+    for dataset in ("failing", "sealed_passing"):
+        for version in ("baseline", "proposed"):
+            summary = result[dataset][version]["summary"]["pass_rate"]
+            assert summary["min"] <= summary["mean"] <= summary["max"]
+            for seed in result[dataset][version]["per_seed"]:
+                for check in seed["check_counts"].values():
+                    assert check["pass"] + check["fail"] == check["total"]
+                    assert check["total"] <= result[dataset]["case_count"]
     assert result["failing"]["proposed"]["summary"]["avg_latency"]["stddev"] > 0
-    assert "output_schema" in result["failing"]["proposed"]["per_seed"][0]["checks"]
+    assert "expected_tool" in result["failing"]["proposed"]["per_seed"][0]["checks"]
 
 def test_redaction_before_adapter_calls(service):
     class Spy(LocalIntelligence):
@@ -70,7 +79,7 @@ def test_redaction_patterns_and_custom_fields():
 
 def test_cluster_ranking():
     def trace(error, cost):
-        return Trace(execution_status="failed", steps=[Step(step_type="response", step_name="x", error=error, cost=cost)])
+        return Trace(execution_status="failed", steps=[Step(step_type="tool", step_name="x", error=error, cost=cost)])
     groups = cluster([trace("a", 1), trace("a", 1), trace("b", 3)])
     assert [g["error_type"] for g in groups] == ["a", "b"]
     assert groups[0]["score"] == 4
@@ -88,7 +97,7 @@ def test_sealed_cases_never_reach_model(service):
             assert all(c["request"] != "Find the setup guide" for c in cases)
             return super().judge(cases, config)
     service.ai = Spy()
-    p = draft(service, "malformed_output")
+    p = draft(service, "malformed_arguments")
     service.replay(p["id"], ReplayRequest(judge=True))
 
 def test_judge_cannot_override_gate(service):
@@ -140,7 +149,7 @@ def test_approval_writeback_and_playbook(service):
 def test_sealed_regression_blocks_gate(service):
     p = draft(service, "missing_instruction")
     c = Config.model_validate(p["modified"])
-    c.output_mode = "malformed"
+    c.argument_mode = "malformed"
     # The FAQ is a sealed passing case and the policy failure is fixed.
     q = service.edit(p["id"], c)
     result = service.replay(q["id"], ReplayRequest())
@@ -150,7 +159,7 @@ def test_sealed_regression_blocks_gate(service):
 def test_invalid_config_and_seeds(service):
     p = draft(service)
     c = Config.model_validate(p["modified"])
-    c.task_description = ""
+    c.tool_descriptions.pop("search_knowledge_base")
     with pytest.raises(ValueError):
         service.edit(p["id"], c)
     with pytest.raises(ValueError):
@@ -164,7 +173,7 @@ def test_agnes_http_redacts_and_validates():
         seen.append(request)
         assert b"person@example.com" not in request.content
         body = {"failure_description": "failure", "root_cause": "cause", "affected_step": "select",
-                "fault_category": "ambiguous_instruction", "evidence": ["selection"], "confidence": 0.8,
+                "fault_category": "vague_description", "evidence": ["selection"], "confidence": 0.8,
                 "recommended_correction": "clarify"}
         return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(body)}}]})
     ai = AgnesIntelligence("https://example.test/v1", "test-key", "pro", "pro",
@@ -222,9 +231,9 @@ def test_remote_failures_are_recoverable(service):
                 raise RuntimeError("unavailable")
     remote = Remote()
     service.lf = remote
-    config = inject_fault("ambiguous_instruction")
+    config = inject_fault("vague_description")
     service.register("agent", config)
-    req, kind = REQUESTS["ambiguous_instruction"]
+    req, kind = REQUESTS["vague_description"]
     trace = make_trace(SupportAgent(config).run(req, kind))
     trace.agent_id = "agent"
     service.ingest(trace)
@@ -271,7 +280,7 @@ def test_remote_trace_normalization(service):
             return [{"id": "remote-trace"}]
         def trace_detail(self, id):
             return {"id": id, "name": "external", "timestamp": "2026-01-01T00:00:00Z",
-                "observations": [{"name": "response", "level": "ERROR", "statusMessage": "output_validation",
+                "observations": [{"name": "tool", "level": "ERROR", "statusMessage": "schema_validation",
                                   "input": {"email": "person@example.com"}, "latency": 2}]}
     service.lf = Remote()
     assert service.sync_traces()["imported"] == 1

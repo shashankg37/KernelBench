@@ -2,7 +2,6 @@ import BenchmarkCharts from '../BenchmarkCharts';
 import CodeEditor from '../CodeEditor';
 import { useRef, useState } from 'react';
 import useAction from '../useAction';
-import RunExport from '../RunExport';
 import { api, pretty, runPath, runUrl } from '../workbench-api';
 
 const decisions = { approve: 'Approve', revise: 'Request revision', reject: 'Reject' };
@@ -187,7 +186,6 @@ export default function RunReview({ initial, evaluation = false }) {
         <div className="section-heading"><p id="run-summary">{run ? `${run.spec.operator_id} , ${run.run_id} , ${run.status.replaceAll('_', ' ')}` : initial.loading ? 'Loading run…' : ''}</p>
           <button id="refresh-run" disabled={!initial.runId || initial.loading || action.busy} onClick={() => action.perform('Refreshing run…', refresh)}>Refresh run</button></div>
         {run && <div id="run-content">
-          <RunExport run={run} />
           <article className="flow-card baseline"><h2>PyTorch baseline</h2>
             <p id="baseline-meta">{run.spec.dtype.toUpperCase()} , {run.spec.shapes.map(item => item.shape.join(' × ')).join(', ')}</p>
             <details><summary>Reference source</summary><CodeEditor value={run.spec.reference_code} readOnly label="PyTorch baseline source" /></details>

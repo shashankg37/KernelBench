@@ -1,9 +1,14 @@
 """Standalone FastAPI application for Layer B."""
+from functools import lru_cache
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from .models import Config, Trace, Decision, ReplayRequest, Strict
-from .runtime import get_service
+from .service import Service
 from .integrations import IntegrationError
+
+@lru_cache
+def get_service():
+    return Service()
 
 class Registration(Strict):
     agent_id: str
@@ -36,25 +41,41 @@ def overview():
 
 @app.get("/workspace")
 def workspace():
-    """Return the connected workspace's persisted records and lineage."""
+    """Read the persisted workspace without initiating provider synchronization."""
     s = get_service()
-    # Cluster discovery may persist newly observed groups.
-    clusters = s.clusters(sync=False)
-    with s.store.transaction():
-        links = [dict(row) for row in s.store.db.execute(
-            "SELECT source, target, relation FROM links ORDER BY source, target, relation")]
-        return {
-            "health": s.health(),
-            "agents": s.store.list("Agent"),
-            "traces": s.traces(),
-            "clusters": clusters,
-            "patches": s.store.list("Patch"),
-            "evaluations": s.store.list("Evaluation"),
-            "versions": s.store.list("ConfigVersion"),
-            "approvals": s.store.list("Approval"),
-            "playbook": s.store.list("Playbook"),
-            "links": links,
-        }
+    result = {"health": s.health(), "clusters": s.clusters(sync=False)}
+    created = {row["id"]: row["created"] for row in s.store.db.execute("SELECT id,created FROM entities")}
+    result["clusters"] = [{**row, "created_at": created.get(row["id"])} for row in result["clusters"]]
+    for name, kind in {"agents": "Agent", "traces": "Trace", "patches": "Patch",
+                       "versions": "ConfigVersion", "diagnoses": "Diagnosis",
+                       "evaluations": "Evaluation", "approvals": "Approval",
+                       "playbook": "Playbook"}.items():
+        result[name] = [{**row, "created_at": created[row["id"]]} for row in s.store.list(kind)]
+    result["links"] = [dict(row) for row in s.store.db.execute(
+        "SELECT source,target,relation FROM links ORDER BY source,target,relation")]
+    # Generated identifiers and ISO timestamps are structural data. Applying
+    # phone-number patterns to them can break links and date filtering.
+    import re
+    from datetime import datetime
+    def clean(value, field=""):
+        if field.lower() in s.redactor.fields:
+            return "[REDACTED]"
+        if isinstance(value, dict):
+            return {key: clean(item, key) for key, item in value.items()}
+        if isinstance(value, list):
+            return [clean(item, field) for item in value]
+        if isinstance(value, str):
+            if re.fullmatch(r"(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:-result)?|cluster-[0-9a-f]{24}", value):
+                return value
+            if field in ("timestamp", "created_at"):
+                try:
+                    datetime.fromisoformat(value)
+                    return value
+                except ValueError:
+                    pass
+            return s.redactor.clean(value)
+        return value
+    return clean(result)
 
 @app.post("/agents")
 def register(body: Registration):
@@ -137,6 +158,24 @@ def playbook():
 def approvals():
     return get_service().store.list("Approval")
 
-from .harness_api import router as harness_router
-app.include_router(harness_router)
 
+@app.post("/demo/observe")
+def observe_demo():
+    """Create synthetic local executions for exploring the workspace."""
+    from .agent import FAULTS, SupportAgent, inject_fault, make_trace
+    from .demo import REQUESTS
+    from .models import uid
+
+    service = get_service()
+    run_id = uid()
+    for fault in FAULTS:
+        config = inject_fault(fault)
+        agent_id = f"demo-{run_id}-{fault}"
+        service.register(agent_id, config)
+        agent = SupportAgent(config)
+        for seed in range(3):
+            request, kind = REQUESTS[fault]
+            trace = make_trace(agent.run(request, kind, seed))
+            trace.agent_id = agent_id
+            service.ingest(trace, publish=False)
+    return {"run_id": run_id, "status": "observed"}

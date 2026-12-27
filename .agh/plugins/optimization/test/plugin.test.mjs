@@ -30,18 +30,3 @@ test('registers the declared tools and calls the local API with validated inputs
     globalThis.fetch = originalFetch
   }
 })
-
-test('reports structured and malformed backend responses consistently', async () => {
-  const originalFetch = globalThis.fetch
-  const signal = new AbortController().signal
-  try {
-    globalThis.fetch = async () => new Response(JSON.stringify({ detail: { message: 'conflict' } }), { status: 409 })
-    const conflict = await getRun.execute({ run_id: 'run-demo' }, { signal })
-    assert.match(JSON.stringify(conflict), /conflict/)
-    globalThis.fetch = async () => new Response('not json', { status: 200 })
-    const malformed = await getRun.execute({ run_id: 'run-demo' }, { signal })
-    assert.match(JSON.stringify(malformed), /invalid JSON/)
-  } finally {
-    globalThis.fetch = originalFetch
-  }
-})

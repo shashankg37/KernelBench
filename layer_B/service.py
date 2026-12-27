@@ -18,7 +18,7 @@ class Service:
         self.redactor = Redactor(fields)
 
     def register(self, agent_id, config):
-        config.validate_config()
+        config.validate_tools()
         with self.store.transaction():
             if any(a["id"] == agent_id for a in self.store.list("Agent")):
                 return agent_id
@@ -123,53 +123,30 @@ class Service:
                 results.append({"id": cid, **data})
         return sorted(results, key=lambda x: -x["score"])
 
-    def diagnosis_context(self, cluster_id):
+    def diagnose(self, cluster_id):
         c = self.store.get("FailureCluster", cluster_id)
         evidence = {"step": c["step"], "error_type": c["error_type"],
                     "traces": [self.store.get("Trace", t) for t in c["trace_ids"][:3]]}
-        return self.redactor.clean(evidence)
-
-    def diagnose(self, cluster_id):
-        d = self.ai.diagnose(self.diagnosis_context(cluster_id))
-        return self.record_diagnosis(cluster_id, d)
-
-    def record_diagnosis(self, cluster_id, d):
-        from .models import Diagnosis
-        self.store.get("FailureCluster", cluster_id)
-        d = Diagnosis.model_validate(self.redactor.clean(d.model_dump()))
+        d = self.ai.diagnose(self.redactor.clean(evidence))
         with self.store.transaction():
             id = self.store.put("Diagnosis", self.redactor.clean(d.model_dump()),
                                 links=[(cluster_id, "cluster")])
         return {"id": id, **self.redactor.clean(d.model_dump())}
 
-    def proposal_context(self, diagnosis_id):
-        from .models import Diagnosis
-        d = Diagnosis.model_validate(self.store.get("Diagnosis", diagnosis_id))
-        link = self.store.db.execute("SELECT target FROM links WHERE source=? AND relation='cluster'", (diagnosis_id,)).fetchone()
-        c = self.store.get("FailureCluster", link[0])
-        agent = self.store.get("Agent", c["agent_id"])
-        baseline = Config.model_validate(self.store.get("ConfigVersion", agent["active_version"])["config"])
-        return d, Config.model_validate(self.redactor.clean(baseline.model_dump())), agent["active_version"]
-
     def propose(self, diagnosis_id):
-        d, safe_baseline, version = self.proposal_context(diagnosis_id)
-        proposal = self.ai.propose(d, safe_baseline)
-        return self.record_proposal(diagnosis_id, proposal, version)
-
-    def record_proposal(self, diagnosis_id, proposal, base_version):
         from .models import Diagnosis
         d = Diagnosis.model_validate(self.store.get("Diagnosis", diagnosis_id))
         link = self.store.db.execute("SELECT target FROM links WHERE source=? AND relation='cluster'", (diagnosis_id,)).fetchone()
         c = self.store.get("FailureCluster", link[0])
         agent = self.store.get("Agent", c["agent_id"])
-        if agent["active_version"] != base_version:
-            raise ValueError("Baseline changed during generation")
         baseline = Config.model_validate(self.store.get("ConfigVersion", agent["active_version"])["config"])
+        safe_baseline = Config.model_validate(self.redactor.clean(baseline.model_dump()))
+        proposal = self.ai.propose(d, safe_baseline)
         return self._draft(diagnosis_id, c["agent_id"], agent["active_version"], baseline, proposal, d.fault_category)
 
     def _draft(self, diagnosis_id, agent_id, base_id, baseline, proposal, fault):
         import difflib, json
-        proposal.config.validate_config()
+        proposal.config.validate_tools()
         if proposal.config.max_steps != baseline.max_steps:
             raise ValueError("Step limit cannot be changed by a patch")
         if self.redactor.clean(proposal.config.model_dump()) != proposal.config.model_dump():
@@ -187,7 +164,7 @@ class Service:
         return {"id": id, **data}
 
     def edit(self, patch_id, config):
-        config.validate_config()
+        config.validate_tools()
         with self.store.transaction():
             p = self.store.get("Patch", patch_id)
             if p["status"] not in ("draft", "verified", "changes_requested"):

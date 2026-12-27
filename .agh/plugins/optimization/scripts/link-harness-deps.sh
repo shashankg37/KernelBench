@@ -25,19 +25,18 @@ mkdir -p \
   "$plugin_root/node_modules/@agnes" \
   "$plugin_root/node_modules/@sinclair" \
   "$plugin_root/node_modules/@types"
-link_dependency() {
-  local source="$1" destination="$2"
-  if [[ -e "$destination" && ! -L "$destination" ]]; then
-    echo "Refusing to replace an existing dependency directory: $destination" >&2
-    exit 1
-  fi
-  ln -sfn "$source" "$destination"
-}
-link_dependency "$harness_root/packages/plugin-runtime" "$plugin_root/node_modules/@agnes/plugin-runtime"
-link_dependency "$harness_root/packages/extension-api" "$plugin_root/node_modules/@agnes/extension-api"
-link_dependency "$harness_root/packages/plugin-runtime/node_modules/@sinclair/typebox" "$plugin_root/node_modules/@sinclair/typebox"
-link_dependency "$harness_root/node_modules/@types/node" "$plugin_root/node_modules/@types/node"
-link_dependency "$harness_root/node_modules/tsx" "$plugin_root/node_modules/tsx"
-link_dependency "$harness_root/node_modules/typescript" "$plugin_root/node_modules/typescript"
+rm -rf -- \
+  "$plugin_root/node_modules/@agnes/plugin-runtime" \
+  "$plugin_root/node_modules/@agnes/extension-api" \
+  "$plugin_root/node_modules/@sinclair/typebox" \
+  "$plugin_root/node_modules/@types/node" \
+  "$plugin_root/node_modules/tsx" \
+  "$plugin_root/node_modules/typescript"
+ln -sfn "$harness_root/packages/plugin-runtime" "$plugin_root/node_modules/@agnes/plugin-runtime"
+ln -sfn "$harness_root/packages/extension-api" "$plugin_root/node_modules/@agnes/extension-api"
+ln -sfn "$harness_root/packages/plugin-runtime/node_modules/@sinclair/typebox" "$plugin_root/node_modules/@sinclair/typebox"
+ln -sfn "$harness_root/node_modules/@types/node" "$plugin_root/node_modules/@types/node"
+ln -sfn "$harness_root/node_modules/tsx" "$plugin_root/node_modules/tsx"
+ln -sfn "$harness_root/node_modules/typescript" "$plugin_root/node_modules/typescript"
 
 echo "Linked Agnes Harness dependencies from $harness_root"

@@ -22,7 +22,7 @@ function Plot({ data, series, unit }) {
     <YAxis unit={unit} />
     {series.map(item => <Line key={item.key} dataKey={item.key} stroke={item.color} strokeWidth={item.key === 'baseline' ? 1.25 : 1.75}
       strokeDasharray={item.key === 'baseline' ? '5,5' : undefined} fadeEdges={false} curve={curveLinear} showMarkers={item.key !== 'baseline'}
-      markers={{ radius: 7, strokeWidth: 0, ringGap: 0, fadeOnHover: false, enterBlur: 0, showActiveHighlight: false }} />)}
+      markers={{ radius: 2.5, strokeWidth: 0, ringGap: 0, fadeOnHover: false, enterBlur: 0, showActiveHighlight: false }} />)}
     <XAxis labels={labels} numTicks={Math.min(labels.length, 5)} />
     <ChartTooltip dateLabels={labels} datePillAnimation="static" showDatePill={false} dotSize={3} dotHaloScale={0} dotScale={1}
       content={({ point }) => <div className="benchmark-tooltip"><strong>{point.label}</strong>

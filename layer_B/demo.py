@@ -8,8 +8,8 @@ from .models import Decision, ReplayRequest
 from .integrations import LocalIntelligence
 from .service import Service
 
-REQUESTS = {"ambiguous_instruction": ("Return policy", "policy"),
-            "malformed_output": ("Where is the returns FAQ?", "faq"),
+REQUESTS = {"vague_description": ("Return policy", "policy"),
+            "malformed_arguments": ("Where is the returns FAQ?", "faq"),
             "retry_loop": ("Find the setup guide", "guide"),
             "missing_instruction": ("Return policy", "policy")}
 

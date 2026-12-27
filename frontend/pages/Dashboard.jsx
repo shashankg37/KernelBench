@@ -21,7 +21,7 @@ export default function Dashboard({ initial }) {
     <main id={"main"}>
       <div className={"page-heading"}>
         <div>
-
+          
           <h1>{"Optimization overview"}</h1>
           <p>{"Every experiment, verified kernel, and improvement. One clear view."}</p>
         </div>
@@ -43,7 +43,7 @@ export default function Dashboard({ initial }) {
           </span>
           <strong id="stat-runs">{overview?.total_runs ?? "—"}</strong>
           <span className={"metric-note"}>{"All recorded runs"}</span>
-
+          
         </button>
         <button className={"metric"} data-metric="verified" onClick={() => showActivity("verified")}>
           <span className={"metric-label"}>
@@ -54,7 +54,7 @@ export default function Dashboard({ initial }) {
           </span>
           <strong id="stat-verified">{overview?.verified_kernels ?? "—"}</strong>
           <span className={"metric-note"}>{"Passed GPU verification"}</span>
-
+          
         </button>
         <button className={"metric"} data-metric="speedup" onClick={() => showActivity("speedup")}>
           <span className={"metric-label"}>
@@ -65,7 +65,7 @@ export default function Dashboard({ initial }) {
           </span>
           <strong id="stat-speedup">{speed(overview?.average_speedup)}</strong>
           <span className={"metric-note"}>{"Across verified shape benchmarks"}</span>
-
+          
         </button>
         <button className={"metric"} data-metric="correctness" onClick={() => showActivity("correctness")}>
           <span className={"metric-label"}>
@@ -76,14 +76,14 @@ export default function Dashboard({ initial }) {
           </span>
           <strong id="stat-correctness">{Number.isFinite(overview?.correctness_pass_rate) ? Number(overview.correctness_pass_rate.toFixed(1)) + "%" : "—"}</strong>
           <span className={"metric-note"} id={"correctness-detail"}>{overview ? `${overview.checks_passed} / ${overview.checks_total} completed checks passed` : 'Completed correctness checks'}</span>
-
+          
         </button>
       </section>
       <div className={"overview-grid"}>
         <section className={"panel activity-panel"} id="activity" ref={activity}>
           <div className={"panel-heading"}>
             <div>
-
+              
               <h2>{"Recent Optimization Activity"}</h2>
               <p>{"From PyTorch input to a faster, verified kernel."}</p>
             </div>

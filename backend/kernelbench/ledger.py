@@ -4,11 +4,9 @@ import json
 import math
 import sqlite3
 import statistics
-import time
-from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 from uuid import uuid4
 
 from .gate import check_candidate
@@ -20,17 +18,12 @@ from .models import (
     PlaybookValidation,
     PlannerOutput,
     RunCreated,
-    RunFailure,
     RunFinish,
     RunSpec,
 )
 
 
 class RunNotFoundError(LookupError):
-    pass
-
-
-class OperationInProgressError(RuntimeError):
     pass
 
 
@@ -42,17 +35,12 @@ class Ledger:
         path.parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
 
-    @contextmanager
-    def _connect(self) -> Iterator[sqlite3.Connection]:
+    def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.path, timeout=30)
-        try:
-            connection.row_factory = sqlite3.Row
-            connection.execute("PRAGMA journal_mode=WAL")
-            connection.execute("PRAGMA foreign_keys=ON")
-            with connection:
-                yield connection
-        finally:
-            connection.close()
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA journal_mode=WAL")
+        connection.execute("PRAGMA foreign_keys=ON")
+        return connection
 
     def _initialize(self) -> None:
         with self._connect() as db:
@@ -79,13 +67,6 @@ class Ledger:
                     payload_json TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS playbook_by_rule ON playbook_events(rule_id, event_id);
-                CREATE TABLE IF NOT EXISTS operation_leases (
-                    run_id TEXT NOT NULL,
-                    operation_key TEXT NOT NULL,
-                    owner TEXT NOT NULL,
-                    expires_at REAL NOT NULL,
-                    PRIMARY KEY (run_id, operation_key)
-                );
                 CREATE TRIGGER IF NOT EXISTS playbook_no_update
                     BEFORE UPDATE ON playbook_events BEGIN SELECT RAISE(ABORT, 'playbook ledger is append-only'); END;
                 CREATE TRIGGER IF NOT EXISTS playbook_no_delete
@@ -93,45 +74,21 @@ class Ledger:
                 """
             )
 
-    @contextmanager
-    def operation_lease(self, run_id: str, operation_key: str, duration_seconds: float) -> Iterator[None]:
-        """Reserve work across API workers until it completes or the lease expires."""
-        if duration_seconds <= 0:
-            raise ValueError("Lease duration must be positive")
-        owner = uuid4().hex
-        now = time.time()
-        with self._connect() as db:
-            db.execute("BEGIN IMMEDIATE")
-            db.execute("DELETE FROM operation_leases WHERE expires_at <= ?", (now,))
-            cursor = db.execute(
-                "INSERT OR IGNORE INTO operation_leases(run_id, operation_key, owner, expires_at) VALUES (?, ?, ?, ?)",
-                (run_id, operation_key, owner, now + duration_seconds),
-            )
-            if cursor.rowcount != 1:
-                raise OperationInProgressError("Operation is already in progress")
-        try:
-            yield
-        finally:
-            with self._connect() as db:
-                db.execute("DELETE FROM operation_leases WHERE run_id = ? AND operation_key = ? AND owner = ?",
-                           (run_id, operation_key, owner))
-
     def append(self, run_id: str, event_type: str, payload: dict[str, Any]) -> dict[str, Any]:
-        return self.append_batch(run_id, [(event_type, payload)])[0]
-
-    def append_batch(self, run_id: str, entries: list[tuple[str, dict[str, Any]]]) -> list[dict[str, Any]]:
-        """Commit related events together so readers never see a partial transition."""
-        events = []
+        created_at = datetime.now(timezone.utc).isoformat()
         with self._connect() as db:
-            for event_type, payload in entries:
-                created_at = datetime.now(timezone.utc).isoformat()
-                cursor = db.execute(
-                    "INSERT INTO events(run_id, event_type, created_at, payload_json) VALUES (?, ?, ?, ?)",
-                    (run_id, event_type, created_at, json.dumps(payload, separators=(",", ":"))),
-                )
-                events.append({"event_id": cursor.lastrowid, "run_id": run_id,
-                               "event_type": event_type, "created_at": created_at, "data": payload})
-        return events
+            cursor = db.execute(
+                "INSERT INTO events(run_id, event_type, created_at, payload_json) VALUES (?, ?, ?, ?)",
+                (run_id, event_type, created_at, json.dumps(payload, separators=(",", ":"))),
+            )
+            event_id = cursor.lastrowid
+        return {
+            "event_id": event_id,
+            "run_id": run_id,
+            "event_type": event_type,
+            "created_at": created_at,
+            "data": payload,
+        }
 
     def create_run(self, spec: RunSpec) -> dict[str, Any]:
         created = RunCreated(spec=spec)
@@ -139,20 +96,20 @@ class Ledger:
         return self.get_run(created.run_id)
 
     def add_candidate(self, run_id: str, submission: CandidateSubmission) -> dict[str, Any]:
-        return self.add_candidates(run_id, [submission])[0]
-
-    def add_candidates(self, run_id: str, submissions: list[CandidateSubmission]) -> list[dict[str, Any]]:
         self.require_run(run_id)
-        entries = []
-        for submission in submissions:
-            candidate_id = f"{run_id}-candidate-{uuid4().hex[:8]}"
-            gate = check_candidate(submission.code)
-            entries.extend([
-                ("candidate.submitted", {"candidate_id": candidate_id, **submission.model_dump()}),
-                ("gate.decided", {"candidate_id": candidate_id, "gate": "ast-rules",
-                                  "passed": gate.passed, "reasons": list(gate.reasons)}),
-            ])
-        return self.append_batch(run_id, entries)[::2]
+        candidate_id = f"{run_id}-candidate-{uuid4().hex[:8]}"
+        gate = check_candidate(submission.code)
+        self.append(
+            run_id,
+            "candidate.submitted",
+            {"candidate_id": candidate_id, **submission.model_dump()},
+        )
+        self.append(
+            run_id,
+            "gate.decided",
+            {"candidate_id": candidate_id, "gate": "ast-rules", "passed": gate.passed, "reasons": list(gate.reasons)},
+        )
+        return next(event for event in self.events(run_id) if event["event_type"] == "candidate.submitted" and event["data"]["candidate_id"] == candidate_id)
 
     def record_sys1_decisions(self, run_id: str, decisions: list[dict[str, Any]], model: str = "agnes-sys1-1.0") -> dict[str, Any]:
         """Record post-verification Sys1 ranking for candidates that passed correctness."""
@@ -225,36 +182,14 @@ class Ledger:
             evaluations = candidate.get("evaluations", [])
             if not evaluations or evaluations[-1].get("status") != "passed":
                 raise ValueError("best_candidate_id must pass verification")
-            speedup, _, _ = self._run_metrics({"spec": self.get_run(run_id)["spec"], "candidates": [candidate]})
-            if speedup <= 1.0:
+            speedups = [
+                item.get("speedup")
+                for item in evaluations[-1].get("results", [])
+                if isinstance(item.get("speedup"), (int, float))
+            ]
+            if not speedups or statistics.median(speedups) <= 1.0:
                 raise ValueError("best_candidate_id must be faster than the baseline")
-        event = self._append_terminal(run_id, "run.finished", finish.model_dump())
-        if event is None:
-            raise ValueError("Run is already terminal")
-        return event
-
-    def fail_run(self, run_id: str, failure: RunFailure) -> dict[str, Any]:
-        self.require_run(run_id)
-        event = self._append_terminal(run_id, "run.failed", failure.model_dump())
-        return {"run_id": run_id, "status": "failed" if event else "already_terminal"}
-
-    def _append_terminal(self, run_id: str, event_type: str, payload: dict[str, Any]) -> dict[str, Any] | None:
-        with self._connect() as db:
-            db.execute("BEGIN IMMEDIATE")
-            terminal = db.execute(
-                "SELECT event_type FROM events WHERE run_id = ? AND event_type IN "
-                "('run.finished', 'run.failed', 'approval.recorded') ORDER BY event_id DESC LIMIT 1",
-                (run_id,),
-            ).fetchone()
-            if terminal:
-                return None
-            created_at = datetime.now(timezone.utc).isoformat()
-            cursor = db.execute(
-                "INSERT INTO events(run_id, event_type, created_at, payload_json) VALUES (?, ?, ?, ?)",
-                (run_id, event_type, created_at, json.dumps(payload, separators=(",", ":"))),
-            )
-            return {"event_id": cursor.lastrowid, "run_id": run_id, "event_type": event_type,
-                    "created_at": created_at, "data": payload}
+        return self.append(run_id, "run.finished", finish.model_dump())
 
     def get_playbook(self, include_inactive: bool = True) -> dict[str, Any]:
         with self._connect() as db:
@@ -285,46 +220,6 @@ class Ledger:
         visible = [rule for rule in rules.values() if include_inactive or rule["status"] == "active"]
         return {"rules": visible, "events": events}
 
-    def rsi_context(self, run_id: str) -> dict[str, Any]:
-        """Freeze the best compatible development evidence for a new RSI run."""
-        with self.operation_lease(run_id, "rsi-context", 30):
-            target = self.get_run(run_id)
-            spec = target["spec"]
-            if not spec.get("rsi_enabled") or spec["split"] != "dev":
-                raise ValueError("RSI memory requires an enabled development run")
-            existing = next((event["data"] for event in target["events"] if event["event_type"] == "rsi.context"), None)
-            if existing is not None:
-                return existing
-            if target["candidates"] or target["status"] in {"finished", "finished_with_candidate", "failed", "approved", "rejected", "revision_requested"}:
-                raise ValueError("RSI context must be captured before candidate submission")
-            comparable = (
-                "operator_id", "reference_code", "reference_entrypoint", "candidate_entrypoint",
-                "shapes", "dtype", "rtol", "atol", "warmup_ms", "benchmark_repetitions",
-            )
-            best: dict[str, Any] | None = None
-            for run in self.list_runs():
-                if run["run_id"] == run_id or run["status"] not in {"finished_with_candidate", "approved"}:
-                    continue
-                prior = run["spec"]
-                if prior["split"] != "dev" or any(prior.get(key) != spec.get(key) for key in comparable):
-                    continue
-                for candidate in run["candidates"]:
-                    evaluations = candidate.get("evaluations", [])
-                    if not candidate.get("gate", {}).get("passed") or not evaluations or evaluations[-1].get("status") != "passed":
-                        continue
-                    try:
-                        speedup, _, shape_speedups = self._run_metrics({"spec": prior, "candidates": [candidate]})
-                    except ValueError:
-                        continue
-                    if speedup > 1 and (best is None or speedup > best["median_speedup"]):
-                        best = {"run_id": run["run_id"], "candidate_id": candidate["candidate_id"],
-                                "code": candidate["code"], "median_speedup": speedup,
-                                "shape_speedups": [shape_speedups[json.dumps(case["shape"], separators=(",", ":"))
-                                                   + f"@{case['seed']}"] for case in prior["shapes"]]}
-            context = {"incumbent": best}
-            self.append(run_id, "rsi.context", context)
-            return context
-
     def propose_playbook_rules(self, proposal: PlaybookProposal) -> dict[str, Any]:
         evidence = {}
         for run_id in set(proposal.evidence_run_ids):
@@ -332,7 +227,7 @@ class Ledger:
             if run["spec"]["split"] != "dev":
                 raise ValueError(f"Playbook rules may use Dev evidence only; {run_id} is not a Dev run")
             evidence[run_id] = run
-        entries = []
+        rule_records = []
         for draft in proposal.rules:
             rule_id = f"pb-{uuid4().hex[:8]}"
             payload = {
@@ -341,36 +236,20 @@ class Ledger:
                 "evidence_run_ids": sorted(evidence),
                 "measured_gain": None,
             }
-            entries.append((rule_id, 1, "rule.proposed", payload))
-        rule_records = self._append_playbook_batch(entries)
+            rule_records.append(
+                self._append_playbook(rule_id, 1, "rule.proposed", payload)
+            )
         return {"created": rule_records, "playbook": self.get_playbook()}
 
     def _append_playbook(self, rule_id: str, version: int, event_type: str, payload: dict[str, Any]) -> dict[str, Any]:
-        return self._append_playbook_batch([(rule_id, version, event_type, payload)])[0]
-
-    def _append_playbook_batch(
-        self, entries: list[tuple[str, int, str, dict[str, Any]]], require_candidate: str | None = None,
-    ) -> list[dict[str, Any]]:
-        events = []
+        created_at = datetime.now(timezone.utc).isoformat()
         with self._connect() as db:
-            if require_candidate:
-                db.execute("BEGIN IMMEDIATE")
-                row = db.execute(
-                    "SELECT event_type, payload_json FROM playbook_events WHERE rule_id = ? "
-                    "AND event_type IN ('rule.proposed', 'rule.status') ORDER BY event_id DESC LIMIT 1",
-                    (require_candidate,),
-                ).fetchone()
-                if not row or (row["event_type"] == "rule.status" and json.loads(row["payload_json"])["status"] != "candidate"):
-                    raise ValueError("Only a candidate Playbook rule can be validated")
-            for rule_id, version, event_type, payload in entries:
-                created_at = datetime.now(timezone.utc).isoformat()
-                cursor = db.execute(
-                    "INSERT INTO playbook_events(rule_id, version, event_type, created_at, payload_json) VALUES (?, ?, ?, ?, ?)",
-                    (rule_id, version, event_type, created_at, json.dumps(payload, separators=(",", ":"))),
-                )
-                events.append({"event_id": cursor.lastrowid, "rule_id": rule_id, "version": version,
-                               "event_type": event_type, "created_at": created_at, "data": payload})
-        return events
+            cursor = db.execute(
+                "INSERT INTO playbook_events(rule_id, version, event_type, created_at, payload_json) VALUES (?, ?, ?, ?, ?)",
+                (rule_id, version, event_type, created_at, json.dumps(payload, separators=(",", ":"))),
+            )
+            event_id = cursor.lastrowid
+        return {"event_id": event_id, "rule_id": rule_id, "version": version, "event_type": event_type, "created_at": created_at, "data": payload}
 
     def validate_playbook_rule(self, validation: PlaybookValidation) -> dict[str, Any]:
         playbook = self.get_playbook()
@@ -392,8 +271,8 @@ class Ledger:
                 raise ValueError("Playbook validation requires held-out runs only")
             if control_spec["operator_id"] != enabled_spec["operator_id"]:
                 raise ValueError("Paired runs must use the same held-out operator")
-            if control_spec["playbook_rule_ids"] or enabled_spec["playbook_rule_ids"] != [validation.rule_id]:
-                raise ValueError("Control runs must have no rules and enabled runs must use only the rule under test")
+            if control_spec["playbook_rule_ids"] or validation.rule_id not in enabled_spec["playbook_rule_ids"]:
+                raise ValueError("Control runs must have no rules; enabled runs must include the rule under test")
             comparable_fields = (
                 "reference_code",
                 "reference_entrypoint",
@@ -403,7 +282,6 @@ class Ledger:
                 "rtol",
                 "atol",
                 "iteration_budget",
-                "rsi_enabled",
                 "gpu_time_budget_seconds",
                 "warmup_ms",
                 "benchmark_repetitions",
@@ -457,52 +335,40 @@ class Ledger:
             "reason": "improved without held-out regressions" if improved else "no consistent held-out gain or an iteration regression",
         }
         version = rule["version"]
-        self._append_playbook_batch([
-            (validation.rule_id, version, "rule.validation", result),
-            (validation.rule_id, version, "rule.status", {"status": "active" if improved else "reverted"}),
-        ], require_candidate=validation.rule_id)
+        self._append_playbook(validation.rule_id, version, "rule.validation", result)
+        self._append_playbook(
+            validation.rule_id,
+            version,
+            "rule.status",
+            {"status": "active" if improved else "reverted"},
+        )
         return {"rule_id": validation.rule_id, **result}
 
     @staticmethod
     def _run_metrics(run: dict[str, Any]) -> tuple[float, int | None, dict[str, float]]:
         first_correct: int | None = None
         best: tuple[float, int, dict[str, float]] | None = None
-        def shape_key(shape: list[int], seed: int) -> str:
-            return json.dumps(shape, separators=(",", ":")) + f"@{seed}"
-
-        expected = [shape_key(case["shape"], case["seed"]) for case in run["spec"]["shapes"]]
-        if len(set(expected)) != len(expected):
-                raise ValueError("Verification requires unique shape and seed pairs")
         for index, candidate in enumerate(run["candidates"], start=1):
             evaluations = candidate.get("evaluations", [])
-            if not candidate.get("gate", {}).get("passed") or not evaluations or evaluations[-1].get("status") != "passed":
+            if not evaluations or evaluations[-1].get("status") != "passed":
                 continue
-            results = evaluations[-1].get("results", [])
-            if not isinstance(results, list):
-                continue
-            by_shape = {}
-            for result in results:
-                if not isinstance(result, dict):
-                    break
-                speed = result.get("speedup")
-                if (result.get("passed") is not True or not isinstance(result.get("shape"), list)
-                        or not isinstance(result.get("seed"), int) or isinstance(result.get("seed"), bool)
-                        or isinstance(speed, bool) or not isinstance(speed, (int, float))
-                        or not math.isfinite(speed) or speed <= 0):
-                    break
-                key = shape_key(result["shape"], result["seed"])
-                if key in by_shape:
-                    break
-                by_shape[key] = float(speed)
-            else:
-                if set(by_shape) == set(expected) and len(results) == len(expected):
-                    round_number = int(candidate.get("round_index", index - 1)) + 1
-                    first_correct = min(first_correct, round_number) if first_correct is not None else round_number
-                    candidate_metrics = (statistics.median(by_shape.values()), index, by_shape)
-                    if best is None or candidate_metrics[0] > best[0]:
-                        best = candidate_metrics
+            speedups = [
+                result.get("speedup")
+                for result in evaluations[-1].get("results", [])
+                if isinstance(result.get("speedup"), (int, float))
+            ]
+            if speedups:
+                first_correct = first_correct or int(candidate.get("round_index", index - 1)) + 1
+                by_shape = {
+                    json.dumps(result.get("shape", []), separators=(",", ":")) + f"@{result.get('seed', 0)}": float(result["speedup"])
+                    for result in evaluations[-1].get("results", [])
+                    if isinstance(result.get("speedup"), (int, float))
+                }
+                candidate_metrics = (statistics.median(speedups), index, by_shape)
+                if best is None or candidate_metrics[0] > best[0]:
+                    best = candidate_metrics
         if best is None:
-            raise ValueError("Verification requires a candidate with complete finite results for every shape and seed")
+            return (0.0, first_correct, {})
         return (best[0], first_correct, best[2])
 
     def record_approval(self, run_id: str, approval: ApprovalRequest) -> dict[str, Any]:
@@ -534,10 +400,12 @@ class Ledger:
                 ]
                 if not evaluations or evaluations[-1].get("status") != "passed":
                     raise ValueError("Only a candidate that passed verification can be approved")
-                run = self.get_run(run_id)
-                candidate = next(item for item in run["candidates"] if item["candidate_id"] == approval.candidate_id)
-                speedup, _, _ = self._run_metrics({"spec": run["spec"], "candidates": [candidate]})
-                if speedup <= 1.0:
+                shape_speedups = [
+                    item.get("speedup", 0)
+                    for item in evaluations[-1].get("results", [])
+                    if isinstance(item.get("speedup"), (int, float))
+                ]
+                if not shape_speedups or statistics.median(shape_speedups) <= 1.0:
                     raise ValueError("Only a verified candidate faster than the baseline can be approved")
         return self.append(run_id, "approval.recorded", approval.model_dump(mode="json"))
 

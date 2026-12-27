@@ -1,35 +1,6 @@
 # AGNES Layer B
 
-## Connected workspace
-
-Install the dependencies in `layer_B/requirements.txt`, then build and launch
-the workspace from the repository root.
-
-```powershell
-npm install
-npm run build:agnes
-python -m uvicorn layer_B.web:app --host 127.0.0.1 --port 4175
-```
-
-Open http://127.0.0.1:4175/agnes/. The workspace reads the Layer B API through
-`/layer-b` on the same origin. An empty workspace offers a button to create
-synthetic executions locally. Select a failure to diagnose it, propose and
-edit a patch, run replay, and record a reviewer decision. Approved versions
-and their evidence appear in Version History. The synthetic executions are
-not exported to Langfuse.
-
-The KernelBench navigation link defaults to `http://127.0.0.1:4174/workbench/`.
-Set `KERNELBENCH_WORKBENCH_URL` when building the Agnes workspace to use a
-different deployment address, then rebuild with `npm run build:agnes`.
-The KernelBench sidebar links back to the Agnes workspace. Set
-`AGNES_WORKSPACE_URL` during the KernelBench frontend build to change that URL.
-
-Run `npm run test:agnes` and `python -m pytest layer_B/tests -q` to verify
-the frontend models and local API workflow.
-
-The standalone Agnes Harness plugin and WSL launcher are documented in [harness/README.md](harness/README.md).
-
-An independent, backend-only trace-to-fix loop for a small LangGraph request-processing agent. It observes executions, clusters failures, diagnoses them, proposes configuration drafts, verifies them with replay, and records explicit review decisions. No model weights or Layer A files are changed.
+An independent, backend-only trace-to-fix loop for a small LangGraph knowledge-base agent. It observes executions, clusters failures, diagnoses them, proposes configuration drafts, verifies them with replay, and records explicit review decisions. No model weights or Layer A files are changed.
 
 ## Setup
 
@@ -98,7 +69,7 @@ Use `--db PATH` before the command to select a database. CLI decisions prompt fo
 
 ## Evaluation and privacy
 
-The deterministic LangGraph runtime interprets requests and generates structured responses directly. Four faulty configurations exercise ambiguous instructions, malformed output, repeated responses and missing instructions. Faults are scoped to corresponding request types so each scenario has previously passing cases. Replay checks output schemas, required fields, step limits and exact matches where applicable.
+The deterministic LangGraph runtime selects and validates the knowledge-base search tool. Four independently constructed faulty configurations exercise ambiguous selection, malformed search arguments, repeated searches and an incomplete policy response. Faults are scoped to the corresponding request types so that each scenario has previously passing cases.
 
 Replay owns the sealed passing cases. Diagnosis and patch adapters receive redacted failure evidence and configuration only. Replay exposes aggregate passing metrics, and checks regression per sealed case. The judge receives failing examples only. Acceptance requires improved failing pass rate, no sealed case regression, deterministic reporting and a passing redaction check. Seeded latency is synthetic and reproducible. The local judge is a deterministic demonstration stub.
 

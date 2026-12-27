@@ -6,13 +6,12 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
-const renderBundle = process.env.KERNELBENCH_RENDER_BUNDLE ?? './node_modules/.cache/kernelbench-render.cjs';
+const renderBundle = './node_modules/.cache/kernelbench-render.cjs';
 const common = {
   absWorkingDir: repo,
   bundle: true,
   jsx: 'automatic',
-  define: { 'process.env.NODE_ENV': '"production"',
-    __AGNES_WORKSPACE_URL__: JSON.stringify(process.env.AGNES_WORKSPACE_URL || 'http://127.0.0.1:4175/agnes/') },
+  define: { 'process.env.NODE_ENV': '"production"' },
 };
 
 execFileSync(process.execPath, [fileURLToPath(new URL('../node_modules/@tailwindcss/cli/dist/index.mjs', import.meta.url)),
