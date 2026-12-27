@@ -47,6 +47,7 @@ class RunSpec(BaseModel):
     rtol: float = Field(default=1e-5, ge=0, le=1)
     atol: float = Field(default=1e-5, ge=0, le=1)
     iteration_budget: int = Field(default=3, ge=1, le=50)
+    rsi_enabled: bool = False
     gpu_time_budget_seconds: int = Field(default=300, ge=1, le=3600)
     warmup_ms: int = Field(default=25, ge=1, le=10_000)
     benchmark_repetitions: int = Field(default=100, ge=1, le=10_000)
@@ -63,6 +64,9 @@ class RunSpec(BaseModel):
 
     @model_validator(mode="after")
     def fixed_model_roles(self) -> "RunSpec":
+        cases = [(tuple(case.shape), case.seed) for case in self.shapes]
+        if len(set(cases)) != len(cases):
+            raise ValueError("shape and seed pairs must be unique")
         expected = {"generator": "agnes-3.0-flash", "planner": "agnes-3.0-flash"}
         if self.model_roles != expected:
             raise ValueError("model_roles must use Agnes 3.0 Flash for generation and planning")
@@ -93,6 +97,20 @@ class CandidateSubmission(BaseModel):
         if value != "agnes-3.0-flash":
             raise ValueError("candidate generation must use agnes-3.0-flash")
         return value
+
+
+class CandidateBatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    candidates: list[CandidateSubmission] = Field(min_length=3, max_length=3)
+
+    @model_validator(mode="after")
+    def one_distinct_round(self) -> "CandidateBatch":
+        if len({item.round_index for item in self.candidates}) != 1:
+            raise ValueError("All candidates must belong to the same round")
+        if len({item.code.strip() for item in self.candidates}) != len(self.candidates):
+            raise ValueError("Candidates must have distinct source code")
+        return self
 
 
 class GenerationRequest(BaseModel):
@@ -130,6 +148,12 @@ class RunFinish(BaseModel):
 
     stop_reason: str = Field(min_length=1, max_length=200)
     best_candidate_id: str | None = None
+
+
+class RunFailure(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str = Field(min_length=1, max_length=200)
 
 
 class ModelCall(BaseModel):

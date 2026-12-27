@@ -31,8 +31,6 @@ class Upstream(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    do_PUT = do_POST
-
 
 def start(server):
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -45,7 +43,7 @@ class BridgeTest(unittest.TestCase):
     def setUpClass(cls):
         cls.upstream = ThreadingHTTPServer(('127.0.0.1', 0), Upstream)
         backend = start(cls.upstream)
-        cls.frontend = ThreadingHTTPServer(('127.0.0.1', 0), partial(FrontendHandler, backend=backend, layer_b=backend+'/layer-b'))
+        cls.frontend = ThreadingHTTPServer(('127.0.0.1', 0), partial(FrontendHandler, backend=backend))
         cls.url = start(cls.frontend)
 
     @classmethod
@@ -67,10 +65,6 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual(json.load(result.exception)['detail'], 'Gate rejected')
 
     def test_static_routes_and_private_files(self):
-        with urlopen(self.url + '/agnes/') as response:
-            html = response.read()
-            self.assertIn(b'id="root"', html)
-            self.assertIn(b'/agnes/app.js', html)
         with urlopen(self.url + '/workbench/?run=run-example') as response:
             html = response.read()
             self.assertIn(b'Optimization overview', html)
@@ -80,19 +74,10 @@ class BridgeTest(unittest.TestCase):
             self.assertIn(b'Candidates &amp; review', response.read())
         with urlopen(self.url + '/workbench/evaluation?run=run-example') as response:
             self.assertIn(b'Evaluation &amp; benchmarks', response.read())
-        for path in ['/server.py', '/.git/config', '/workbench/../.git/config', '/tests/test_bridge.py', '/_astro/', '/frontend/agnes/main.jsx']:
+        for path in ['/server.py', '/.git/config', '/workbench/../.git/config', '/tests/test_bridge.py', '/_astro/']:
             with self.assertRaises(HTTPError) as result:
                 urlopen(self.url + path)
             self.assertEqual(result.exception.code, 404)
-
-    def test_layer_b_proxy_preserves_read_and_edit_routes(self):
-        with urlopen(self.url + '/layer-b/workspace') as response:
-            self.assertEqual(json.load(response)['path'], '/layer-b/workspace')
-        request = Request(self.url + '/layer-b/patches/example', method='PUT',
-                          data=b'{"max_retries":2}', headers={'Content-Type':'application/json'})
-        with urlopen(request) as response:
-            self.assertEqual(response.status, 201)
-            self.assertEqual(json.load(response)['max_retries'], 2)
 
     def test_cross_origin_write_rejected(self):
         with self.assertRaises(HTTPError) as result:

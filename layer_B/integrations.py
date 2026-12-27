@@ -20,7 +20,7 @@ class LocalIntelligence:
 
     def diagnose(self, evidence: dict) -> Diagnosis:
         error = evidence["error_type"]
-        category = {"wrong_tool": "vague_description", "schema_validation": "malformed_arguments",
+        category = {"ambiguous_instruction": "ambiguous_instruction", "output_validation": "malformed_output",
                     "retry_loop": "retry_loop", "missing_fields": "missing_instruction"}.get(error)
         if category is None:
             raise ValueError("Local diagnosis does not support this error type")
@@ -32,16 +32,16 @@ class LocalIntelligence:
     def propose(self, diagnosis: Diagnosis, baseline: Config) -> PatchProposal:
         c = baseline.model_copy(deep=True)
         default = Config()
-        if diagnosis.fault_category == "vague_description":
-            c.tool_descriptions = default.tool_descriptions
-        elif diagnosis.fault_category == "malformed_arguments":
-            c.argument_mode = "valid"
+        if diagnosis.fault_category == "ambiguous_instruction":
+            c.task_description = default.task_description
+        elif diagnosis.fault_category == "malformed_output":
+            c.output_mode = "valid"
         elif diagnosis.fault_category == "retry_loop":
             c.max_retries = 0
         else:
             c.system_prompt = default.system_prompt
         return PatchProposal(config=c, reason=diagnosis.root_cause,
-                             expected_improvement="Restore correct tool execution and complete responses")
+                             expected_improvement="Restore valid, complete responses")
 
 class AgnesIntelligence:
     def __init__(self, base_url: str, key: str, planner: str, generator: str, transport=None):
@@ -101,7 +101,7 @@ class Langfuse:
         ):
             for s in trace.steps:
                 with self.client.start_as_current_observation(
-                    name=s.step_name, as_type="tool" if s.step_type == "tool" else "span",
+                    name=s.step_name, as_type="span",
                     input=s.input, output=s.output, metadata=s.model_dump(mode="json"),
                     level="ERROR" if s.error else "DEFAULT", status_message=s.error
                 ):

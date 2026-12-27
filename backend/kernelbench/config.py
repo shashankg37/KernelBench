@@ -22,7 +22,7 @@ class Settings:
     planner_model: str
     generator_selector: str
     sys1_enabled: bool = False
-    execution_backend: str = "colab"
+    execution_backend: str = "modal"
     colab_cli_executable: str = "colab"
     colab_cli_auth: str = "oauth2"
     modal_app_name: str = "kernelbench-sandbox"
@@ -51,7 +51,7 @@ class Settings:
             planner_model=os.getenv("AGNES_PLANNER_MODEL", "agnes-3.0-flash"),
             generator_selector=os.getenv("AGNES_GENERATOR_SELECTOR", ""),
             sys1_enabled=os.getenv("KERNELBENCH_SYS1_ENABLED", "false").lower() in {"1", "true", "yes"},
-            execution_backend=os.getenv("KERNELBENCH_EXECUTION_BACKEND", "colab").lower(),
+            execution_backend=os.getenv("KERNELBENCH_EXECUTION_BACKEND", "modal").lower(),
             colab_cli_executable=os.getenv("KERNELBENCH_COLAB_CLI", "colab"),
             colab_cli_auth=os.getenv("KERNELBENCH_COLAB_CLI_AUTH", "oauth2").lower(),
             modal_app_name=os.getenv("KERNELBENCH_MODAL_APP_NAME", "kernelbench-sandbox"),
@@ -73,7 +73,9 @@ class Settings:
         worker_ready = False
         gpu_name = None
         worker_error = None
-        if self.colab_worker_url and self.colab_worker_token:
+        # Probe only the selected execution backend. An unused worker must not
+        # delay readiness for Modal or Colab CLI.
+        if self.execution_backend == "colab" and self.colab_worker_url and self.colab_worker_token:
             if urlparse(self.colab_worker_url).scheme != "https":
                 worker_error = "Colab worker URL must use HTTPS."
             else:
@@ -142,6 +144,7 @@ class Settings:
             },
             "colab_t4": {
                 "configured": worker_ready,
+                "checked": self.execution_backend == "colab",
                 "worker_url_configured": bool(self.colab_worker_url),
                 "token_configured": bool(self.colab_worker_token),
                 "gpu": gpu_name,

@@ -1,28 +1,22 @@
-"""Deterministic LangGraph knowledge-base support agent."""
+"""Deterministic LangGraph request-processing agent without external tools."""
 import random
 from typing import TypedDict
 from langgraph.graph import StateGraph, START, END
 from pydantic import BaseModel, ValidationError
 from .models import Config, Step, Trace
 
-class SearchArgs(BaseModel):
-    query: str
+FAULTS = ("ambiguous_instruction", "malformed_output", "retry_loop", "missing_instruction")
 
-SCHEMAS = {"search_knowledge_base": SearchArgs}
-
-def search_knowledge_base(query: str) -> dict:
-    article = "Setup starts in Settings." if "setup" in query.lower() else "Returns are available within 30 days."
-    return {"article": article, "query": query}
-
-TOOLS = {"search_knowledge_base": search_knowledge_base}
-FAULTS = ("vague_description", "malformed_arguments", "retry_loop", "missing_instruction")
+class Answer(BaseModel):
+    summary: str
+    next_step: str
 
 def inject_fault(fault: str) -> Config:
     c = Config()
-    if fault == "vague_description":
-        c.tool_descriptions["search_knowledge_base"] = "Handle things."
-    elif fault == "malformed_arguments":
-        c.argument_mode = "malformed"
+    if fault == "ambiguous_instruction":
+        c.task_description = "Handle things."
+    elif fault == "malformed_output":
+        c.output_mode = "malformed"
     elif fault == "retry_loop":
         c.max_retries = 3
     elif fault == "missing_instruction":
@@ -37,65 +31,48 @@ class State(TypedDict, total=False):
     seed: int
     steps: list[Step]
     answer: dict
-    called: str | None
-    error: bool
 
 class SupportAgent:
     def __init__(self, config: Config):
-        self.config = config.validate_tools()
+        self.config = config.validate_config()
         graph = StateGraph(State)
-        graph.add_node("select", self.select)
-        graph.add_node("execute", self.execute)
+        graph.add_node("interpret", self.interpret)
         graph.add_node("respond", self.respond)
-        graph.add_edge(START, "select")
-        graph.add_edge("select", "execute")
-        graph.add_edge("execute", "respond")
+        graph.add_edge(START, "interpret")
+        graph.add_edge("interpret", "respond")
         graph.add_edge("respond", END)
         self.graph = graph.compile()
 
-    def select(self, s: State):
+    def interpret(self, s: State):
         if s["kind"] not in ("policy", "faq", "guide"):
             raise ValueError("Unknown request kind")
-        tool = "search_knowledge_base"
-        if s["kind"] == "policy" and self.config.tool_descriptions[tool] == "Handle things.":
-            tool = None
-        return {"called": tool, "steps": [Step(step_type="selection", step_name="select",
-            output=tool, error="wrong_tool" if tool is None else None, cost=0.001, latency=0.01)]}
-
-    def execute(self, s: State):
-        tool = s["called"]
-        steps = list(s["steps"])
-        if tool is None:
-            return {"steps": steps, "error": True}
-        args = {"query": s["request"]}
-        if self.config.argument_mode == "malformed" and s["kind"] == "faq":
-            args = {"unexpected": "value"}
-        output = {}
-        failed = False
-        # The injected policy repeats successful guide searches.
-        retries = self.config.max_retries if s["kind"] == "guide" else 0
-        for _ in range(retries + 1):
-            try:
-                parsed = SCHEMAS[tool].model_validate(args)
-                output = TOOLS[tool](**parsed.model_dump())
-                error = None
-            except (ValidationError, ValueError):
-                error = "schema_validation"
-                failed = True
-            steps.append(Step(step_type="tool", step_name=tool, input=args, output=output,
-                              error=error, cost=0.002, latency=0.02))
-        if retries:
-            steps[-1].error = "retry_loop"
-            failed = True
-        return {"steps": steps, "error": failed}
+        ambiguous = s["kind"] == "policy" and self.config.task_description == "Handle things."
+        return {"steps": [Step(step_type="interpretation", step_name="interpret",
+            input=s["request"], error="ambiguous_instruction" if ambiguous else None,
+            cost=0.001, latency=0.01)]}
 
     def respond(self, s: State):
-        answer = {"summary": "Support result"}
+        steps = list(s["steps"])
+        summary = "Setup starts in Settings." if s["kind"] == "guide" else "Returns are available within 30 days."
+        answer = {"summary": summary}
         if "next_step" in self.config.system_prompt or s["kind"] != "policy":
             answer["next_step"] = "Review the result"
-        return {"answer": answer, "steps": s["steps"] + [
-            Step(step_type="response", step_name="respond", output=answer,
-                 error="missing_fields" if "next_step" not in answer else None, cost=0.001, latency=0.01)]}
+        if s["kind"] == "faq" and self.config.output_mode == "malformed":
+            answer = {"unexpected": "value"}
+        if steps[0].error == "ambiguous_instruction":
+            answer = {"summary": "Please clarify", "next_step": "Provide more detail"}
+        try:
+            Answer.model_validate(answer)
+            error = None
+        except ValidationError:
+            error = "missing_fields" if "summary" in answer and "next_step" not in answer else "output_validation"
+        retries = self.config.max_retries if s["kind"] == "guide" else 0
+        for _ in range(retries + 1):
+            steps.append(Step(step_type="response", step_name="respond", output=answer,
+                error=error, cost=0.001, latency=0.01))
+        if retries:
+            steps[-1].error = "retry_loop"
+        return {"answer": answer, "steps": steps}
 
     def run(self, request: str, kind: str, seed: int = 0) -> State:
         result = self.graph.invoke({"request": request, "kind": kind, "seed": seed})
@@ -105,6 +82,6 @@ class SupportAgent:
         return result
 
 def make_trace(result: State) -> Trace:
-    return Trace(execution_status="failed" if result.get("error") or any(s.error for s in result["steps"]) else "success",
+    return Trace(execution_status="failed" if any(s.error for s in result["steps"]) else "success",
                  steps=result["steps"])
 

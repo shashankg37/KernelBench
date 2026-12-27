@@ -8,7 +8,7 @@ export default function Runs({ initial }) {
     <main id={"main"}>
       <div className={"page-heading"}>
         <div>
-          
+
           <h1>{"My Runs"}</h1>
           <p>{"Your complete optimization history, from first input to approval."}</p>
         </div>

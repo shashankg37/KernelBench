@@ -34,13 +34,7 @@ class Redactor:
 
     def trace(self, trace: Trace) -> Trace:
         data = trace.model_dump(mode="json")
-        cleaned = self.clean(data)
-        # Execution metadata is not free text. Phone patterns must not alter a
-        # generated UUID or make a valid execution timestamp unparsable.
-        if re.fullmatch(r"[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", trace.trace_id):
-            cleaned["trace_id"] = trace.trace_id
-        cleaned["timestamp"] = data["timestamp"]
-        return Trace.model_validate(cleaned)
+        return Trace.model_validate(self.clean(data))
 
     def passes(self) -> bool:
         sample = {"email": "person@example.com", "text": "123-45-6789", "token": "secret",
