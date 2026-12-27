@@ -13,6 +13,9 @@ def test_standalone_workspace_serves_shared_assets_without_exposing_repository()
             assert response.content
         for path in ['/server.py','/.env','/layer_B/service.py','/data/agnes-browser-ui-80792680.sqlite3']:
             assert client.get(path).status_code == 404
+        response=client.get('/workbench/',follow_redirects=False)
+        assert response.status_code == 307
+        assert response.headers['location']=='http://127.0.0.1:4174/workbench/'
 
 def test_workspace_snapshot_preserves_config_and_lineage_without_provider_sync(monkeypatch):
     service = Service(":memory:", ai=LocalIntelligence(), offline=True)

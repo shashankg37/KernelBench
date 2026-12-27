@@ -323,8 +323,7 @@ export default function ConnectedWorkspace({ page, go }) {
               <code>
                 python -m uvicorn layer_B.web:app --host 127.0.0.1 --port 4175
               </code>
-              , then open <code>http://127.0.0.1:4175/agnes/</code> and select
-              Connected data.
+              , then open <code>http://127.0.0.1:4175/agnes/</code> or retry this page.
             </p>
             <button disabled={busy} onClick={() => run(refresh)}>
               Retry connection
@@ -498,7 +497,7 @@ export default function ConnectedWorkspace({ page, go }) {
             {!activity.length&&<p>No recorded activity in the selected agent and date range.</p>}
             {activity.map(event=><button key={event.kind+event.id} className="activity activity-event" onClick={()=>run(async()=>{
               setAgent(event.agent_id || 'all');setQuery('');
-              if(event.clusterId){setClusterId(event.clusterId);setDiagnosis(null)}
+              if(event.clusterId){setClusterId(event.clusterId);setDiagnosis(event.kind==='diagnosis'?{...event.record,clusterId:event.clusterId}:null)}
               if(event.patchId)await inspect(event.patchId);
               if(event.kind==='evaluation'){setArchivedReport(await request('/evaluations/'+event.id));setArchive(event.id)}
               if(event.versionId)setToVersion(event.versionId);
@@ -560,6 +559,7 @@ export default function ConnectedWorkspace({ page, go }) {
                 onTraces={() => {
                   setAgent(a.id);
                   setStatus("all");
+                  setErrorType('all');setQuery('');
                   go("Trace Explorer");
                 }}
                 onFailures={() => {
@@ -815,6 +815,7 @@ export default function ConnectedWorkspace({ page, go }) {
                 {patch.expected_improvement}
               </p>
               <div className="actions">
+                <button disabled={busy || pendingEdit} onClick={()=>run(async()=>{const next=await request('/diagnoses/'+patch.diagnosis_id+'/patch','POST');await inspect(next.id);await refresh();setNotice('New proposal generated against the current baseline. Previous revisions remain in history.')})}>Regenerate proposal</button>
                 <button
                   onClick={() =>
                     setDraft(JSON.stringify(patch.modified, null, 2))

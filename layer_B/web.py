@@ -30,3 +30,7 @@ def interface_font():
 @app.get("/")
 def home():
     return RedirectResponse("/agnes/")
+
+@app.get('/workbench/')
+def workbench():
+    return RedirectResponse('http://127.0.0.1:4174/workbench/')

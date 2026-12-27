@@ -22,6 +22,13 @@ bars open their supporting investigation. Agent/date filters scope trace charts;
 status charts show stored records for the selected agent. Missing measurements
 are not plotted as zero.
 
+Trace columns support sorting and error-category filtering. Overview includes
+recent persisted activity with links to its diagnosis, patch, evaluation or
+version. Settings can save distinct replay seeds and the judge preference in
+this browser; these preferences do not change server-side privacy or approval
+policies. Regenerating a proposal retains prior revisions and uses the agent's
+current baseline.
+
 For connected data, run the same-origin Layer B launcher:
 
 ```powershell

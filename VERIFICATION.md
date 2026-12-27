@@ -1,5 +1,25 @@
 # Updated application verification
 
+## Saved goal follow-up
+
+Restarted the frontend, KernelBench API and isolated Layer B service. Added
+sortable trace columns (including numeric token counts), error-category filters,
+filtered trace selection, a recent activity feed linked to persisted evaluation,
+proposal, diagnosis and version records, and validated browser-persisted replay
+preferences. Diagnosis activity opens the stored diagnosis. Proposals can be
+regenerated against the current baseline while previous records remain intact.
+The standalone Layer B server now serves its shared logo/font assets through
+explicit routes and links back to the main workbench on port 4174.
+
+Checks: 32 frontend tests, 24 Layer B tests, production frontend build and
+`git diff --check` passed. Browser checks verified error filtering, sortable
+headers, duplicate-seed rejection, valid settings saved across reload, an
+activity opening its exact evaluation, and standalone logo assets. Also verified
+regenerating a rejected proposal into a new draft, replaying that draft to an
+eligible evaluation, and opening the stored diagnosis from activity. Previous
+rejected and approved records remained in the history. The browser captured no
+console errors during those checks. No additional live model service was configured.
+
 ## Layer B theme and analytics follow-up
 
 Applied the shared design to all nine pages, with warm near-black/gold styling
