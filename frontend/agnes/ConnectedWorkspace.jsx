@@ -5,7 +5,7 @@ import SeedComparison, {
   SeedStats,
   DeterministicChecks,
 } from "./SeedComparison";
-import { selectTraces, scopedClusters, sourceSearch,displayRecord } from "./connected-data";
+import { selectTraces, scopedClusters, sourceSearch,displayRecord,sortTraces,traceTokens,replayPreferences,workspaceActivity } from "./connected-data";
 import { agentMetrics } from "./agent-profile";
 import { formatMetric } from "./report-data";
 import { TimelineChart, FailureChart, StatusChart } from './AnalyticsCharts';
@@ -191,6 +191,8 @@ function Report({ report,modelJudge=false }) {
   );
 }
 export default function ConnectedWorkspace({ page, go }) {
+  const preferenceKey='layer-b-replay-preferences';
+  const [initialPreferences] = useState(()=>{try{return replayPreferences(JSON.parse(localStorage.getItem(preferenceKey)) || {seeds:'101,202,303'})}catch{return {seeds:'101,202,303',judge:false}}});
   const [snapshot, setSnapshot] = useState(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
@@ -204,8 +206,9 @@ export default function ConnectedWorkspace({ page, go }) {
     [status, setStatus] = useState("all"),
     [agent, setAgent] = useState("all"),
     [range, setRange] = useState("all");
-  const [seeds, setSeeds] = useState("101,202,303"),
-    [judge, setJudge] = useState(false),
+  const [errorType,setErrorType]=useState('all'), [traceSort,setTraceSort]=useState({key:'timestamp',direction:'desc'}), [refreshedAt,setRefreshedAt]=useState(null);
+  const [seeds, setSeeds] = useState(initialPreferences.seeds),
+    [judge, setJudge] = useState(initialPreferences.judge),
     [reviewer, setReviewer] = useState(""),
     [comment, setComment] = useState(""),
     [archive, setArchive] = useState("");
@@ -216,6 +219,7 @@ export default function ConnectedWorkspace({ page, go }) {
   async function refresh() {
     const data = await request("/workspace");
     setSnapshot(data);
+    setRefreshedAt(new Date().toISOString());
     return data;
   }
   async function run(action) {
@@ -233,7 +237,7 @@ export default function ConnectedWorkspace({ page, go }) {
     let active = true;
     request("/workspace")
       .then((data) => {
-        if (active) setSnapshot(data);
+        if (active) {setSnapshot(data);setRefreshedAt(new Date().toISOString())}
       })
       .catch((e) => {
         if (active) setError(e.message);
@@ -257,18 +261,23 @@ export default function ConnectedWorkspace({ page, go }) {
       ?.target;
   const emptySnapshot = { traces: [], clusters: [] };
   const scopedRows = selectTraces(snapshot || emptySnapshot, { agent, range });
-  const rows = selectTraces(snapshot || emptySnapshot, {
+  const rows = sortTraces(selectTraces(snapshot || emptySnapshot, {
     agent,
     range,
     status,
     query,
-  });
+    errorType,
+  }),traceSort.key,traceSort.direction);
+  const errorTypes=[...new Set(scopedRows.flatMap(t=>(t.steps || []).map(s=>s.error).filter(Boolean)))].sort();
+  const activity=snapshot?workspaceActivity(snapshot,agent,range):[];
   const currentClusters = scopedClusters(snapshot || emptySnapshot, scopedRows).sort((a,b)=>b.frequency-a.frequency||a.error_type.localeCompare(b.error_type));
   const metrics = agentMetrics(scopedRows);
   const results = snapshot ? sourceSearch(snapshot, query) : [];
   const cluster = currentClusters.find((c) => c.id === clusterId);
   const selectedTrace =
-    snapshot?.traces.find((t) => t.id === traceId) || rows[0];
+    rows.find((t) => t.id === traceId) || rows[0];
+  function sortBy(key){setTraceSort(old=>({key,direction:old.key===key&&old.direction==='asc'?'desc':'asc'}))}
+  function sortHeading(key,label){return <th aria-sort={traceSort.key===key?(traceSort.direction==='asc'?'ascending':'descending'):'none'}><button className="sort-heading" onClick={()=>sortBy(key)}>{label}{traceSort.key===key?<small>{traceSort.direction==='asc'?'Ascending':'Descending'}</small>:null}</button></th>}
   const pendingEdit =
     patch && draft !== JSON.stringify(patch.modified, null, 2);
   async function decide(action) {
@@ -377,6 +386,7 @@ export default function ConnectedWorkspace({ page, go }) {
           Sync traces
         </button>
       </div>
+      <p className="refresh-meta">Snapshot refreshed: {refreshedAt?new Date(refreshedAt).toLocaleString():'Not yet refreshed'}. Remote synchronization is explicit.</p>
       {query && (
         <Section title="Search results">
           {results.length ? (
@@ -483,6 +493,17 @@ export default function ConnectedWorkspace({ page, go }) {
               </button>
             ))}
           </Section>
+          <Section title="Recent platform activity">
+            {!activity.length&&<p>No recorded activity in the selected agent and date range.</p>}
+            {activity.map(event=><button key={event.kind+event.id} className="activity activity-event" onClick={()=>run(async()=>{
+              setAgent(event.agent_id || 'all');setQuery('');
+              if(event.clusterId){setClusterId(event.clusterId);setDiagnosis(null)}
+              if(event.patchId)await inspect(event.patchId);
+              if(event.kind==='evaluation'){setArchivedReport(await request('/evaluations/'+event.id));setArchive(event.id)}
+              if(event.versionId)setToVersion(event.versionId);
+              go(event.page);
+            })}><span>{event.label}<small>{event.agent_id} / {event.id}</small></span><time dateTime={event.timestamp}>{new Date(event.timestamp).toLocaleString()}</time></button>)}
+          </Section>
         </>
       )}
       {page === "Agents" && (
@@ -564,15 +585,19 @@ export default function ConnectedWorkspace({ page, go }) {
             <option value="success">Successful</option>
             <option value="failed">Failed</option>
           </select>
+          <select aria-label="Trace error category" value={errorType} onChange={e=>setErrorType(e.target.value)}><option value="all">All errors</option>{errorTypes.map(type=><option key={type}>{type}</option>)}</select>
+          <button onClick={()=>{setStatus('all');setErrorType('all');setQuery('');setTraceSort({key:'timestamp',direction:'desc'})}}>Clear trace filters</button>
           <div className="split">
             <Section title={`Execution traces , ${rows.length}`}>
               <table>
                 <thead>
                   <tr>
-                    <th>Trace</th>
-                    <th>Agent</th>
-                    <th>Status</th>
-                    <th>Start</th>
+                    {sortHeading('id','Trace')}
+                    {sortHeading('agent_id','Agent')}
+                    {sortHeading('execution_status','Status')}
+                    {sortHeading('timestamp','Start')}
+                    {sortHeading('tokens','Tokens')}
+                    <th>Error category</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -584,6 +609,8 @@ export default function ConnectedWorkspace({ page, go }) {
                       <td>{t.agent_id}</td>
                       <td>{t.execution_status}</td>
                       <td>{t.timestamp}</td>
+                      <td>{traceTokens(t)}</td>
+                      <td>{[...new Set((t.steps || []).map(s=>s.error).filter(Boolean))].join(', ') || 'None'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -598,9 +625,8 @@ export default function ConnectedWorkspace({ page, go }) {
             <Section title={selectedTrace?.id || "Select a trace"}>
               {selectedTrace && (
                 <>
-                  <p>
-                    {selectedTrace.execution_status}, {selectedTrace.steps.reduce((s,t)=>s+t.tokens,0)} tokens. Timing is not measured and cost is not metered.
-                  </p>
+                  <p>{selectedTrace.agent_id} / {selectedTrace.timestamp}</p>
+                  <p>{selectedTrace.execution_status}, {traceTokens(selectedTrace)} tokens. Timing is not measured and cost is not metered.</p>
                   <button
                     onClick={() =>
                       run(async () => {
@@ -825,17 +851,11 @@ export default function ConnectedWorkspace({ page, go }) {
                   }
                   onClick={() =>
                     run(async () => {
-                      const parsed = seeds.split(",").map((x) => x.trim());
-                      if (
-                        parsed.some(
-                          (x) => !x || !Number.isSafeInteger(Number(x)),
-                        )
-                      )
-                        throw Error("Seeds must be integers.");
+                      const preferences=replayPreferences({seeds,judge});
                       await request(
                         "/patches/" + patch.id + "/evaluate",
                         "POST",
-                        { seeds: parsed.map(Number), judge },
+                        { seeds: preferences.seeds.split(',').map(Number), judge:preferences.judge },
                       );
                       await inspect(patch.id);
                       await refresh();
@@ -1096,6 +1116,7 @@ export default function ConnectedWorkspace({ page, go }) {
               />{" "}
               Request a secondary judge
             </label>
+            <button onClick={()=>run(async()=>{const preferences=replayPreferences({seeds,judge});localStorage.setItem(preferenceKey,JSON.stringify(preferences));setSeeds(preferences.seeds);setNotice('Replay preferences saved in this browser.')})}>Save replay preferences</button>
             <p>
               Execution limits are part of the registered agent configuration.
               Patches cannot change the service's execution cap.

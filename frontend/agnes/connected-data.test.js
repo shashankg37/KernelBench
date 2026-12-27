@@ -5,6 +5,7 @@ import {
   scopedClusters,
   sourceSearch,
   displayRecord,
+  sortTraces,traceTokens,replayPreferences,workspaceActivity,
 } from "./connected-data.js";
 const snapshot = {
   traces: [
@@ -41,6 +42,25 @@ test("cluster evidence is scoped to the selected agent and date", () => {
       .length,
     1,
   );
+});
+
+test('trace error filters and numeric token sorting preserve source records',()=>{
+  const data={traces:[{id:'a',timestamp:'2026-12-26',steps:[{tokens:10,error:'schema_validation'}]},{id:'b',timestamp:'2026-12-25',steps:[{tokens:2}]}]};
+  assert.equal(selectTraces(data,{errorType:'schema_validation'})[0].id,'a');
+  assert.equal(sortTraces(data.traces,'tokens','asc')[0].id,'b');
+  assert.equal(sortTraces(data.traces)[0].id,'a');
+  assert.equal(data.traces[0].id,'a');assert.equal(traceTokens({}),0);
+});
+test('replay preferences reject duplicate, blank, fractional and unsafe seeds',()=>{
+  assert.deepEqual(replayPreferences({seeds:' 11, 22 ',judge:true}),{seeds:'11,22',judge:true});
+  for(const seeds of ['','1','1,1','1,','1.5,2','9007199254740992,2',Array.from({length:21},(_,i)=>i).join(',')])assert.throws(()=>replayPreferences({seeds}));
+});
+test('activity resolves agent lineage, limits dates, and preserves evaluation target',()=>{
+  const data={clusters:[{id:'c',agent_id:'a',error_type:'wrong_tool',created_at:'2026-12-25'}],diagnoses:[{id:'d',created_at:'2026-12-26'}],patches:[{id:'p',agent_id:'a',revision:1,created_at:'2026-12-26'}],evaluations:[{id:'e',patch_id:'p',eligible:true,created_at:'2026-12-27'}],versions:[{id:'v',agent_id:'b',status:'approved',number:2,created_at:'2026-12-27'}],links:[{source:'d',relation:'cluster',target:'c'}]};
+  const events=workspaceActivity(data,'a');
+  assert.equal(events[0].id,'e');assert.equal(events[0].patchId,'p');
+  assert.equal(events.find(e=>e.id==='d').clusterId,'c');assert.equal(events.length,4);
+  assert.equal(workspaceActivity(data,'a','1',Date.parse('2026-12-27T12:00Z')).length,1);
 });
 test("connected search resolves versions, agents and trace records", () => {
   assert.equal(sourceSearch(snapshot, "version-a")[0].page, "Version History");

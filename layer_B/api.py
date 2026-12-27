@@ -45,6 +45,7 @@ def workspace():
     s = get_service()
     result = {"health": s.health(), "clusters": s.clusters(sync=False)}
     created = {row["id"]: row["created"] for row in s.store.db.execute("SELECT id,created FROM entities")}
+    result["clusters"] = [{**row, "created_at": created.get(row["id"])} for row in result["clusters"]]
     for name, kind in {"agents": "Agent", "traces": "Trace", "patches": "Patch",
                        "versions": "ConfigVersion", "diagnoses": "Diagnosis",
                        "evaluations": "Evaluation", "approvals": "Approval",
