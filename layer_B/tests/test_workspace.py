@@ -5,6 +5,15 @@ from layer_B.service import Service
 from layer_B.models import Config
 from layer_B.integrations import LocalIntelligence
 
+def test_standalone_workspace_serves_shared_assets_without_exposing_repository():
+    with TestClient(app) as client:
+        for path in ['/kernelbench-logo.svg','/sign-in/mark.svg','/_astro/inter-latin-variable.Dx4kXJAl.woff2']:
+            response = client.get(path)
+            assert response.status_code == 200
+            assert response.content
+        for path in ['/server.py','/.env','/layer_B/service.py','/data/agnes-browser-ui-80792680.sqlite3']:
+            assert client.get(path).status_code == 404
+
 def test_workspace_snapshot_preserves_config_and_lineage_without_provider_sync(monkeypatch):
     service = Service(":memory:", ai=LocalIntelligence(), offline=True)
     service.register("support", Config())
@@ -74,6 +83,7 @@ def test_connected_api_journey_and_partial_writeback_retry(monkeypatch):
             snapshot = client.get("/layer-b/workspace").json()
             cluster = snapshot["clusters"][0]
             assert cluster["frequency"] == 1
+            assert cluster["created_at"]
             diagnosis = client.post(f"/layer-b/clusters/{cluster['id']}/diagnose").json()
             patch = client.post(f"/layer-b/diagnoses/{diagnosis['id']}/patch").json()
             result = client.post(f"/layer-b/patches/{patch['id']}/evaluate",

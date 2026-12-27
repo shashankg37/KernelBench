@@ -396,7 +396,7 @@ export default function ConnectedWorkspace({ page, go }) {
                 className="activity"
                 onClick={() =>
                   run(async () => {
-                    if (kind === "traces") setTraceId(record.id);
+                    if (kind === "traces") {setTraceId(record.id);setAgent(record.agent_id);setRange('all');setStatus('all');setErrorType('all')}
                     if (kind === "agents") setAgent(record.id);
                     if (kind === "clusters") {
                       setClusterId(record.id);
@@ -462,6 +462,7 @@ export default function ConnectedWorkspace({ page, go }) {
                 key={title}
                 onClick={() => {
                   setStatus(i === 1 ? "failed" : "all");
+                  setErrorType('all');setQuery('');
                   go(i === 5 ? "Failure Analysis" : "Trace Explorer");
                 }}
               >
@@ -720,6 +721,7 @@ export default function ConnectedWorkspace({ page, go }) {
                   key={id}
                   onClick={() => {
                     setTraceId(id);
+                    setStatus('all');setErrorType('all');setQuery('');
                     go("Trace Explorer");
                   }}
                 >
