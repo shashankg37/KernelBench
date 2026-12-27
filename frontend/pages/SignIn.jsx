@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import OptimizationAnimation from '../OptimizationAnimation';
 
 
 const preview = '';
@@ -10,9 +11,46 @@ export default function SignIn() {
   const [status, setStatus] = useState(preview);
   const [register, setRegister] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [googleReady, setGoogleReady] = useState(false);
   const email = useRef(null);
   const emailButton = useRef(null);
   const restoreFocus = useRef(false);
+  const googleButton = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.onload = async () => {
+      try {
+        const response = await fetch('/api/auth/google/config');
+        if (!response.ok) throw new Error('Google sign-in is unavailable.');
+        const config = await response.json();
+        if (cancelled || !config.client_id) return;
+        window.google.accounts.id.initialize({
+          client_id: config.client_id, nonce: config.nonce,
+          callback: async ({ credential }) => {
+            setStatus('Signing in…');
+            try {
+              const result = await fetch('/api/auth/google', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ credential }),
+              });
+              const data = await result.json();
+              if (!result.ok) throw new Error(data.detail || 'Google sign-in failed.');
+              location.assign('/workbench/');
+            } catch (error) { setStatus(error.message); }
+          },
+        });
+        if (googleButton.current) window.google.accounts.id.renderButton(googleButton.current,
+          { theme: 'outline', size: 'large', text: 'continue_with', width: 320 });
+        setGoogleReady(true);
+      } catch (error) { if (!cancelled) setStatus(error.message); }
+    };
+    document.head.appendChild(script);
+    return () => { cancelled = true; script.remove(); };
+  }, []);
 
   useEffect(() => {
     if (showEmail) email.current.focus();
@@ -23,6 +61,8 @@ export default function SignIn() {
     if (method === 'Email') {
       setStatus(preview);
       setShowEmail(true);
+    } else if (method === 'Google') {
+      setStatus('Google sign-in is not configured yet. Please continue with email.');
     } else {
       setStatus(method + ' sign-in is coming soon. Please continue with email.');
     }
@@ -39,7 +79,8 @@ export default function SignIn() {
       <div className="panel">
         <aside aria-labelledby="intro-title" className="intro">
           <h2 id="intro-title">Optimize PyTorch operators<br />with verified GPU kernels.</h2>
-          <p>Generate Triton candidates, verify their outputs, and benchmark passing kernels on  GPUs.</p>
+          <p>Generate Triton candidates, verify their outputs, and benchmark passing kernels on real GPUs.</p>
+          <OptimizationAnimation />
           
         </aside>
         <section aria-labelledby={showEmail ? 'email-title' : 'title'} className="auth">
@@ -87,7 +128,8 @@ export default function SignIn() {
               <div id="methods">
                 <h1 id="title">Sign in to KernelBench</h1>
                 <div className="providers">
-                  {providers.map(method => (
+                  <div ref={googleButton} />
+                  {providers.filter(method => method !== 'Google' || !googleReady).map(method => (
                     <button key={method} ref={method === 'Email' ? emailButton : null}
                       className={method === 'Email' ? 'primary' : 'provider-mock'}
                       aria-describedby={method === 'Email' ? undefined : 'auth-status'}
@@ -99,8 +141,8 @@ export default function SignIn() {
               </div>
             )}
             <p className="status" id="auth-status" role="status">{status}</p>
+            <p className="home"><a href="/agnes/">Sign in to Layer B</a></p>
             <p className="home"><a href="/workbench/">Open the local dashboard</a></p>
-            <p className="home">Return to the <a href="/">KernelBench homepage</a></p>
           </div>
         </section>
       </div>

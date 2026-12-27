@@ -35,6 +35,29 @@ def test_auth_lifecycle(tmp_path):
         assert client.post("/auth/logout", headers={"Origin": "https://elsewhere.example"}).status_code == 403
 
 
+def test_google_login(tmp_path, monkeypatch):
+    from google.oauth2 import id_token
+    settings = replace(Settings.from_env(), database_path=tmp_path / 'google.db',
+                       auth_enabled=True, google_client_id='test-client')
+    with TestClient(create_app(settings)) as client:
+        config = client.get('/auth/google/config').json()
+        claims = {'sub': 'google-subject', 'email': 'google@example.com',
+                  'email_verified': True, 'nonce': 'wrong'}
+        def verify(token, transport, audience):
+            assert audience == 'test-client'
+            if token == 'invalid':
+                raise ValueError('invalid')
+            return claims
+        monkeypatch.setattr(id_token, 'verify_oauth2_token', verify)
+        assert client.post('/auth/google', json={'credential': 'invalid'}).status_code == 401
+        assert client.post('/auth/google', json={'credential': 'valid'}).status_code == 401
+        claims['nonce'] = config['nonce']
+        result = client.post('/auth/google', json={'credential': 'valid'})
+        assert result.status_code == 200
+        assert client.get('/auth/me').json()['user']['email'] == 'google@example.com'
+        assert client.post('/auth/google', json={'credential': 'valid'}).status_code == 401
+
+
 def test_auth_attempt_limit(tmp_path):
     settings = replace(Settings.from_env(), database_path=tmp_path / "runs.db",
                        auth_enabled=True, jwt_secret="test-secret-" * 4)

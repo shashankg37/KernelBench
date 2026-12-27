@@ -154,3 +154,7 @@ Back up that database with the ledger. Registration and login allow 30 attempts 
 per 15 minutes. Behind the frontend bridge this limit is shared by its clients.
 API tools can use the session JWT as a Bearer token. `KERNELBENCH_AUTH_ENABLED=false`
 explicitly disables API protection for isolated development workflows.
+# Google sign-in
+
+Create a Google OAuth client of type Web application and add `http://127.0.0.1:4174` and `http://localhost:4174` as authorized JavaScript origins. Set `KERNELBENCH_GOOGLE_CLIENT_ID` in the backend environment and restart the backend. No client secret is needed for this Google Identity Services flow. For deployment add the HTTPS frontend origin and enable secure cookies. Existing email accounts must continue signing in with email; Google identities are not automatically linked by email.
+

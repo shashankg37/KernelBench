@@ -34,6 +34,7 @@ class Settings:
     generator_api_base_url: str = "https://apihub.agnes-ai.com/v1"
     generator_api_key: str = field(default="", repr=False)
     auth_enabled: bool = False
+    google_client_id: str = ""
     auth_cookie_secure: bool = False
     jwt_secret: str = field(default="", repr=False)
 
@@ -64,6 +65,7 @@ class Settings:
             auth_enabled=os.getenv("KERNELBENCH_AUTH_ENABLED", "true").lower() == "true",
             auth_cookie_secure=os.getenv("KERNELBENCH_COOKIE_SECURE", "false").lower() == "true",
             jwt_secret=os.getenv("KERNELBENCH_JWT_SECRET", ""),
+            google_client_id=os.getenv("KERNELBENCH_GOOGLE_CLIENT_ID", ""),
         )
 
     def readiness(self) -> dict[str, object]:
