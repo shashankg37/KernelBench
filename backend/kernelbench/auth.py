@@ -3,6 +3,7 @@ from __future__ import annotations
 import secrets
 import sqlite3
 import time
+import os
 from pathlib import Path
 
 import jwt
@@ -79,7 +80,13 @@ def install_auth(app, settings):
             origin = request.headers.get("origin")
             expected = request.headers.get("x-kernelbench-origin") or str(request.base_url).rstrip("/")
             # Only trust the frontend bridge header from the loopback server.
-            if request.headers.get("x-kernelbench-origin") and request.client.host not in {"127.0.0.1", "::1"}:
+            trusted_proxy_hosts = {"127.0.0.1", "::1"}
+            trusted_proxy_hosts.update(
+                host.strip()
+                for host in os.getenv("KERNELBENCH_TRUSTED_PROXY_HOSTS", "").split(",")
+                if host.strip()
+            )
+            if request.headers.get("x-kernelbench-origin") and request.client.host not in trusted_proxy_hosts:
                 return JSONResponse({"detail": "Invalid proxy origin."}, status_code=403)
             if origin and origin != expected:
                 return JSONResponse({"detail": "Cross-origin request rejected."}, status_code=403)

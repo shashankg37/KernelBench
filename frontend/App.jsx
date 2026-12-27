@@ -105,6 +105,10 @@ function Sidebar({ page, activeRun }) {
             </a>
           );
         })}
+        <a href={__AGNES_WORKSPACE_URL__} title="Agnes workspace" aria-label="Agnes workspace">
+          <span aria-hidden="true" className="nav-symbol">◎</span>
+          <span className="nav-text">Agnes workspace</span>
+        </a>
       </nav>
       <SignOut className="sidebar-signout" />
     </aside>

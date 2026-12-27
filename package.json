@@ -5,7 +5,8 @@
   "scripts": {
     "build": "node frontend/build.mjs && node frontend/agnes/build.mjs",
     "build:agnes": "node frontend/agnes/build.mjs",
-    "test:agnes": "node --test frontend/agnes/analytics.test.js frontend/agnes/workflow.test.js frontend/agnes/agent-profile.test.js frontend/agnes/diagnosis.test.js frontend/agnes/connected-data.test.js frontend/agnes/report.test.js"
+    "test": "node --test frontend/*.test.js frontend/agnes/*.test.js",
+    "test:agnes": "node --test frontend/agnes/*.test.js"
   },
   "dependencies": {
     "@number-flow/react": "^0.6.2",

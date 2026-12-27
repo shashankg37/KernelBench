@@ -87,7 +87,7 @@ def test_only_verified_faster_candidate_can_be_approved(tmp_path: Path) -> None:
         candidate_id,
         {
             "status": "passed",
-            "results": [{"speedup": 1.2}, {"speedup": 1.1}, {"speedup": 1.3}],
+            "results": [{"shape": [17], "seed": 4, "passed": True, "speedup": 1.2}],
         },
     )
     decision = ledger.record_approval(
@@ -188,6 +188,7 @@ def test_readiness_requires_colab_t4_and_does_not_expose_token() -> None:
         generator_model="agnes-3.0-flash",
         planner_model="agnes-3.0-flash",
         generator_selector="test-account/agnes-3.0-flash",
+        execution_backend="colab",
     )
     with patch("kernelbench.config.urlopen", return_value=Response()):
         readiness = settings.readiness()
@@ -304,12 +305,12 @@ def test_playbook_requires_dev_evidence_and_heldout_gain_without_regressions(tmp
         ledger.record_candidate_result(
             control["run_id"],
             control_candidate["data"]["candidate_id"],
-            {"status": "passed", "results": [{"speedup": 1.0}]},
+            {"status": "passed", "results": [{"shape": [17], "seed": 4, "passed": True, "speedup": 1.0}]},
         )
         ledger.record_candidate_result(
             enabled["run_id"],
             enabled_candidate["data"]["candidate_id"],
-            {"status": "passed", "results": [{"speedup": 1.2}]},
+            {"status": "passed", "results": [{"shape": [17], "seed": 4, "passed": True, "speedup": 1.2}]},
         )
         pairs.append(ValidationPair(control_run_id=control["run_id"], playbook_run_id=enabled["run_id"]))
 

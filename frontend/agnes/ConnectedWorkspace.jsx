@@ -313,8 +313,7 @@ export default function ConnectedWorkspace({ page, go }) {
               <code>
                 python -m uvicorn layer_B.web:app --host 127.0.0.1 --port 4175
               </code>
-              , then open <code>http://127.0.0.1:4175/agnes/</code> and select
-              Connected data.
+              , then open <code>http://127.0.0.1:4175/agnes/</code>.
             </p>
             <button disabled={busy} onClick={() => run(refresh)}>
               Retry connection
@@ -333,12 +332,22 @@ export default function ConnectedWorkspace({ page, go }) {
       </div>
       {!snapshot.agents.length && (
         <Section title="Initialize a demonstration">
-          <p>Create synthetic support-agent executions in the local workspace to explore diagnosis and replay.</p>
-          <button disabled={busy} onClick={() => run(async () => {
-            await request("/demo/observe", "POST");
-            await refresh();
-            setNotice("Synthetic executions added to the workspace.");
-          })}>Create demo executions</button>
+          <p>
+            Create synthetic support-agent executions in the local workspace to
+            explore the diagnosis and replay workflow.
+          </p>
+          <button
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                await request("/harness/demo/observe", "POST");
+                await refresh();
+                setNotice("Synthetic executions added to the workspace.");
+              })
+            }
+          >
+            Create demo executions
+          </button>
         </Section>
       )}
       <div className="toolbar">
