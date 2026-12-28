@@ -35,8 +35,8 @@
     <div class="modal-copy">
       <p class="modal-tag">GPU benchmarking</p>
       <h2>Benchmarks on real GPUs</h2>
-      <p>Compare a passing Triton candidate with PyTorch eager on the same GPU. Choose a GPU count to explore this illustrative H200 setup.</p>
-      <div class="modal-choices" role="group" aria-label="Illustrative H200 GPU count">
+      <p>Compare a passing Triton candidate with PyTorch eager on the same GPU. Choose a GPU count to explore this illustrative T4 setup.</p>
+      <div class="modal-choices" role="group" aria-label="Illustrative T4 GPU count">
         <button type="button" data-demo-gpus="1" aria-pressed="true">1 GPU</button>
         <button type="button" data-demo-gpus="2" aria-pressed="false">2 GPUs</button>
         <button type="button" data-demo-gpus="4" aria-pressed="false">4 GPUs</button>
@@ -50,7 +50,7 @@
         <pre><code><span>def</span> benchmark(reference, candidate):
     compare_outputs(reference, candidate)
     time_on_gpu(reference, candidate)</code></pre>
-        <output class="modal-device" aria-live="polite">1 × NVIDIA H200</output>
+        <output class="modal-device" aria-live="polite">1 × NVIDIA T4</output>
       </div>
     </div>
   </section>

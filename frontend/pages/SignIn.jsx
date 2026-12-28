@@ -1,3 +1,4 @@
+import NavButton from '../NavButton';
 import { useEffect, useRef, useState } from 'react';
 import OptimizationAnimation from '../OptimizationAnimation';
 
@@ -70,10 +71,10 @@ export default function SignIn() {
 
   return <>
     <header>
-      <a aria-label="KernelBench home" className="brand" href="/">
+      <NavButton aria-label="KernelBench home" className="brand" href="/">
         <span><img alt="" src={mark} />KernelBench</span>
         <small>Kernel optimization workbench</small>
-      </a>
+      </NavButton>
     </header>
     <main>
       <div className="panel">
@@ -81,7 +82,7 @@ export default function SignIn() {
           <h2 id="intro-title">Optimize PyTorch operators<br />with verified GPU kernels.</h2>
           <p>Generate Triton candidates, verify their outputs, and benchmark passing kernels on real GPUs.</p>
           <OptimizationAnimation />
-          
+
         </aside>
         <section aria-labelledby={showEmail ? 'email-title' : 'title'} className="auth">
           <div className="view">
@@ -141,8 +142,8 @@ export default function SignIn() {
               </div>
             )}
             <p className="status" id="auth-status" role="status">{status}</p>
-            <p className="home"><a href="/agnes/">Sign in to Layer B</a></p>
-            <p className="home"><a href="/workbench/">Open the local dashboard</a></p>
+            <p className="home"><NavButton href="/agnes/">Sign in to Layer B</NavButton></p>
+            <p className="home"><NavButton href="/workbench/">Open the local dashboard</NavButton></p>
           </div>
         </section>
       </div>

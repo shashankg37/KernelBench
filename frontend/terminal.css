@@ -1,0 +1,15 @@
+.mac-terminal{min-width:0;width:100%;margin:14px 0 20px;overflow:hidden;border:1px solid #36363d;border-radius:10px;background:#080a08;box-shadow:0 8px 24px #0002}
+.mac-terminal .terminal-toolbar{display:flex;align-items:center;gap:12px;min-height:44px;height:auto;margin:0;padding:9px 12px;border-bottom:1px solid #34343a;background:#232327;color:#bfc0c8}
+.terminal-lights{display:flex;gap:6px;flex-shrink:0}.terminal-lights i{display:block;width:10px;height:10px;border-radius:50%;background:#ff6059}.terminal-lights i:nth-child(2){background:#ffbd2e}.terminal-lights i:nth-child(3){background:#28c840}
+.terminal-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:12px ui-monospace,SFMono-Regular,Consolas,monospace}
+.terminal-actions{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.mac-terminal .terminal-actions button{min-height:27px;margin:0;padding:4px 7px;border:1px solid transparent;border-radius:4px;background:transparent;color:#c7c7cf;font:11px Inter,Arial,sans-serif;cursor:pointer}
+.mac-terminal .terminal-actions button:hover,.mac-terminal .terminal-actions button[aria-pressed=true]{background:#36363d;border-color:#4b4b54;color:#fff}
+.mac-terminal .code-editor{border:0;border-radius:0;margin:0;box-shadow:none;min-width:0}
+.mac-terminal .terminal-footer{display:flex;justify-content:space-between;gap:12px;margin:0;padding:6px 12px;border-top:1px solid #23262a;color:#848b88;background:#111311;font:10px ui-monospace,SFMono-Regular,Consolas,monospace}
+.mac-terminal.terminal-expanded{position:fixed;inset:24px;z-index:1000;width:auto;height:auto;margin:0;display:flex;flex-direction:column;box-shadow:0 0 0 100vmax #000b}
+.terminal-expanded>.code-editor{flex:1;min-height:0}.terminal-expanded>.terminal-toolbar,.terminal-expanded>.terminal-footer{flex-shrink:0}
+
+.terminal-lights .terminal-expand-light{display:block;width:10px;height:10px;min-width:10px;min-height:10px;padding:0;border:0;border-radius:50%;background:#ffbd2e;cursor:pointer}
+.terminal-lights .terminal-expand-light:hover{background:#ffce66;box-shadow:0 0 0 4px #ffbd2e26}
+.terminal-lights .terminal-expand-light:focus-visible{outline:2px solid #ffbd2e;outline-offset:4px}

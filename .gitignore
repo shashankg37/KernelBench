@@ -6,6 +6,7 @@ __pycache__/
 *.py[cod]
 data/
 .env
+.run-logs/
 .agh/home/
 .agh/data/
 .agh/plugins/optimization/node_modules/

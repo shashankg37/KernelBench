@@ -1,25 +1,25 @@
-import { useOverview, OverviewStatus, RunTable, date } from './overview-data';
+import DropdownSelect from '../DropdownSelect';
+import NavButton from '../NavButton';
+import { useOverview, RunTable, date } from './overview-data';
 
 export default function Runs({ initial }) {
   const data = useOverview(initial, 'runs');
   const { overview, rows, filter, setFilter, sort, setSort, query, setQuery } = data;
   return <>
-    <a className={"skip-link"} href={"#main"}>{"Skip to content"}</a>
+    <NavButton className={"skip-link"} href={"#main"}>{"Skip to content"}</NavButton>
     <main id={"main"}>
       <div className={"page-heading"}>
         <div>
-          
+
           <h1>{"My Runs"}</h1>
-          <p>{"Your complete optimization history, from first input to approval."}</p>
         </div>
-        <a className={"primary"} href={"/workbench/setup"}>
+        <NavButton className={"primary"} href={"/workbench/setup"}>
           <svg aria-hidden={"true"}>
             <use href={"/workbench/dashboard-icons.svg#plus"} />
           </svg>
           {"New optimization"}
-        </a>
+        </NavButton>
       </div>
-      <OverviewStatus data={data} />
       <section className={"panel all-runs"}>
         <div className={"runs-toolbar"}>
           <label className={"search-field"}>
@@ -31,22 +31,22 @@ export default function Runs({ initial }) {
           </label>
           <label>
             <span className={"sr-only"}>{"Filter status"}</span>
-            <select id="run-status" value={filter} onChange={event => setFilter(event.target.value)}>
+            <DropdownSelect id="run-status" value={filter} onChange={event => setFilter(event.target.value)}>
               <option value={"all"}>{"All statuses"}</option>
               <option value={"approved"}>{"Approved"}</option>
               <option value={"verified"}>{"Verified"}</option>
               <option value={"attention"}>{"Needs attention"}</option>
               <option value={"created"}>{"Created"}</option>
               <option value={"candidate_submitted"}>{"Candidates ready"}</option>
-            </select>
+            </DropdownSelect>
           </label>
           <label>
             <span className={"sr-only"}>{"Sort runs"}</span>
-            <select id="run-sort" value={sort} onChange={event => setSort(event.target.value)}>
+            <DropdownSelect id="run-sort" value={sort} onChange={event => setSort(event.target.value)}>
               <option value={"recent"}>{"Latest activity"}</option>
               <option value={"speedup"}>{"Best speedup"}</option>
               <option value={"oldest"}>{"Oldest first"}</option>
-            </select>
+            </DropdownSelect>
           </label>
         </div>
         <RunTable data={data} />

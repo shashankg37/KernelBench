@@ -1,5 +1,6 @@
+import NavButton from '../NavButton';
 import { useRef } from 'react';
-import { useOverview, OverviewStatus, RunTable, OpenRun, icon, date, speed } from './overview-data';
+import { useOverview, RunTable, OpenRun, icon, date, speed } from './overview-data';
 
 export default function Dashboard({ initial }) {
   const data = useOverview(initial, 'overview');
@@ -17,22 +18,20 @@ export default function Dashboard({ initial }) {
     activity.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   }
   return <>
-    <a className={"skip-link"} href={"#main"}>{"Skip to content"}</a>
+    <NavButton className={"skip-link"} href={"#main"}>{"Skip to content"}</NavButton>
     <main id={"main"}>
       <div className={"page-heading"}>
         <div>
-          
+
           <h1>{"Optimization overview"}</h1>
-          <p>{"Every experiment, verified kernel, and improvement. One clear view."}</p>
         </div>
-        <a className={"primary"} href={"/workbench/setup"}>
+        <NavButton className={"primary"} href={"/workbench/setup"}>
           <svg aria-hidden={"true"}>
             <use href={"/workbench/dashboard-icons.svg#plus"} />
           </svg>
           {"New optimization"}
-        </a>
+        </NavButton>
       </div>
-      <OverviewStatus data={data} />
       <section className={"metrics"} aria-label={"System metrics"}>
         <button className={"metric"} data-metric="runs" onClick={() => showActivity("runs")}>
           <span className={"metric-label"}>
@@ -43,7 +42,7 @@ export default function Dashboard({ initial }) {
           </span>
           <strong id="stat-runs">{overview?.total_runs ?? "—"}</strong>
           <span className={"metric-note"}>{"All recorded runs"}</span>
-          
+
         </button>
         <button className={"metric"} data-metric="verified" onClick={() => showActivity("verified")}>
           <span className={"metric-label"}>
@@ -54,7 +53,7 @@ export default function Dashboard({ initial }) {
           </span>
           <strong id="stat-verified">{overview?.verified_kernels ?? "—"}</strong>
           <span className={"metric-note"}>{"Passed GPU verification"}</span>
-          
+
         </button>
         <button className={"metric"} data-metric="speedup" onClick={() => showActivity("speedup")}>
           <span className={"metric-label"}>
@@ -65,7 +64,7 @@ export default function Dashboard({ initial }) {
           </span>
           <strong id="stat-speedup">{speed(overview?.average_speedup)}</strong>
           <span className={"metric-note"}>{"Across verified shape benchmarks"}</span>
-          
+
         </button>
         <button className={"metric"} data-metric="correctness" onClick={() => showActivity("correctness")}>
           <span className={"metric-label"}>
@@ -76,18 +75,17 @@ export default function Dashboard({ initial }) {
           </span>
           <strong id="stat-correctness">{Number.isFinite(overview?.correctness_pass_rate) ? Number(overview.correctness_pass_rate.toFixed(1)) + "%" : "—"}</strong>
           <span className={"metric-note"} id={"correctness-detail"}>{overview ? `${overview.checks_passed} / ${overview.checks_total} completed checks passed` : 'Completed correctness checks'}</span>
-          
+
         </button>
       </section>
       <div className={"overview-grid"}>
         <section className={"panel activity-panel"} id="activity" ref={activity}>
           <div className={"panel-heading"}>
             <div>
-              
+
               <h2>{"Recent Optimization Activity"}</h2>
-              <p>{"From PyTorch input to a faster, verified kernel."}</p>
             </div>
-            <span className={"live-label"}>
+            <span className={"live-label" + (!data.connected && !data.loading && !overview ? " unavailable" : "")}>
               <i />
               {data.connected ? ' LIVE LEDGER' : overview ? ' SAVED SNAPSHOT' : data.loading ? ' CONNECTING' : ' UNAVAILABLE'}
             </span>
@@ -113,11 +111,14 @@ export default function Dashboard({ initial }) {
           </div>
           <div className={"panel-footer"}>
             <span id="activity-count" role="status">{overview && `Showing ${rows.length} of ${overview.total_runs} runs`}</span>
-            <a href={"/workbench/runs"}>{"View all optimization runs "}</a>
+            <NavButton href={"/workbench/runs"}>{"View all optimization runs "}</NavButton>
           </div>
         </section>
         <aside className={"support-column"}>
           <section className={"panel gpu-panel"} id={"gpu"}>
+            <figure className="gpu-visual">
+              <img src="/media/nvidia-t4.png" alt="NVIDIA T4 GPU" />
+            </figure>
             <div className={"panel-heading"}>
               <h2>
                 <svg aria-hidden={"true"}>
@@ -127,13 +128,10 @@ export default function Dashboard({ initial }) {
               </h2>
               <span className={`badge ${backend.configured ? "success" : "warning"}`} id="gpu-badge">{data.loading ? "Checking" : !data.readiness ? "Offline" : backend.configured ? "Configured" : "Setup required"}</span>
             </div>
-            <figure className={"gpu-visual"}>
-              <img src={"/_astro/hgx_h100_sxm5_png-600x600_2jyFCn.webp"} width={"430"} height={"430"} alt={"NVIDIA GPU board"} />
-            </figure>
             <dl className={"runner-facts"}>
               <div>
                 <dt>{"Execution backend"}</dt>
-                <dd id="gpu-backend">{runner || backend.selected || "Unavailable"}</dd>
+                <dd className={!runner && !backend.selected ? "unavailable" : undefined} id="gpu-backend">{runner || backend.selected || "Unavailable"}</dd>
               </div>
               <div>
                 <dt>{"Configured target"}</dt>
@@ -141,18 +139,13 @@ export default function Dashboard({ initial }) {
               </div>
               <div>
                 <dt>{"Connection"}</dt>
-                <dd id={"gpu-connection"}>{data.loading ? "Checking…" : data.readiness ? "Backend reachable" : "Backend offline"}</dd>
+                <dd className={!data.loading && !data.readiness ? "unavailable" : undefined} id={"gpu-connection"}>{data.loading ? "Checking…" : data.readiness ? "Backend reachable" : "Backend offline"}</dd>
               </div>
               <div>
                 <dt>{"GPU utilization"}</dt>
                 <dd>{"Not reported"}</dd>
               </div>
             </dl>
-            <details>
-              <summary>{"Connection details"}</summary>
-              <p id={"runner-note"}>{target.note || backend.note || "Configuration status does not confirm a live GPU connection."}</p>
-              <p>{"The configured GPU is listed above; live utilization telemetry is unavailable."}</p>
-            </details>
           </section>
           <section className={"panel playbook-panel"}>
             <div className={"panel-heading"}>
@@ -164,10 +157,10 @@ export default function Dashboard({ initial }) {
               </h2>
               <span className={"badge"} id="rule-count">{overview ? overview.active_rules + " active" : "—"}</span>
             </div>
-            <div id={"playbook-rules"} className={"playbook-content"}>{data.loading ? 'Loading Playbook…' : !overview ? 'Playbook data unavailable.' : overview.latest_rules.length
+            <div id={"playbook-rules"} className={"playbook-content" + (!data.loading && !overview ? " unavailable" : "")}>{data.loading ? 'Loading Playbook…' : !overview ? 'Playbook data unavailable.' : overview.latest_rules.length
               ? overview.latest_rules.map(rule => <div className="rule" key={rule.rule_id}><strong>{rule.pattern}</strong><p>{rule.applies_when}</p><span className="badge">{rule.status}</span></div>)
               : <div className="playbook-empty"><strong>The next improvement starts here.</strong><span>No Playbook rules yet. Validated lessons from optimization runs will appear here.</span></div>}</div>
-            <a className={"panel-link"} href={"/workbench/playbook"}>{"Open Playbook "}</a>
+            <NavButton className={"panel-link"} href={"/workbench/playbook"}>{"Open Playbook "}</NavButton>
           </section>
         </aside>
       </div>
@@ -175,11 +168,10 @@ export default function Dashboard({ initial }) {
         <div className={"panel-heading"}>
           <div>
             <h2>{"Recent failed candidates"}</h2>
-            <p>{"Learn from every attempt. History stays visible after recovery."}</p>
           </div>
           <span className={"badge"} id="failure-count">{overview ? overview.recent_failures.length + " recent" : "—"}</span>
         </div>
-        <div id={"failure-list"}>{data.loading ? 'Loading candidate history…' : !overview ? 'Candidate history unavailable.' : overview.recent_failures.length
+        <div className={!data.loading && !overview ? "unavailable" : undefined} id={"failure-list"}>{data.loading ? 'Loading candidate history…' : !overview ? 'Candidate history unavailable.' : overview.recent_failures.length
           ? overview.recent_failures.map((failure, index) => <Failure key={index} failure={failure} />)
           : <div className="empty">No failed candidate evaluations recorded.</div>}</div>
       </section>

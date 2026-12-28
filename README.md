@@ -87,6 +87,14 @@ Open an Agnes Harness session with the planner route set to Agnes 3.0 Flash. The
 
 ## CLI
 
+### Frontend model generation
+
+`POST /runs/{id}/generate` accepts `{"round_index":0}` and runs Agnes 3.0 Flash through the installed Agnes Harness loop in generation-only mode. Configure the Harness account and `AGNES_GENERATOR_SELECTOR`; manual generation uses Harness credentials. `/ready` reports `checks.harness_generation.configured` without exposing credentials.
+
+Generation records each model response before validation and stores exactly three distinct candidates with their pre-compile gate results. Invalid batches trigger bounded corrective retries. A reservation prevents concurrent generation or submissions from duplicating a round. Failures preserve recorded evidence and release the reservation for an explicit retry. Generation does not execute GPU work or approve candidates.
+
+The browser uses these actions in sequence: create a run with PyTorch input, generate candidates, inspect their code and gates, evaluate a passing candidate on the GPU runner, then record the human reviewer's decision. Confirmed copilot plans use the separate multi-round Harness workflow described in [the backend copilot API](backend/COPILOT.md).
+
 ```bash
 kernelbench ready
 kernelbench run create --spec examples/run-spec.json

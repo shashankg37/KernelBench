@@ -7,10 +7,10 @@ export default function Playbook({ initial }) {
   const action = useAction();
   const rules = refreshed ?? initial.rules ?? [];
   return <main id="main">
-    <div className="heading"><div><h1>Playbook</h1><p>Browse optimization rules and their validation status.</p></div></div>
+    <div className="heading"><div><h1>Playbook</h1></div></div>
     <p id="status" role="status" className={action.error || initial.error ? 'error' : undefined}>{action.message || initial.error}</p>
     <section id="playbook">
-      <div className="section-heading"><div><h2>Rules</h2><p>Inspect learned rules. Copy a rule ID into a new run.</p></div>
+      <div className="section-heading"><div><h2>Rules</h2></div>
         <button id="load-playbook" disabled={initial.loading || action.busy} onClick={() => action.perform('Loading Playbook…', async () => {
           setRefreshed((await api('/playbook')).rules);
           return 'Playbook refreshed.';

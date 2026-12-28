@@ -1,3 +1,5 @@
+import CodeEditor from '../CodeEditor';
+import DropdownSelect from '../DropdownSelect';
 import React, { useRef, useState } from "react";
 import { agentMetrics, normalizedConfiguration } from "./agent-profile";
 import { BarChart } from './AnalyticsCharts';
@@ -83,12 +85,11 @@ export default function AgentDetails({
         <h2>Current configuration</h2>
         <details open>
           <summary>System prompt</summary>
-          <pre>{c.prompt}</pre>
+          <CodeEditor value={c.prompt} readOnly language="plaintext" label="System prompt" />
         </details>
         <details>
           <summary>Tool definitions</summary>
-          <pre>
-            {JSON.stringify(
+          <CodeEditor readOnly language="json" label="Tool definitions" value={JSON.stringify(
               Object.keys(c.tools).map((name) => ({
                 name,
                 parameters: {
@@ -99,8 +100,7 @@ export default function AgentDetails({
               })),
               null,
               2,
-            )}
-          </pre>
+            )} />
         </details>
         <details open>
           <summary>Tool descriptions</summary>
@@ -126,14 +126,14 @@ export default function AgentDetails({
       <section className="panel">
         <div className="panel-title">
           <h2>Configuration history</h2>
-          <select
+          <DropdownSelect
             aria-label="Sort agent configuration history"
             value={historySort}
             onChange={(e) => setHistorySort(e.target.value)}
           >
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>
-          </select>
+          </DropdownSelect>
         </div>
         <table>
           <thead>
