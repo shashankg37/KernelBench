@@ -1,4 +1,113 @@
-/* Local font and navigation support. Original route styles define presentation. */
+/* Shared presentation cleanup for the workbench and sign-in routes. */
 @font-face{font-family:Inter;src:url('/_astro/inter-latin-variable.Dx4kXJAl.woff2') format('woff2');font-weight:100 900;font-style:normal;font-display:swap}
 .nav-symbol{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
 .nav-symbol svg{display:block;width:18px;height:18px}
+:root{--paper:#fff;--bg:#111216;--panel:#111216;--panel2:#181a20;--line:#34363e;font-family:Inter,Arial,sans-serif}
+body{font-family:Inter,Arial,sans-serif;font-feature-settings:"cv11" on;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
+*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important;text-shadow:none!important}
+h1,h2,h3,h4,h1 em,h2 em,h1 i,h2 i{font-family:Inter,Arial,sans-serif!important;font-style:normal!important}
+.eyebrow,.chart-kicker,.kicker,.tile-arrow,.agent-spark,.metric-label>svg,.stat-icon,.section-number,.step-number,.live-label i,.status-dot,.panel-heading h2>svg,.page-heading>a>svg{display:none!important}
+.panel,.metric,.stat-card,.run-card,.candidate-card,.summary-card,.start-grid a,.playbook-panel,.gpu-panel,.chart-card,.benchmark-chart,.intro{border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;backdrop-filter:none!important}
+.panel,.activity-panel,.gpu-panel,.playbook-panel,.chart-card{border-top:1px solid var(--line,#34363e)!important;padding-top:22px}
+.metrics,.stat-grid{gap:0!important;border-block:1px solid var(--line,#34363e);padding:18px 0}
+.metric,.stat-card{border-right:1px solid var(--line,#34363e)!important}
+.metric:last-child,.stat-card:last-child{border-right:0!important}
+.metric:before,.metric:after,.stat-card:before,.stat-card:after,.intro:before,.intro:after{display:none!important}
+.badge,.connection-pill,.live-label,.flow-badge{background:transparent!important;border:0!important;border-radius:0!important;padding-inline:0!important;box-shadow:none!important}
+.gradient-button{background:#ebedf0!important;color:#17191e!important;border-radius:3px!important}
+.rule,.notice,.warning,.error,.next-step,.recommendation,.flow-note{border-left:0!important;box-shadow:none!important}
+.table-shell{border-radius:0!important;box-shadow:none!important;background:transparent!important}
+.gpu-visual{display:block}
+.intro{align-self:start}.intro h2{margin-bottom:20px}.intro p{max-width:45ch}
+.secondary-action{border:1px solid var(--line,#34363e);padding:8px 12px;background:transparent;color:inherit;border-radius:3px}
+.studio-statusbar,.agent-steps>div>span:first-child{font-variant-numeric:tabular-nums}
+
+.auth button,.auth input,.auth a.button{border-radius:3px!important}.auth button.email,.auth button.primary{background:#e6e8ed!important;color:#17191e!important}.auth .provider{box-shadow:none!important;background:transparent!important}
+
+.row-open{width:auto!important;min-width:0!important;border:0!important;border-radius:0!important;padding:2px 0!important;text-decoration:underline}.machine-pill,.speedup-pill{border:0!important;border-radius:0!important;background:transparent!important}
+
+/* Workbench controls and terminal surfaces. */
+.navigation-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:8px 13px;border:1px solid #39393f;border-radius:6px;background:#1d1d20;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.navigation-button:hover{background:#29292d;border-color:#55555b}
+.navigation-button:focus-visible{outline:2px solid #86df80;outline-offset:3px}
+.navigation-button.primary{background:#79df69;color:#071006;border-color:#79df69;font-weight:600}
+.navigation-button:disabled{opacity:.5;cursor:not-allowed}
+.workbench-sidebar nav .navigation-button{display:flex;justify-content:flex-start;gap:12px;width:100%;min-height:40px;margin:3px 0;border:0;background:transparent;padding:8px 12px;color:#aaaab2}
+.workbench-sidebar nav .navigation-button:hover{background:#252529;color:#fff}
+.workbench-sidebar nav .navigation-button[aria-current=page]{background:#1d301d;color:#a0e69a}
+.workbench-sidebar .workbench-brand{display:flex;justify-content:flex-start;align-items:center;padding:0;border:0;background:transparent;min-height:28px}
+.workbench-sidebar .nav-symbol{width:18px;height:18px;flex-shrink:0}
+.workbench-sidebar{display:flex;flex-direction:column;max-height:100dvh}
+.workbench-sidebar .sidebar-header{flex-shrink:0}
+.workbench-sidebar nav{min-height:0;overflow-y:auto;overflow-x:hidden;flex:1;align-content:start;grid-template-columns:minmax(0,1fr);scrollbar-width:none}
+.workbench-sidebar nav .navigation-button,.workbench-sidebar .sidebar-signout{box-sizing:border-box;align-items:center;justify-content:flex-start;padding-inline:13px;gap:12px;min-width:0;overflow:hidden}
+.workbench-sidebar .sidebar-signout{flex-shrink:0;width:100%}
+.workbench-sidebar .sidebar-signout svg{width:18px;height:18px}
+.navigation-button.row-open{padding:7px 12px!important;min-width:58px!important;border:1px solid #3b3b42!important;border-radius:5px!important;text-decoration:none!important}
+.navigation-button.panel-link{margin-top:14px}
+.skip-link{position:fixed;top:-100px;z-index:100}.skip-link:focus{top:8px}
+.recent-run-picker{display:grid;gap:8px;margin:16px 0 22px;color:#c5c5ce;font-size:12px}
+.recent-run-picker select{width:100%;min-width:0}
+#create-form .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#create-form .form-footer{display:flex;justify-content:flex-end}
+.mac-terminal{min-width:0;width:100%;margin:14px 0 20px;overflow:hidden;border:1px solid #36363d;border-radius:10px;background:#080a08;box-shadow:0 8px 24px #0002}
+.mac-terminal .terminal-toolbar{display:flex;align-items:center;gap:12px;min-height:44px;height:auto;margin:0;padding:9px 12px;border-bottom:1px solid #34343a;background:#232327;color:#bfc0c8}
+.terminal-lights{display:flex;gap:6px;flex-shrink:0}.terminal-lights i{display:block;width:10px;height:10px;border-radius:50%;background:#ff6059}.terminal-lights i:nth-child(2){background:#ffbd2e}.terminal-lights i:nth-child(3){background:#28c840}
+.terminal-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:12px ui-monospace,SFMono-Regular,Consolas,monospace}
+.terminal-actions{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.mac-terminal .terminal-actions button{min-height:27px;margin:0;padding:4px 7px;border:1px solid transparent;border-radius:4px;background:transparent;color:#c7c7cf;font:11px Inter,Arial,sans-serif;cursor:pointer}
+.mac-terminal .terminal-actions button:hover,.mac-terminal .terminal-actions button[aria-pressed=true]{background:#36363d;border-color:#4b4b54;color:#fff}
+.mac-terminal .code-editor{border:0;border-radius:0;margin:0;box-shadow:none;min-width:0}
+.mac-terminal .terminal-footer{display:flex;justify-content:space-between;gap:12px;margin:0;padding:6px 12px;border-top:1px solid #23262a;color:#848b88;background:#111311;font:10px ui-monospace,SFMono-Regular,Consolas,monospace}
+.mac-terminal.terminal-expanded{position:fixed;inset:24px;z-index:1000;width:auto;height:auto;margin:0;display:flex;flex-direction:column;box-shadow:0 0 0 100vmax #000b}
+.terminal-expanded>.code-editor{flex:1;min-height:0}.terminal-expanded>.terminal-toolbar,.terminal-expanded>.terminal-footer{flex-shrink:0}
+.evaluation-footer{display:flex;flex-direction:column;align-items:stretch}.evaluation-footer>section{width:100%;min-width:0}.evaluation-footer>button{align-self:flex-end}
+#events>.event{padding:18px 0;border-bottom:1px solid #303036}#events>.event>h3{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px}
+@media(max-width:600px){#create-form .fields{grid-template-columns:1fr}.mac-terminal .terminal-toolbar{flex-wrap:wrap}.terminal-actions{width:100%;justify-content:flex-start}.mac-terminal.terminal-expanded{inset:8px}.terminal-title{max-width:calc(100% - 64px)}}
+
+/* Overview GPU and the operator setup workspace. */
+.page-heading + .metrics{margin-top:24px}
+.overview-grid{grid-template-columns:minmax(0,1.9fr) minmax(360px,1fr)}
+#gpu{padding:12px 0 24px}
+#gpu .gpu-visual{display:block;margin:0 14px 8px;height:230px}
+#gpu .gpu-visual img{display:block;width:100%;height:100%;max-width:100%;object-fit:contain;mix-blend-mode:screen}
+#gpu .panel-heading{padding-top:8px;padding-bottom:18px}
+#gpu .panel-heading h2{font-size:19px}
+#gpu .runner-facts div{padding:12px 0;font-size:12px;border-bottom:1px solid #27272d}
+#gpu .runner-facts div:last-child{border-bottom:0}
+body[data-page] #setup.setup-redesigned{display:block;padding-top:0}
+.setup-topbar{display:flex;align-items:center;justify-content:space-between;gap:28px;margin:0 0 28px;padding-bottom:26px;border-bottom:1px solid #34363e}
+.setup-topbar h2{font-size:20px;white-space:nowrap}
+.setup-topbar #open-form{width:min(570px,60%);margin:0}
+.setup-topbar #open-form>label{font-size:12px;color:#aaaab4;margin-bottom:8px}
+.open-run-controls{display:flex;gap:10px;align-items:stretch}
+.open-run-controls>button{white-space:nowrap}
+.combined-run-picker{display:flex;align-items:stretch;flex:1;min-width:0;border:1px solid #45454a;border-radius:6px;background:#0a0a0c}
+.combined-run-picker:focus-within{outline:2px solid #86df80;outline-offset:3px}
+.combined-run-picker #run-id{border:0;background:transparent;outline:none;min-width:0}
+.combined-run-picker .run-picker-toggle{display:flex;align-items:center;justify-content:center;flex:0 0 40px;min-width:0;padding:0;border:0;border-left:1px solid #34343b;border-radius:0 5px 5px 0;background:transparent}
+.combined-run-picker .run-picker-toggle:hover{background:#29292d}
+.recent-run-meta{display:block;font-size:11px;color:#9999a5;margin-top:4px}
+#create-form.setup-create-form{display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:start;gap:24px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+.setup-code-column{min-width:0}
+.setup-code-column>.mac-terminal{margin:0}
+.setup-options{display:grid;gap:24px;background:#1d1d20;border:1px solid #36363d;border-radius:10px;padding:24px}
+.setup-options h2{font-size:18px;margin:0}
+#create-form .setup-options .fields{grid-template-columns:1fr;gap:20px}
+.setup-options .fields label{font-size:12px;gap:8px}
+#create-form .setup-options .form-footer{padding-top:20px;border-top:1px solid #36363d}
+.setup-options .form-footer button{width:100%;justify-content:center}
+.terminal-lights .terminal-expand-light{display:block;width:10px;height:10px;min-width:10px;min-height:10px;padding:0;border:0;border-radius:50%;background:#ffbd2e;cursor:pointer}
+.terminal-lights .terminal-expand-light:hover{background:#ffce66;box-shadow:0 0 0 4px #ffbd2e26}
+.terminal-lights .terminal-expand-light:focus-visible{outline:2px solid #ffbd2e;outline-offset:4px}
+@media(min-width:1500px){#gpu .gpu-visual{height:270px}}
+@media(max-width:1150px){.overview-grid{grid-template-columns:1fr}}
+@media(max-width:800px){.setup-topbar{align-items:flex-start;flex-direction:column;gap:20px}.setup-topbar #open-form{width:100%}#create-form.setup-create-form{grid-template-columns:1fr}.setup-options{padding:20px}#create-form .setup-options .fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){#create-form .setup-options .fields{grid-template-columns:1fr}.combined-run-picker #run-id{font-size:11px}.open-run-controls>button{padding-inline:10px}#gpu .gpu-visual{height:200px}}
+
+.terminal-footer .terminal-metadata{color:inherit;margin-left:6px}
+.terminal-footer{flex-wrap:wrap}
+.studio-monaco>.mac-terminal{height:100%;margin:0;display:flex;flex-direction:column}
+.studio-monaco>.mac-terminal>.code-editor{flex:1;min-height:0}
+.studio-monaco>.mac-terminal.terminal-expanded{height:auto}
+body .unavailable,body .warning,body .error,body .offline,#status.error,#generation-connection{color:#ff7777!important}

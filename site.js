@@ -24,7 +24,7 @@ if (gpuPreview) {
     const step = Math.round(tiles.length * .24);
     const activeCount = tiles.length - (buttons.length - 1 - buttons.indexOf(selected)) * step;
     tiles.forEach(({ element }, index) => element.toggleAttribute('data-active', index < activeCount));
-    device.textContent = `${count} × NVIDIA H200`;
+    device.textContent = `${count} × NVIDIA T4`;
   }
 
   for (const button of buttons) {

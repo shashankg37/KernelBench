@@ -58,6 +58,8 @@ for (const { page, path, html } of renderedPages) {
     head = head.replace('</head>', '  <link rel="stylesheet" href="/workbench/skeleton.css">\n</head>');
   }
   if (page !== 'signin') {
+    // Motion icons and editor layout use inline styles on workbench routes.
+    if (!head.includes("style-src ")) head = head.replace("default-src 'self';", "default-src 'self'; style-src 'self' 'unsafe-inline';");
     head = head.replace(/href="\/workbench\/flow\.css(?:\?[^"]*)?"/g,
       'href="/workbench/flow.css?v=chart-palette"');
     if (page === 'workspace' && !head.includes('/workbench/flow.css')) {
@@ -65,10 +67,10 @@ for (const { page, path, html } of renderedPages) {
     }
     head = head.replace(/href="\/workbench\/enhancements\.css(?:\?[^"]*)?"/g, `href="/workbench/enhancements.css?v=${version}"`);
     if (!head.includes('/workbench/enhancements.css')) head = head.replace('</head>', '<link rel="stylesheet" href="/workbench/enhancements.css?v=' + version + '">\n</head>');
-    if (['setup', 'candidates', 'evaluation', 'workspace'].includes(page)) {
+    if (['setup', 'candidates', 'evaluation', 'workspace', 'replay'].includes(page)) {
       head = head.replace(/<link rel="stylesheet" href="\/workbench\/editor\/monaco\.css(?:\?[^"]*)?">\n?/g, '');
       head = head.replace('</head>', `<link rel="stylesheet" href="/workbench/editor/monaco.css?v=${editorVersion}">\n</head>`);
-      head = head.replace("default-src 'self';", "default-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self';");
+      if (!head.includes("worker-src ")) head = head.replace("default-src 'self';", "default-src 'self'; worker-src 'self';");
       // Avoid duplicate directives on subsequent builds.
       head = head.replace(/(?: style-src 'self' 'unsafe-inline'; worker-src 'self';){2,}/g, " style-src 'self' 'unsafe-inline'; worker-src 'self';");
     }

@@ -1,3 +1,4 @@
+import NavButton from '../NavButton';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadPage, runUrl } from '../workbench-api';
 
@@ -12,7 +13,7 @@ const matches = (run, filter) => filter === 'all' || (filter === 'verified' ? ru
   : filter === 'attention' ? attention(run) : filter === 'approved' ? !!run.approved : run.status === filter);
 
 export function OpenRun({ run }) {
-  return <a className="row-open" href={runUrl('candidates', run.run_id)} aria-label={`Open ${run.operator_id} run ${run.run_id}`}>Open</a>;
+  return <NavButton className="row-open" href={runUrl('candidates', run.run_id)} aria-label={`Open ${run.operator_id} run ${run.run_id}`}>Open</NavButton>;
 }
 
 export function useOverview(initial, page) {
@@ -44,16 +45,6 @@ export function useOverview(initial, page) {
     rows: page === 'runs' ? rows : rows.slice(0, 6) };
 }
 
-export function OverviewStatus({ data }) {
-  const { connected, overview, loading, busy, refresh } = data;
-  return <div className={'system-strip' + (!connected && !loading ? ' offline' : '')}>
-    <span id="api-status" role="status">{loading ? 'Connecting to optimization system…' : connected
-      ? ' System connected , Reading the optimization ledger' : overview
-        ? 'Offline , Showing saved snapshot from ' + date(overview.as_of) : 'System unavailable , Check the backend connection and refresh'}</span>
-    <button id="refresh" className="secondary-action" onClick={refresh} disabled={loading || busy}>{icon('refresh')} {busy ? 'Refreshing…' : 'Refresh'}</button>
-  </div>;
-}
-
 export function RunTable({ data }) {
   const { rows, overview, loading } = data;
   const empty = loading ? 'Loading optimization activity…' : !overview ? 'Optimization data is unavailable.'
@@ -65,11 +56,11 @@ export function RunTable({ data }) {
       const label = run.approved ? 'Approved' : run.verified_kernels ? 'Verified' : attention(run) ? 'Needs attention'
         : {created: 'Created', candidate_submitted: 'Candidates ready'}[run.status] || run.status.replaceAll('_', ' ');
       return <tr key={run.run_id}>
-        <td><a href={runUrl('candidates', run.run_id)}>{run.operator_id}</a><span className="run-id">{run.run_id.slice(0, 14)}</span></td>
+        <td><NavButton href={runUrl('candidates', run.run_id)}>{run.operator_id}</NavButton><span className="run-id">{run.run_id.slice(0, 14)}</span></td>
         <td><span className={'badge ' + (run.approved || run.verified_kernels ? 'success' : attention(run) ? 'warning' : 'purple')}>{label}</span></td>
         <td>{run.candidate_count}</td><td className={run.best_speedup ? 'speedup' : undefined}>{speed(run.best_speedup)}</td>
         <td>{date(run.updated_at)}</td><td><OpenRun run={run} /></td>
       </tr>;
-    }) : <tr><td colSpan={6} className="empty">{empty}</td></tr>}</tbody>
+    }) : <tr><td colSpan={6} className={"empty" + (!loading && !overview ? " unavailable" : "")}>{empty}</td></tr>}</tbody>
   </table></div>;
 }

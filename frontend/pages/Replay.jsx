@@ -1,3 +1,4 @@
+import CodePanel from '../CodePanel';
 import { useState } from 'react';
 import useAction from '../useAction';
 import { api, pretty, runPath, runUrl } from '../workbench-api';
@@ -24,10 +25,10 @@ export default function Replay({ initial }) {
       <div className="section-heading"><div><h2>Run ledger</h2></div>
         <button id="load-replay" disabled={!initial.runId || initial.loading || action.busy} onClick={load}>Load replay</button>
       </div>
-      <div id="events">{events?.length ? events.map(event => <details className="event" key={event.event_id}>
-        <summary><span>{event.event_type}</span><time dateTime={event.created_at}>{new Date(event.created_at).toLocaleString()}</time></summary>
-        <pre>{pretty(event.data)}</pre>
-      </details>) : <p className="empty">{initial.runId ? 'No events to display.' : 'Open a run to inspect its ledger.'}</p>}</div>
+      <div id="events">{events?.length ? events.map(event => <section className="event" key={event.event_id}>
+        <h3><span>{event.event_type}</span><time dateTime={event.created_at}>{new Date(event.created_at).toLocaleString()}</time></h3>
+        <CodePanel>{pretty(event.data)}</CodePanel>
+      </section>) : <p className="empty">{initial.runId ? 'No events to display.' : 'Open a run to inspect its ledger.'}</p>}</div>
     </section>
   </main>;
 }

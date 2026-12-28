@@ -1,3 +1,5 @@
+import CodeEditor from '../CodeEditor';
+import DropdownSelect from '../DropdownSelect';
 import React, { useEffect, useState } from "react";
 import ConfigDiff from "./ConfigDiff";
 import AgentDetails from "./AgentDetails";
@@ -35,7 +37,7 @@ function Section({ title, children }) {
   );
 }
 function Json({ value }) {
-  return <pre>{JSON.stringify(displayRecord(value), null, 2)}</pre>;
+  return <CodeEditor value={JSON.stringify(displayRecord(value), null, 2)} readOnly language="json" label="Recorded data" height={220} />;
 }
 function Report({ report,modelJudge=false }) {
   if (!report) return <p>No evaluation has been run for this revision.</p>;
@@ -357,7 +359,7 @@ export default function ConnectedWorkspace({ page, go }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <select
+        <DropdownSelect
           aria-label="Connected agent"
           value={agent}
           onChange={(e) => setAgent(e.target.value)}
@@ -366,8 +368,8 @@ export default function ConnectedWorkspace({ page, go }) {
           {snapshot.agents.map((a) => (
             <option key={a.id}>{a.id}</option>
           ))}
-        </select>
-        <select
+        </DropdownSelect>
+        <DropdownSelect
           aria-label="Connected date range"
           value={range}
           onChange={(e) => setRange(e.target.value)}
@@ -376,7 +378,7 @@ export default function ConnectedWorkspace({ page, go }) {
           <option value="1">24 hours</option>
           <option value="7">7 days</option>
           <option value="30">30 days</option>
-        </select>
+        </DropdownSelect>
         <button disabled={busy} onClick={() => run(refresh)}>
           Refresh stored data
         </button>
@@ -587,7 +589,7 @@ export default function ConnectedWorkspace({ page, go }) {
       {page === "Trace Explorer" && (
         <>
           <TimelineChart traces={rows}/>
-          <select
+          <DropdownSelect
             aria-label="Connected execution status"
             value={status}
             onChange={(e) => setStatus(e.target.value)}
@@ -595,8 +597,8 @@ export default function ConnectedWorkspace({ page, go }) {
             <option value="all">All statuses</option>
             <option value="success">Successful</option>
             <option value="failed">Failed</option>
-          </select>
-          <select aria-label="Trace error category" value={errorType} onChange={e=>setErrorType(e.target.value)}><option value="all">All errors</option>{errorTypes.map(type=><option key={type}>{type}</option>)}</select>
+          </DropdownSelect>
+          <DropdownSelect aria-label="Trace error category" value={errorType} onChange={e=>setErrorType(e.target.value)}><option value="all">All errors</option>{errorTypes.map(type=><option key={type}>{type}</option>)}</DropdownSelect>
           <button onClick={()=>{setStatus('all');setErrorType('all');setQuery('');setTraceSort({key:'timestamp',direction:'desc'})}}>Clear trace filters</button>
           <div className="split">
             <Section title={`Execution traces , ${rows.length}`}>
@@ -807,8 +809,8 @@ export default function ConnectedWorkspace({ page, go }) {
               <Json value={patch.diagnosis} />
               <div className="diff">
                 <Json value={patch.original} />
-                <textarea
-                  aria-label="Connected configuration draft"
+                <CodeEditor
+                  label="Connected configuration draft" language="json"
                   readOnly={["approved", "rejected", "superseded"].includes(
                     patch.status,
                   )}
@@ -893,7 +895,7 @@ export default function ConnectedWorkspace({ page, go }) {
       {page === "Evaluations" && (
         <>
           <Section title="Evaluation archive">
-            <select
+            <DropdownSelect
               aria-label="Connected evaluation"
               value={archive || patch?.evaluation_id || ""}
               onChange={(e) => {
@@ -913,7 +915,7 @@ export default function ConnectedWorkspace({ page, go }) {
               {snapshot.evaluations.map((e) => (
                 <option key={e.id}>{e.id}</option>
               ))}
-            </select>
+            </DropdownSelect>
           </Section>
           <Report report={archivedReport || patch?.evaluation} modelJudge={snapshot.health.intelligence==='AgnesIntelligence'}/>
           {patch?.evaluation && (
@@ -1027,7 +1029,7 @@ export default function ConnectedWorkspace({ page, go }) {
               </tbody>
             </table>
             <div className="actions">
-              <select
+              <DropdownSelect
                 aria-label="Connected compare baseline"
                 value={fromVersion}
                 onChange={(e) => setFromVersion(e.target.value)}
@@ -1040,8 +1042,8 @@ export default function ConnectedWorkspace({ page, go }) {
                       v{v.number} , {v.agent_id} , {v.id}
                     </option>
                   ))}
-              </select>
-              <select
+              </DropdownSelect>
+              <DropdownSelect
                 aria-label="Connected compare proposed"
                 value={toVersion}
                 onChange={(e) => setToVersion(e.target.value)}
@@ -1054,7 +1056,7 @@ export default function ConnectedWorkspace({ page, go }) {
                       v{v.number} , {v.agent_id} , {v.id}
                     </option>
                   ))}
-              </select>
+              </DropdownSelect>
             </div>
             {fromVersion && toVersion && (
               <ConfigDiff

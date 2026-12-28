@@ -1,0 +1,33 @@
+/* Shared Lightswind controls, including menus portalled outside page containers. */
+button.kb-dropdown-trigger {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 16px;
+  min-width: 130px; max-width: 100%; min-height: 38px; padding: 9px 12px;
+  border: 1px solid #3b3b42; border-radius: 6px; background: #1d1d20; color: #e9e9ee;
+  font: inherit; font-size: 13px; line-height: 1.4; text-align: left; cursor: pointer;
+}
+button.kb-dropdown-trigger:hover:not(:disabled), button.kb-dropdown-trigger[data-state="open"] { background: #29292d; border-color: #606068; }
+button.kb-dropdown-trigger:focus-visible { outline: 2px solid #86df80; outline-offset: 3px; }
+button.kb-dropdown-trigger:disabled { opacity: .5; cursor: not-allowed; }
+.kb-dropdown-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kb-dropdown-chevron { flex: 0 0 16px; transition: transform 160ms ease; }
+[data-state="open"] > .kb-dropdown-chevron { transform: rotate(180deg); }
+.kb-dropdown-menu {
+  box-sizing: border-box; min-width: 180px; max-width: calc(100vw - 16px); padding: 6px;
+  border: 1px solid #45454d; border-radius: 16px; background: rgba(29, 29, 32, .97); color: #e9e9ee;
+  font: 13px/1.5 Inter, Arial, sans-serif; box-shadow: inset 0 1px 0 #ffffff0d, 0 18px 48px #0006;
+  backdrop-filter: blur(20px); overscroll-behavior: contain;
+}
+.kb-dropdown-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+  padding: 9px 10px; border-radius: 10px; outline: none; cursor: pointer; user-select: none;
+}
+.kb-dropdown-item:hover, .kb-dropdown-item:focus { background: #ffffff0d; }
+.kb-dropdown-item[aria-checked="true"] { color: #a0e69a; }
+.kb-dropdown-item[aria-disabled="true"] { opacity: .45; pointer-events: none; }
+.kb-dropdown-option-label { min-width: 0; overflow-wrap: anywhere; }
+.kb-dropdown-item svg { flex-shrink: 0; }
+.recent-run-picker .kb-dropdown-trigger, .fields label > .kb-dropdown-trigger { width: 100%; min-width: 0; }
+.chart-select .kb-dropdown-trigger { min-width: 100px; min-height: 32px; padding: 5px 9px; }
+.layerb-workbench button.kb-dropdown-trigger { background: #18130f; border-color: #594b38; color: #f5f4f7; }
+.layerb-workbench button.kb-dropdown-trigger:focus-visible { outline-color: #e7bd64; }
+@media (prefers-reduced-motion: reduce) { .kb-dropdown-chevron { transition: none; } }

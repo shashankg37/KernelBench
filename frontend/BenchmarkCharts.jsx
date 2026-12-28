@@ -1,3 +1,4 @@
+import DropdownSelect from './DropdownSelect';
 import { useMemo, useState } from 'react';
 import { curveLinear } from 'd3-shape';
 import { LineChart, Line } from './components/charts/line-chart';
@@ -50,18 +51,18 @@ export default function BenchmarkCharts({ candidates }) {
   return <section className="benchmark-charts" aria-label="Measured benchmark graphs">
     <article className="benchmark-chart" aria-labelledby="latency-heading">
       <div className="chart-heading"><div><p className="chart-kicker">EXECUTION TIME , MS</p><h3 id="latency-heading">PyTorch vs. Triton</h3></div>
-        <label className="chart-select">Candidate<select aria-label="Candidate for latency comparison" value={selected.id} onChange={event => setSelection(event.target.value)}>
+        <label className="chart-select">Candidate<DropdownSelect aria-label="Candidate for latency comparison" value={selected.id} onChange={event => setSelection(event.target.value)}>
           {series.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-        </select></label></div>
+        </DropdownSelect></label></div>
       <div className="chart-legend"><span style={{ '--series-color': '#aeb4c2' }}>PyTorch baseline</span><span style={{ '--series-color': '#62de61' }}>Triton candidate</span></div>
       <div role="img" aria-label={`Median GPU latency across ${latency.length} shapes for ${selected.label}; exact values appear in the benchmark table below.`}>
         <Plot key={selected.id} data={latency} series={[{ key: 'baseline', label: 'PyTorch', color: '#aeb4c2' }, { key: 'candidate', label: 'Triton', color: '#62de61' }]} unit="ms" />
       </div>
     </article>
     <article className="benchmark-chart" aria-labelledby="speedup-heading">
-      <div className="chart-heading"><div><p className="chart-kicker">RELATIVE PERFORMANCE , ×</p><h3 id="speedup-heading">Candidate speedup</h3></div><label className="chart-select">Round<select aria-label="Round for speedup comparison" value={currentRound} onChange={event => setRoundSelection(Number(event.target.value))}>
+      <div className="chart-heading"><div><p className="chart-kicker">RELATIVE PERFORMANCE , ×</p><h3 id="speedup-heading">Candidate speedup</h3></div><label className="chart-select">Round<DropdownSelect aria-label="Round for speedup comparison" value={currentRound} onChange={event => setRoundSelection(Number(event.target.value))}>
           {rounds.map(round => <option key={round} value={round}>Round {round + 1}</option>)}
-        </select></label></div>
+        </DropdownSelect></label></div>
       <div className="chart-legend"><span style={{ '--series-color': '#aeb4c2' }}>PyTorch , 1×</span>{roundSeries.map(item =>
         <button key={item.id} type="button" aria-pressed={!hiddenSeries.includes(item.id)} title={item.label + ' , Toggle line'}
           style={{ '--series-color': item.color }} onClick={() => setHiddenSeries(previous => previous.includes(item.id) ? previous.filter(id => id !== item.id) : [...previous, item.id])}>{item.shortLabel}</button>)}</div>

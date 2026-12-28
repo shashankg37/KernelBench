@@ -1,3 +1,4 @@
+import NavButton from '../NavButton';
 import CodeEditor from '../CodeEditor';
 import { useEffect, useRef, useState } from 'react';
 import useAction from '../useAction';
@@ -38,17 +39,17 @@ export default function Studio({ initial }) {
   }, [findFile, expanded]);
   return <>
     <header className={"studio-top"}>
-      <a className={"studio-logo"} href={"/workbench/"}>
+      <NavButton className={"studio-logo"} href={"/workbench/"}>
         <img src={"/kernelbench-logo.svg?v=transparent-mark"} alt={"KernelBench"} />
-      </a>
+      </NavButton>
       <span className={"slash"}>{"/"}</span>
-      <a href={"/workbench/"}>{"Personal"}</a>
+      <NavButton href={"/workbench/"}>{"Personal"}</NavButton>
       <span className={"slash"}>{"/"}</span>
       <strong id={"top-run-name"}>{run?.spec.operator_id ?? "Workspace"}</strong>
       <div className={"studio-top-actions"}>
-        <span id={"studio-connection"} className={"machine-pill"}>{action.busy || initial.loading ? "Loading run…" : action.error || (!updated && initial.error) ? "Run unavailable" : run ? "Run connected" : "Local preview"}</span>
-        <a href={"/workbench/"}>{"Dashboard"}</a>
-        <a id="console-link" className="console-link" href={consoleUrl}>{"Run console "}</a>
+        <span id={"studio-connection"} className={"machine-pill" + (action.error || (!updated && initial.error) ? " unavailable" : "")}>{action.busy || initial.loading ? "Loading run…" : action.error || (!updated && initial.error) ? "Run unavailable" : run ? "Run connected" : "Local preview"}</span>
+        <NavButton href={"/workbench/"}>{"Dashboard"}</NavButton>
+        <NavButton id="console-link" className="console-link" href={consoleUrl}>{"Run console "}</NavButton>
         <span className={"avatar"}>{"K"}</span>
       </div>
     </header>
@@ -56,10 +57,10 @@ export default function Studio({ initial }) {
       <nav className={"activity-rail"} aria-label={"Workspace tools"}>
         <button className={"active"} title={"Explorer"} aria-label={"Explorer"}>{"▣"}</button>
         <button id="rail-search" onClick={() => { setExpanded(true); setFindFile(true); }} title={"Find files"} aria-label={"Find files"}>{"⌕"}</button>
-        <a href={"/workbench/setup"} title={"Run setup"} aria-label={"Run setup"}>{"⌘"}</a>
-        <a href={"/workbench/"} title={"Dashboard"} aria-label={"Dashboard"}>{"⌂"}</a>
+        <NavButton href={"/workbench/setup"} title={"Run setup"} aria-label={"Run setup"}>{"⌘"}</NavButton>
+        <NavButton href={"/workbench/"} title={"Dashboard"} aria-label={"Dashboard"}>{"⌂"}</NavButton>
         <span className={"rail-spacer"} />
-        <a href={"/workbench/"} title={"Run console"} aria-label={"Run console"}>{"⚙"}</a>
+        <NavButton href={"/workbench/"} title={"Run console"} aria-label={"Run console"}>{"⚙"}</NavButton>
       </nav>
       <aside className={"explorer"} aria-label={"Run explorer"}>
         <div className={"explorer-heading"}>
@@ -89,7 +90,7 @@ export default function Studio({ initial }) {
           </button>
         </div>
         <div className={"explorer-footer"}>
-          <a href={"/workbench/setup"}>{"＋ New run"}</a>
+          <NavButton href={"/workbench/setup"}>{"＋ New run"}</NavButton>
         </div>
       </aside>
       <main className={"ide-main"}>
@@ -183,7 +184,7 @@ export default function Studio({ initial }) {
         </div>
         <div className={"agent-compose"}>
           <p>{"Need to change this run?"}</p>
-          <a id="agent-console-link" href={consoleUrl}>{"Open run console "}</a>
+          <NavButton id="agent-console-link" href={consoleUrl}>{"Open run console "}</NavButton>
         </div>
       </aside>
     </div>

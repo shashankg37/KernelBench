@@ -25,6 +25,10 @@ export async function api(path, body) {
 }
 
 export async function loadPage(page, runId) {
+  if (page === 'setup') {
+    try { return { recentRuns: (await api('/overview')).runs ?? [] }; }
+    catch { return { recentRuns: [], recentRunsUnavailable: true }; }
+  }
   if (page === 'playbook') return { rules: (await api('/playbook')).rules };
   if (page === 'home' || page === 'overview' || page === 'runs') {
     const [summary, readiness] = await Promise.allSettled([api('/overview'), page !== 'runs' ? api('/ready') : null]);

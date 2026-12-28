@@ -1,0 +1,4 @@
+Generated using the built-in image_gen tool.
+
+Prompt:
+Create a polished product illustration asset for a dark GPU optimization dashboard: a single NVIDIA Tesla T4 inference accelerator card, compact low-profile PCIe card with silver ribbed passive aluminum heatsink and dark green PCB, gold PCIe connector visible, realistic industrial hardware, three-quarter isometric angle with long horizontal silhouette, centered with generous empty margins. Soft studio rim lighting with a subtle green accent. Pure black background #000000 so it blends into the site. No text, no lettering, no extra objects, no diagram, no interface. Landscape composition.

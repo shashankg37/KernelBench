@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 
-export default function CodeEditor({ name, id, label = 'Python code', value, defaultValue = '', readOnly = false, language = 'python', height = 300, required = false }) {
+export default function CodeEditor({ name, id, label = 'Python code', value, defaultValue = '', readOnly = false, language = 'python', height = 300, required = false, chrome = true, compactControls = true, metadata, onChange }) {
   const [text, setText] = useState(value ?? defaultValue);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const container = useRef(null);
   const instance = useRef(null);
   const current = useRef(text);
@@ -11,12 +12,12 @@ export default function CodeEditor({ name, id, label = 'Python code', value, def
   useEffect(() => {
     let disposed = false;
     let subscription;
-    const moduleUrl = '/workbench/editor/monaco.js?v=' + __EDITOR_VERSION__;
+    const moduleUrl = '/workbench/editor/monaco.js?v=' + (typeof __EDITOR_VERSION__ === 'undefined' ? 'shared' : __EDITOR_VERSION__);
     import(moduleUrl).then(({ createEditor }) => {
       if (disposed) return;
       const editor = createEditor(container.current, { value: current.current, language, readOnly, ariaLabel: label });
       instance.current = editor;
-      subscription = editor.onDidChangeModelContent(() => setText(editor.getValue()));
+      subscription = editor.onDidChangeModelContent(() => { setText(editor.getValue()); onChange?.({ target: { value: editor.getValue() } }); });
       setReady(true);
     }).catch(() => { if (!disposed) setFailed(true); });
     return () => { disposed = true; subscription?.dispose(); const model = instance.current?.getModel(); instance.current?.dispose(); model?.dispose(); instance.current = null; };
@@ -28,11 +29,29 @@ export default function CodeEditor({ name, id, label = 'Python code', value, def
     }
   }, [value]);
   useEffect(() => { instance.current?.updateOptions({ readOnly, ariaLabel: label }); }, [readOnly, label, ready]);
-  return <div className="code-editor" style={{ height }}>
+  useEffect(() => {
+    if (!expanded) return;
+    const escape = event => { if (event.key === 'Escape') setExpanded(false); };
+    document.addEventListener('keydown', escape);
+    return () => document.removeEventListener('keydown', escape);
+  }, [expanded]);
+  const editor = <div className="code-editor" style={{ height: expanded ? '100%' : height }}>
     <div className="monaco-host" ref={container} hidden={!ready} />
     {!ready && <textarea id={id} aria-label={label} value={text} readOnly={readOnly} required={required}
-      onChange={event => setText(event.target.value)} spellCheck={false} maxLength={100000} />}
+      onChange={event => { setText(event.target.value); onChange?.(event); }} style={{ whiteSpace: 'pre' }} spellCheck={false} maxLength={100000} />}
     {name && <input type="hidden" name={name} value={text} />}
     {!ready && !failed && <span className="editor-loading" role="status">Loading code editor…</span>}
   </div>;
+  return <section className={`mac-terminal${expanded ? ' terminal-expanded' : ''}`} aria-label={label}>
+    <header className="terminal-toolbar">
+      <span className="terminal-lights">
+        <i aria-hidden="true" />
+        <button className="terminal-expand-light" type="button" aria-label={expanded ? `Restore ${label}` : `Expand ${label}`} aria-expanded={expanded} title={expanded ? 'Restore code (Esc)' : 'Expand code'} onClick={() => setExpanded(!expanded)} />
+        <i aria-hidden="true" />
+      </span>
+      <span className="terminal-title">{label}</span>
+    </header>
+    {editor}
+    <footer className="terminal-footer"><span>{language} · {readOnly ? 'Read only' : 'Editable'}{metadata && <span className="terminal-metadata"> · {metadata}</span>}</span><span role="status">{`${text.split('\n').length} lines`}</span></footer>
+  </section>;
 }
