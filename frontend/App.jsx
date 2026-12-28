@@ -1,7 +1,7 @@
 import './workbench-ui.css';
 import NavButton from './NavButton';
 import { motion } from 'motion/react';
-import { Fragment, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Candidates from './pages/Candidates';
 import Dashboard from './pages/Dashboard';
 import Evaluation from './pages/Evaluation';
@@ -92,11 +92,11 @@ function Sidebar({ page, activeRun }) {
           const path = id === 'overview' ? '/workbench/' : '/' + entry.url.replace(/\.html$/, '');
           const query = entry.run && runId ? '?run=' + encodeURIComponent(runId) : '';
           return (
-            <Fragment key={id}>{["overview","candidates","playbook"].includes(id) && <span className="navigation-group">{id==="overview" ? "General" : id==="candidates" ? "Optimization" : "Knowledge"}</span>}<NavButton href={path + query} title={entry.label} aria-label={entry.label}
+            <NavButton key={id} href={path + query} title={entry.label} aria-label={entry.label}
               aria-current={page === id || (page === 'home' && id === 'overview') || (page === 'evaluation' && id === 'candidates') ? 'page' : undefined}>
               <motion.span variants={{ rest: { rotate: 0, scale: 1 }, hover: { rotate: [0, -10, 8, 0], scale: 1.12 }, tap: { scale: 0.9 } }} transition={{ duration: 0.35 }} aria-hidden="true" className="nav-symbol"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><use href={'/workbench/dashboard-icons.svg#' + ({overview:'cloud',runs:'boxes',setup:'plus',candidates:'scan-box',evaluation:'bolt',workspace:'spline',replay:'refresh',playbook:'hard-drive'}[id] || 'cloud')} /></svg></motion.span>
               <span className="nav-text">{entry.label}</span>
-            </NavButton></Fragment>
+            </NavButton>
           );
         })}
       </nav>
