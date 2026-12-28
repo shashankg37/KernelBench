@@ -6,10 +6,11 @@ import jwt
 
 from kernelbench.api import create_app
 from kernelbench.config import Settings
+from kernelbench.database import connect
 
 
-def test_auth_lifecycle(tmp_path):
-    settings = replace(Settings.from_env(), database_path=tmp_path / "runs.db",
+def test_auth_lifecycle(database_url):
+    settings = replace(Settings.from_env(), database_url=database_url,
                        auth_enabled=True, jwt_secret="test-secret-" * 4)
     with TestClient(create_app(settings)) as client:
         assert client.get("/overview").status_code == 401
@@ -35,9 +36,9 @@ def test_auth_lifecycle(tmp_path):
         assert client.post("/auth/logout", headers={"Origin": "https://elsewhere.example"}).status_code == 403
 
 
-def test_google_login(tmp_path, monkeypatch):
+def test_google_login(database_url, monkeypatch):
     from google.oauth2 import id_token
-    settings = replace(Settings.from_env(), database_path=tmp_path / 'google.db',
+    settings = replace(Settings.from_env(), database_url=database_url,
                        auth_enabled=True, google_client_id='test-client')
     with TestClient(create_app(settings)) as client:
         config = client.get('/auth/google/config').json()
@@ -58,20 +59,20 @@ def test_google_login(tmp_path, monkeypatch):
         assert client.post('/auth/google', json={'credential': 'valid'}).status_code == 401
 
 
-def test_auth_attempt_limit(tmp_path):
-    settings = replace(Settings.from_env(), database_path=tmp_path / "runs.db",
+def test_auth_attempt_limit(database_url):
+    settings = replace(Settings.from_env(), database_url=database_url,
                        auth_enabled=True, jwt_secret="test-secret-" * 4)
     with TestClient(create_app(settings)) as client:
-        import sqlite3
-        with sqlite3.connect(str(settings.database_path) + ".auth") as db:
-            db.executemany("INSERT INTO attempts VALUES (?, ?)", [("testclient", int(time.time()))] * 30)
+        assert client.get("/auth/google/config").status_code == 200
+        with connect(settings.database_url) as db:
+            db.cursor().executemany("INSERT INTO attempts VALUES (%s, %s)", [("testclient", int(time.time()))] * 30)
         assert client.post("/auth/login", json={
             "email": "tester@example.com", "password": "correct-horse-battery"
         }).status_code == 429
 
 
-def test_workflow_identity_cannot_approve_or_impersonate_human_even_with_auth_disabled(tmp_path):
-    settings = replace(Settings.from_env(), database_path=tmp_path / 'workflow.db', auth_enabled=False)
+def test_workflow_identity_cannot_approve_or_impersonate_human_even_with_auth_disabled(database_url):
+    settings = replace(Settings.from_env(), database_url=database_url, auth_enabled=False)
     app = create_app(settings)
     with TestClient(app) as client:
         # Approval remains authenticated even in local development mode.

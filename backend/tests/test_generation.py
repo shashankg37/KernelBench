@@ -23,8 +23,8 @@ def output():
 
 
 @pytest.fixture
-def manual(tmp_path):
-    ledger = Ledger(tmp_path / "ledger.sqlite3")
+def manual(database_url):
+    ledger = Ledger(database_url)
     run = ledger.create_run(run_spec())
     settings = replace(Settings.from_env(), generator_api_key="", auth_enabled=False)
     app = create_app(settings, ledger)

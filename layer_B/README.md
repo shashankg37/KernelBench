@@ -14,7 +14,7 @@ Install `layer_B/requirements.txt`. Ragas is pinned to 0.4.4; LangGraph 1.x is u
 to satisfy its current LangChain integration. Configure the service environment:
 
 ```powershell
-$env:LAYER_B_DB = 'layer_B/data/rag.sqlite3'
+$env:LAYER_B_DATABASE_URL = 'postgresql://localhost/layer_b'
 $env:LAYER_B_RAG_ENDPOINTS = '{"support":{"url":"http://127.0.0.1:9000/run","api_key_env":"SUPPORT_AGENT_KEY","timeout":60}}'
 $env:SUPPORT_AGENT_KEY = '<endpoint credential>'
 $env:RAGAS_MODEL = '<your evaluator model ID>'
@@ -175,9 +175,9 @@ Read the saved artifacts using:
 The CLI exposes the same stages:
 
 ```powershell
-python -m layer_B.cli --db layer_B/data/rag.sqlite3 analyze BASELINE_EVALUATION_ID
-python -m layer_B.cli --db layer_B/data/rag.sqlite3 analyze BASELINE_EVALUATION_ID --source local --max-traces 10
-python -m layer_B.cli --db layer_B/data/rag.sqlite3 strategize ANALYSIS_ID --max-strategies 5
+python -m layer_B.cli --database-url postgresql://localhost/layer_b analyze BASELINE_EVALUATION_ID
+python -m layer_B.cli --database-url postgresql://localhost/layer_b analyze BASELINE_EVALUATION_ID --source local --max-traces 10
+python -m layer_B.cli --database-url postgresql://localhost/layer_b strategize ANALYSIS_ID --max-strategies 5
 ```
 
 The bottleneck agent identifies timing/cost budget violations, execution errors,
@@ -237,13 +237,13 @@ On macOS or Linux, use `layer_B/.venv/bin/python` in place of the Windows interp
 
 ```powershell
 python -m layer_B.demo
-python -m layer_B.demo --db layer_B/data/demo.sqlite3
+python -m layer_B.demo --database-url postgresql://localhost/layer_b
 python -m pytest layer_B/tests -q
 python -m uvicorn layer_B.api:app --host 127.0.0.1 --port 8766
 python -m layer_B.mcp_server
 ```
 
-The demo uses a temporary database by default. `--db` retains history and requires a new file. Its four offline approvals are explicitly simulated for demonstration. Run `python -m layer_B.demo --live --db layer_B/data/live-demo.sqlite3` to use configured integrations and review each approval interactively. Live mode exports synthetic traces and approved versions to the configured Langfuse project. The MCP server uses stdio. FastAPI exposes OpenAPI documentation at `http://127.0.0.1:8766/docs`.
+The demo writes to PostgreSQL using `--database-url`, `LAYER_B_DATABASE_URL`, or `DATABASE_URL`. Its four offline approvals are explicitly simulated for demonstration. Run `python -m layer_B.demo --live --database-url postgresql://localhost/layer_b` to use configured integrations and review each approval interactively. Live mode exports synthetic traces and approved versions to the configured Langfuse project. The MCP server uses stdio. FastAPI exposes OpenAPI documentation at `http://127.0.0.1:8766/docs`.
 
 ## Configuration
 
@@ -257,12 +257,12 @@ Environment variables are read from the process environment. Layer B does not re
 | `AGNES_GENERATOR_MODEL` | Patch generation model, default `agnes-3.0-pro` |
 | `LANGFUSE_HOST` | Langfuse host, for example `https://cloud.langfuse.com` |
 | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | Enable Langfuse when both keys and host are set |
-| `LAYER_B_DB` | SQLite path; defaults to `layer_B/data/layer_b.sqlite3` relative to the package |
+| `LAYER_B_DATABASE_URL` | PostgreSQL connection URL; falls back to `DATABASE_URL` |
 | `LAYER_B_SENSITIVE_FIELDS` | Comma-separated additional field names to redact |
 
 The Agnes client sends chat-completion requests and validates JSON responses. Set the model IDs to the exact routes granted to your account. The public Agnes catalog could not confirm a 3.0 Pro route, so confirm availability with your provider before using the default. The client never silently substitutes another model. Without a key, deterministic local diagnosis and patch generation are used.
 
-Langfuse is used for trace export, remote trace synchronization and approved prompt/score writes when configured. Local SQLite retains the normalized records and lineage. Remote failures leave a pending sync status, and `POST /versions/{id}/sync` retries an approved version. Trace export failures record a local sync event, retried with `POST /traces/retry-exports`. Langfuse reads may lag ingestion. Check credentials and remote availability for live operation. LangSmith and Traceport are not required and have no active connectors. The `TraceConnector` protocol defines the read interface for optional connectors.
+Langfuse is used for trace export, remote trace synchronization and approved prompt/score writes when configured. PostgreSQL retains the normalized records and lineage. Remote failures leave a pending sync status, and `POST /versions/{id}/sync` retries an approved version. Trace export failures record a local sync event, retried with `POST /traces/retry-exports`. Langfuse reads may lag ingestion. Check credentials and remote availability for live operation. LangSmith and Traceport are not required and have no active connectors. The `TraceConnector` protocol defines the read interface for optional connectors.
 
 ## Workflow
 
@@ -285,7 +285,7 @@ python -m layer_B.cli evaluate PATCH_ID
 python -m layer_B.cli decide PATCH_ID
 ```
 
-Use `--db PATH` before the command to select a database. CLI decisions prompt for reviewer and action. The API and CLI are intended for a trusted local operator. Do not expose the API to untrusted networks without an appropriate deployment authentication and authorization layer.
+Use `--database-url URL` before the command, or set `LAYER_B_DATABASE_URL` (falling back to `DATABASE_URL`). CLI decisions prompt for reviewer and action. The API and CLI are intended for a trusted local operator. Do not expose the API to untrusted networks without an appropriate deployment authentication and authorization layer.
 
 ## Evaluation and privacy
 

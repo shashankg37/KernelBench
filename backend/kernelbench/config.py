@@ -13,7 +13,7 @@ from urllib.request import Request, urlopen
 
 @dataclass(frozen=True)
 class Settings:
-    database_path: Path
+    database_url: str
     api_host: str
     api_port: int
     colab_worker_url: str
@@ -45,7 +45,7 @@ class Settings:
     @classmethod
     def from_env(cls) -> "Settings":
         return cls(
-            database_path=Path(os.getenv("KERNELBENCH_DB", "data/kernelbench.sqlite3")),
+            database_url=os.getenv("DATABASE_URL", os.getenv("KERNELBENCH_DATABASE_URL", "postgresql://localhost/kernelbench")),
             api_host=os.getenv("KERNELBENCH_API_HOST", "127.0.0.1"),
             api_port=int(os.getenv("KERNELBENCH_API_PORT", "8765")),
             colab_worker_url=os.getenv("KERNELBENCH_COLAB_WORKER_URL", "").rstrip("/"),
@@ -74,6 +74,13 @@ class Settings:
             harness_timeout_seconds=int(os.getenv("KERNELBENCH_HARNESS_TIMEOUT", "1200")),
             google_client_id=os.getenv("KERNELBENCH_GOOGLE_CLIENT_ID", ""),
         )
+
+    @classmethod
+    def for_database(cls, database_url: str, **overrides) -> "Settings":
+        """Build normal settings with a test or explicitly supplied database URL."""
+        from dataclasses import replace
+
+        return replace(cls.from_env(), database_url=database_url, **overrides)
 
     def readiness(self) -> dict[str, object]:
         """Return safe setup status; never include credential values."""

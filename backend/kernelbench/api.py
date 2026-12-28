@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 from dataclasses import replace
 from time import monotonic
@@ -32,7 +33,7 @@ from .models import (
 
 def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -> FastAPI:
     active_settings = settings or Settings.from_env()
-    active_ledger = ledger or Ledger(active_settings.database_path)
+    active_ledger = ledger
     if active_settings.execution_backend == "colab_cli":
         runner = ColabCliT4Runner(active_settings)
     elif active_settings.execution_backend == "colab":
@@ -45,6 +46,17 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
     app.state.settings = active_settings
     app.state.ledger = active_ledger
     install_auth(app, active_settings)
+    database_lock = threading.Lock()
+
+    @app.middleware("http")
+    async def ensure_database(request, call_next):
+        nonlocal active_ledger
+        if active_ledger is None:
+            with database_lock:
+                if active_ledger is None:
+                    active_ledger = Ledger(active_settings.database_url)
+                    app.state.ledger = active_ledger
+        return await call_next(request)
 
     @app.get("/health")
     def health() -> dict[str, str]:

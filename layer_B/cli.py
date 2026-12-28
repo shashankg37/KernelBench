@@ -8,7 +8,7 @@ from .analysis_models import AnalysisRequest, StrategyRequest
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--db")
+    p.add_argument("--database-url", help="PostgreSQL connection URL (defaults to LAYER_B_DATABASE_URL or DATABASE_URL)")
     sub = p.add_subparsers(dest="command", required=True)
     sub.add_parser("clusters")
     q = sub.add_parser("analyze")
@@ -24,7 +24,7 @@ def main():
         if name == "edit":
             q.add_argument("config", type=Path)
     args = p.parse_args()
-    s = Service(path=args.db)
+    s = Service(database_url=args.database_url)
     try:
         if args.command == "clusters":
             result = s.clusters()

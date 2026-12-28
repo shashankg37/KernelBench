@@ -8,8 +8,8 @@ from kernelbench.models import RunSpec, CandidateSubmission
 from kernelbench.overview import summarize
 
 
-def test_empty_overview_does_not_invent_benchmark_results(tmp_path):
-    ledger = Ledger(tmp_path / 'empty.sqlite3')
+def test_empty_overview_does_not_invent_benchmark_results(database_url):
+    ledger = Ledger(database_url)
     client = TestClient(create_app(settings=replace(Settings.from_env(), auth_enabled=False), ledger=ledger))
     response = client.get('/overview')
     assert response.status_code == 200
@@ -19,8 +19,8 @@ def test_empty_overview_does_not_invent_benchmark_results(tmp_path):
     assert data['correctness_pass_rate'] is None
 
 
-def test_latest_evaluation_counts_once_and_preserves_failure_history(tmp_path):
-    ledger = Ledger(tmp_path / 'runs.sqlite3')
+def test_latest_evaluation_counts_once_and_preserves_failure_history(database_url):
+    ledger = Ledger(database_url)
     spec = RunSpec(operator_id='relu', reference_code='def reference(x): return x', shapes=[{'shape': [17], 'seed': 4}])
     run_id = ledger.create_run(spec)['run_id']
     candidate = ledger.add_candidate(run_id, CandidateSubmission(code='def kernel(x): return x', strategy_note='test'))['data']['candidate_id']

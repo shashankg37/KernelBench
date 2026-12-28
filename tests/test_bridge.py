@@ -9,6 +9,7 @@ import tempfile
 import threading
 import time
 import unittest
+import uuid
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -115,7 +116,7 @@ class BridgeTest(unittest.TestCase):
             frontend.server_close()
 
 
-@unittest.skipUnless(os.getenv('KERNELBENCH_SOURCE'), 'Set KERNELBENCH_SOURCE to run real backend integration')
+@unittest.skipUnless(os.getenv('KERNELBENCH_SOURCE') and os.getenv('KERNELBENCH_TEST_DATABASE_URL'), 'Set KERNELBENCH_SOURCE and KERNELBENCH_TEST_DATABASE_URL to run real backend integration')
 class BackendContractTest(unittest.TestCase):
     def test_run_candidate_review_and_replay(self):
         from http.cookiejar import CookieJar
@@ -123,7 +124,7 @@ class BackendContractTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as directory:
             env = dict(os.environ, PYTHONPATH=str(Path(os.environ['KERNELBENCH_SOURCE']) / 'backend'),
-                       KERNELBENCH_DB=str(Path(directory) / 'ledger.sqlite3'),
+                       DATABASE_URL=os.environ['KERNELBENCH_TEST_DATABASE_URL'],
                        KERNELBENCH_EXECUTION_BACKEND='colab', KERNELBENCH_COLAB_WORKER_URL='', KERNELBENCH_COLAB_WORKER_TOKEN='',
                        KERNELBENCH_AUTH_ENABLED='true', KERNELBENCH_COOKIE_SECURE='false')
             # Bind a free port before spawning uvicorn to avoid a fixed test port.
@@ -131,7 +132,7 @@ class BackendContractTest(unittest.TestCase):
             with socket.socket() as sock:
                 sock.bind(('127.0.0.1', 0))
                 port = sock.getsockname()[1]
-            process = subprocess.Popen([sys.executable, '-m', 'uvicorn', 'kernelbench.api:app', '--host', '127.0.0.1', '--port', str(port)], env=env, cwd=directory, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            process = subprocess.Popen([sys.executable, '-m', 'uvicorn', 'kernelbench.api:app', '--host', '127.0.0.1', '--port', str(port)], env=env, cwd=os.environ['KERNELBENCH_SOURCE'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             frontend = ThreadingHTTPServer(('127.0.0.1', 0), partial(FrontendHandler, backend=f'http://127.0.0.1:{port}'))
             url = start(frontend)
             client = build_opener(HTTPCookieProcessor(CookieJar()))
@@ -148,7 +149,7 @@ class BackendContractTest(unittest.TestCase):
                         time.sleep(.1)
                 else:
                     self.fail('Backend failed to start')
-                request('/auth/register', {'email': 'bridge-test@example.com', 'password': 'LocalBridgeTestOnly123!'})
+                request('/auth/register', {'email': f'bridge-{uuid.uuid4().hex}@example.com', 'password': 'LocalBridgeTestOnly123!'})
                 self.assertIn('checks', request('/ready'))
                 run = request('/runs', {'operator_id': 'relu', 'reference_code': 'import torch\ndef reference(x): return torch.relu(x)', 'shapes': [{'shape': [1024]}]})
                 path = '/runs/' + run['run_id']

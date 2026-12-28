@@ -1,5 +1,4 @@
 """Application service coordinating the trace-to-fix lifecycle."""
-from pathlib import Path
 from .models import Config, Trace, Decision, ReplayRequest, uid, now
 from .storage import Store
 from .traces import Redactor, cluster, execution_totals
@@ -13,10 +12,10 @@ from .langfuse_mcp import LangfuseMCP
 from .patch_agent import CandidateWorkflow
 
 class Service(RagWorkflow, AnalysisWorkflow, CandidateWorkflow):
-    def __init__(self, path=None, ai=None, langfuse=None, sensitive_fields=(), offline=False,
+    def __init__(self, database_url=None, ai=None, langfuse=None, sensitive_fields=(), offline=False,
                  rag_adapter_factory=None, rag_scorer_factory=None, langfuse_mcp_factory=None):
         import os
-        self.store = Store(path or os.getenv("LAYER_B_DB", str(Path(__file__).parent / "data" / "layer_b.sqlite3")))
+        self.store = Store(database_url or os.getenv("LAYER_B_DATABASE_URL") or os.getenv("DATABASE_URL"))
         default_ai, default_lf = integrations()
         self.ai = ai or default_ai
         self.lf = langfuse if langfuse is not None else (None if offline else default_lf)
@@ -145,8 +144,8 @@ class Service(RagWorkflow, AnalysisWorkflow, CandidateWorkflow):
     def propose(self, diagnosis_id):
         from .models import Diagnosis
         d = Diagnosis.model_validate(self.store.get("Diagnosis", diagnosis_id))
-        link = self.store.db.execute("SELECT target FROM links WHERE source=? AND relation='cluster'", (diagnosis_id,)).fetchone()
-        c = self.store.get("FailureCluster", link[0])
+        link = self.store.db.execute("SELECT target FROM links WHERE source=%s AND relation='cluster'", (diagnosis_id,)).fetchone()
+        c = self.store.get("FailureCluster", link["target"])
         agent = self.store.get("Agent", c["agent_id"])
         if agent.get("kind") == "rag":
             raise ValueError("Automatic RAG patches are not yet supported")
@@ -188,7 +187,7 @@ class Service(RagWorkflow, AnalysisWorkflow, CandidateWorkflow):
             result["revision"] = p["revision"] + 1
             result["previous_patch"] = patch_id
             new_id = result.pop("id")
-            self.store.db.execute("INSERT INTO links VALUES (?,?,?)", (new_id, patch_id, "previous"))
+            self.store.db.execute("INSERT INTO links VALUES (%s,%s,%s)", (new_id, patch_id, "previous"))
             self.store.update("Patch", new_id, result)
             p["status"] = "superseded"
             self.store.update("Patch", patch_id, p)
@@ -261,9 +260,9 @@ class Service(RagWorkflow, AnalysisWorkflow, CandidateWorkflow):
             v["sync"] = "prompt_written"
             score = next(s for s in self.store.list("Score") if s["version_id"] == version_id)
             ev = self.store.get("Evaluation", score["evaluation_id"])
-            row = self.store.db.execute("SELECT target FROM links WHERE source=? AND relation='diagnosis'", (ev["patch_id"],)).fetchone()
-            cluster_row = self.store.db.execute("SELECT target FROM links WHERE source=? AND relation='cluster'", (row[0],)).fetchone()
-            trace_id = self.store.get("FailureCluster", cluster_row[0])["trace_ids"][0]
+            row = self.store.db.execute("SELECT target FROM links WHERE source=%s AND relation='diagnosis'", (ev["patch_id"],)).fetchone()
+            cluster_row = self.store.db.execute("SELECT target FROM links WHERE source=%s AND relation='cluster'", (row["target"],)).fetchone()
+            trace_id = self.store.get("FailureCluster", cluster_row["target"])["trace_ids"][0]
             self.lf.write_score(trace_id, "layer-b-pass-rate-" + version_id,
                 score["metrics"]["failing"]["proposed"]["summary"]["pass_rate"]["mean"])
             v["sync"] = "synced"
