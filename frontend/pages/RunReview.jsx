@@ -1,5 +1,5 @@
-import Replay from './Replay';
 import CodePanel from '../CodePanel';
+import NavButton from '../NavButton';
 import BenchmarkCharts from '../BenchmarkCharts';
 import CodeEditor from '../CodeEditor';
 import { useRef, useState } from 'react';
@@ -21,7 +21,7 @@ const canApprove = candidate => candidate.gate?.passed && medianSpeedup(candidat
 const format = (value, digits = 6) => Number.isFinite(value) ? value.toFixed(digits) : '—';
 
 function Benchmarks({ results }) {
-  return <div className="table-wrap" tabIndex={0} role="region" aria-label="Benchmark measurements"><table>
+  return <div className="table-wrap" role="region" aria-label="GPU benchmark measurements" tabIndex={0}><table>
     <caption>Per-shape GPU benchmark</caption>
     <thead><tr>{['Shape', 'Correct', 'Baseline ms', 'Candidate ms', 'Speedup'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
     <tbody>{results.map((result, index) => <tr key={index}>
@@ -37,7 +37,7 @@ function DecisionActions({ candidate, busy, review }) {
       onClick={event => review(candidate.candidate_id, 'reject', event.currentTarget)}>Reject</button>
     <button type="button" disabled={busy}
       onClick={event => review(candidate.candidate_id, 'revise', event.currentTarget)}>Request revision</button>
-    <button type="button" disabled={busy || !canApprove(candidate)}
+    <button className="primary" type="button" disabled={busy || !canApprove(candidate)}
       onClick={event => review(candidate.candidate_id, 'approve', event.currentTarget)}>Approve</button>
   </div>;
 }
@@ -59,7 +59,7 @@ function VerdictBanner({ candidate, approval, best, busy, review }) {
         <p>{approval ? `Decision recorded by ${approval.reviewer}` : candidate.gate?.passed ? 'Pre-compile gate passed' : 'Resolve the gate findings before GPU evaluation.'}{best && ' , Best verified candidate'}</p>
       </div>
     </div>
-    <div className="verdict-actions">{approval ? <details><summary>Change review decision</summary><DecisionActions candidate={candidate} busy={busy} review={review}/></details> : <DecisionActions candidate={candidate} busy={busy} review={review}/>}</div>
+    <div className="verdict-actions">{approval && <span className="recorded-state">{recorded[approval.decision]}</span>}<DecisionActions candidate={candidate} busy={busy} review={review} /></div>
   </div>;
 }
 
@@ -76,7 +76,7 @@ function CandidateCard({ candidate, evaluation, best, approval, busy, evaluate, 
     <p>{latest ? 'Latest evaluation: ' + latest.status.replaceAll('_', ' ') : passed ? 'Awaiting GPU evaluation.' : 'Excluded from GPU evaluation by the pre-compile gate.'}</p>
     {reason && <p className="gate-fail">{diagnostic?.trim() || reason.split('\n')[0].slice(0, 230)}</p>}
     {evaluation && !!latest?.results?.length && <Benchmarks results={latest.results} />}
-    {evaluation && <details><summary>Raw evaluation evidence</summary><CodePanel>{pretty(latest ?? {})}</CodePanel></details>}
+    {evaluation && <details><summary>Candidate code &amp; evidence</summary><CodeEditor value={candidate.code} readOnly label={`Source for ${id}`} /><CodePanel>{pretty(latest ?? {})}</CodePanel></details>}
     <button type="button" aria-label={`Evaluate on GPU: ${id}`} disabled={busy || !passed} onClick={() => evaluate(candidate)}>Evaluate on GPU</button>
   </div>;
   return <article className="candidate" data-candidate-id={id}>
@@ -87,21 +87,21 @@ function CandidateCard({ candidate, evaluation, best, approval, busy, evaluate, 
         {candidate.gate?.reasons?.map((reason, i) => <p key={i}>{reason}</p>)}
         {reason && <p>{diagnostic?.trim() || reason.split('\n')[0].slice(0, 230)}</p>}
       </div>}
-      {!!latest?.results?.length && <details><summary>Per-shape benchmark measurements</summary><Benchmarks results={latest.results}/></details>}
+      {!!latest?.results?.length && <Benchmarks results={latest.results} />}
       {approval?.note && <p className="recorded-review-note">Review note: {approval.note}</p>}
       {!canApprove(candidate) && <p className="approval-requirement">Approval requires a passed GPU evaluation and median speedup above 1×.</p>}
       <div className="evaluation-footer">
-        <details><summary>Raw evaluation evidence</summary><CodePanel>{pretty(latest ?? {})}</CodePanel></details>
+        <details><summary>Candidate code &amp; evidence</summary><CodeEditor value={candidate.code} readOnly label={`Source for ${id}`} /><CodePanel>{pretty(latest ?? {})}</CodePanel></details>
         <button type="button" aria-label={`Evaluate on GPU: ${id}`} disabled={busy || !passed} onClick={() => evaluate(candidate)}>Evaluate on GPU</button>
       </div>
     </> : <>{intro}<CodeEditor value={candidate.code} readOnly label={`Source for ${id}`} height={320} />{evidence}</>}
   </article>;
 }
 
-export default function RunReview({ initial }) {
-  const [tab,setTab] = useState('results');
+export default function RunReview({ initial, evaluation = false }) {
   const [updated, setRun] = useState();
   const [selectedId, selectCandidate] = useState(null);
+  const [compare,setCompare] = useState(false);
   const [review, setReview] = useState();
   const [reviewError, setReviewError] = useState('');
   const dialog = useRef(null);
@@ -112,14 +112,14 @@ export default function RunReview({ initial }) {
   const refresh = async () => setRun(await api(path));
   const evaluateOne = candidate => api(path + '/candidates/' + encodeURIComponent(candidate.candidate_id) + '/evaluate', {});
   const candidates = run?.candidates ?? [];
-  const selected = candidates.find(c => c.candidate_id === selectedId) ?? [...candidates].sort((a,b)=>(medianSpeedup(b) ?? -1)-(medianSpeedup(a) ?? -1))[0];
+  const selected = candidates.find(c => c.candidate_id === selectedId) ?? candidates[0];
   const name = c => "R" + (c.round_index + 1) + " · Candidate " + (candidates.filter(x=>x.round_index===c.round_index).indexOf(c)+1);
   const round = Math.max(-1, ...candidates.map(candidate => candidate.round_index)) + 1;
   const exhausted = run && round >= run.spec.iteration_budget;
   const ready = initial.readiness?.checks?.http_generation?.configured;
   const eligible = candidates.filter(candidate => candidate.gate?.passed && !candidate.evaluations?.length);
   const best = candidates.filter(canApprove).sort((a, b) => medianSpeedup(b) - medianSpeedup(a))[0];
-  const approved = candidates.find(c=>run.approvals.findLast(a=>a.candidate_id===c.candidate_id)?.decision==='approve');
+  const groups = Map.groupBy([...candidates].sort((a, b) => a.round_index - b.round_index), candidate => candidate.round_index);
   const error = action.error || (initial.error && !updated);
   const message = action.message || (!updated && initial.error) || (!initial.loading && !initial.runId && 'Choose a run from My runs to continue.');
   function evaluate(candidate) {
@@ -185,30 +185,43 @@ export default function RunReview({ initial }) {
   }
   return <>
     <main id="main">
-      <div className="heading"><div><h1>{run?.spec.operator_id ?? 'Optimization run'}</h1><p>Generate a faster GPU kernel, test its correctness, then review the measured result.</p></div></div>
+      <nav className="run-view-tabs" aria-label="Candidates and evaluation views">{[['candidates','Candidates & Review'],['evaluation','Evaluation & Benchmarks']].map(([view,label])=><a key={view} href={initial.runId ? runUrl(view,initial.runId) : '/workbench/'+view} aria-current={(view==='evaluation')===evaluation ? 'page' : undefined}>{label}</a>)}</nav>
+      <div className="heading"><div><h1>{evaluation ? 'Evaluation & benchmarks' : 'Candidates & review'}</h1>
+        </div></div>
       <p id="status" role="status" className={error ? 'error' : undefined}>{message}</p>
-      {!initial.runId && !initial.loading && <a href="/workbench/runs">Choose an optimization from My runs</a>}
-      {run && <section id="workspace">
-        <div className="section-heading"><p>{run.status.replaceAll('_',' ')} · <code title={run.run_id}>{run.run_id.slice(0,16)}</code> <button onClick={()=>action.perform('Copying run ID…',async()=>{await navigator.clipboard.writeText(run.run_id);return 'Run ID copied.';})} title={run.run_id}>Copy run ID</button></p><button id="refresh-run" disabled={action.busy} onClick={()=>action.perform('Refreshing run…',refresh)}>Refresh</button></div>
-        <ol className="guided-progress" aria-label="Optimization stages">{['Configure','Generate','Test on GPU','Review result'].map((label,index)=><li key={label} aria-current={index===(approved || best ? 3 : candidates.length ? 2 : 1) ? 'step' : undefined}><span>{index+1}</span>{label}</li>)}</ol>
-        <section className="next-action" aria-label="Next action"><div><h2>{approved ? 'Your approved result' : !candidates.length ? 'Generate your first candidates' : eligible.length ? 'Test your candidates' : best ? 'Your measured result is ready' : 'Continue your optimization'}</h2><p>{!candidates.length ? 'Create three alternative Triton kernels from your PyTorch reference.' : eligible.length ? 'GPU tests compare correctness and execution time against your reference.' : approved ? 'This candidate has been approved. Explore the measurements or inspect the recorded evidence.' : best ? 'Review the best verified kernel and record your decision.' : 'Inspect the recorded findings, retry a candidate, or generate another round.'}</p></div>
-          {approved ? <button className="primary" onClick={()=>{selectCandidate(approved.candidate_id);setTab('results');document.getElementById('run-details')?.scrollIntoView();}}>View approved result</button> : eligible.length ? <button id="evaluate-all" className="primary" disabled={action.busy} onClick={evaluateAll}>Test candidates on GPU</button> : best ? <button className="primary" disabled={action.busy} onClick={e=>openReview(best.candidate_id,'approve',e.currentTarget)}>Review best candidate</button> : <button id="generate-candidates" className="primary" disabled={action.busy || !ready || exhausted} onClick={generate}>Generate candidates</button>}
-        </section>
-        {!ready && <p className="field-hint">Model generation is unavailable. Existing candidates can still be tested, or you can submit code under Advanced tools.</p>}
-        {exhausted && <p className="field-hint">The iteration budget is used. You can still test and review recorded candidates.</p>}
-        {best && <section className="benchmark-summary" aria-label="Best verified result"><div><span>Best verified candidate</span><strong>{name(best)}</strong><small>{run.approvals.findLast(a=>a.candidate_id===best.candidate_id)?.decision==='approve' ? 'Approved' : 'Awaiting review'}</small></div><div><span>Median speedup</span><strong>{medianSpeedup(best).toFixed(2)}×</strong><small>2× means approximately twice the baseline performance.</small></div><div><span>Correctness</span><strong>{best.evaluations.at(-1).results.filter(r=>r.passed).length}/{best.evaluations.at(-1).results.length}</strong><small>Measured shapes passed</small></div></section>}
-        {!!candidates.length && <div className="table-wrap"><table><caption>Generated candidates · ranked by verified median speedup</caption><thead><tr><th>Candidate</th><th>Status</th><th>Median speedup</th><th>Details</th></tr></thead><tbody>{[...candidates].sort((a,b)=>(medianSpeedup(b) ?? -1)-(medianSpeedup(a) ?? -1)).map(c=><tr key={c.candidate_id}><td>{name(c)}</td><td>{recorded[run.approvals.findLast(a=>a.candidate_id===c.candidate_id)?.decision] ?? c.evaluations?.at(-1)?.status.replaceAll('_',' ') ?? (c.gate?.passed ? 'Ready for GPU test' : 'Gate rejected')}</td><td>{medianSpeedup(c)!=null ? medianSpeedup(c).toFixed(2)+'×' : '—'}</td><td><button aria-pressed={selected===c} onClick={()=>{selectCandidate(c.candidate_id);setTab('results');document.getElementById("run-details")?.scrollIntoView();}}>Inspect</button></td></tr>)}</tbody></table></div>}
-        <div id="run-details"><div className="run-tabs" role="group" aria-label="Run details">{[['results','Results'],['source','Source code'],['activity','Activity & evidence'],['advanced','Advanced tools']].map(([key,label])=><button key={key} aria-pressed={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</div>
-        {tab==='results' && <section><h2>Results</h2>{selected ? <><h3>{name(selected)}</h3><CandidateCard key={selected.candidate_id} candidate={selected} evaluation best={selected===best} approval={run.approvals.findLast(a=>a.candidate_id===selected.candidate_id)} busy={action.busy} evaluate={evaluate} review={openReview}/><details><summary>Benchmark charts and report</summary>{selected.evaluations?.at(-1)?.status==='passed' && <p>Peak speedup {Math.max(...selected.evaluations.at(-1).results.map(r=>r.speedup)).toFixed(2)}× · Mean speedup {(selected.evaluations.at(-1).results.reduce((sum,r)=>sum+r.speedup,0)/selected.evaluations.at(-1).results.length).toFixed(2)}× across measured shapes</p>}<BenchmarkCharts candidates={candidates}/><button onClick={()=>{const url=URL.createObjectURL(new Blob([pretty(run)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='benchmark-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}}>Export benchmark report</button></details></> : <p>Generate candidates to start. Verified measurements will appear here after GPU testing.</p>}</section>}
-        {tab==='source' && <section><h2>Source code</h2><div className="source-comparison"><CodeEditor value={run.spec.reference_code} readOnly label="PyTorch reference"/>{selected && <CodeEditor key={selected.candidate_id} value={selected.code} readOnly label={name(selected)+' Triton source'}/>}</div></section>}
-        {tab==='activity' && <Replay embedded initial={{runId:run.run_id,events:run.events}}/>}
-        {tab==='advanced' && <section><h2>Advanced tools</h2><a href={runUrl('studio',run.run_id)}>Open full Workspace</a><p>Inspect files and recorded execution details in the developer workspace.</p><a href={runUrl('replay',run.run_id)}>Open standalone evidence replay</a>
-        <details><summary>Generate another round</summary><p>Round {round+1} of {run.spec.iteration_budget}</p><button disabled={action.busy || !ready || exhausted} onClick={generate}>Generate 3 candidates</button></details>
-        <details className="flow-card"><summary>Submit a candidate manually</summary><form id="candidate-form" onSubmit={submitCandidate}><CodeEditor name="code" label="Candidate Python / Triton code" required/><label>Strategy note<input name="strategy_note" maxLength={2000}/></label><label>Round index<input name="round_index" type="number" min={0} max={49} required defaultValue={0}/></label><button disabled={action.busy}>Submit candidate</button></form></details></section>}
-        </div>
-      </section>}
+      <section id="workspace">
+        <div className="section-heading"><p id="run-summary">{run ? `${run.spec.operator_id} , ${run.run_id} , ${run.status.replaceAll('_', ' ')}` : initial.loading ? 'Loading run…' : ''}</p>
+          <button id="refresh-run" disabled={!initial.runId || initial.loading || action.busy} onClick={() => action.perform('Refreshing run…', refresh)}>Refresh run</button></div>
+        {run && <div id="run-content">
+          <details className="baseline-details"><summary>PyTorch baseline source</summary><CodeEditor value={run.spec.reference_code} readOnly label="PyTorch baseline source" metadata={`${run.spec.dtype.toUpperCase()} · ${run.spec.shapes.map(item => item.shape.join(' × ')).join(', ')}`} /></details>
+          {evaluation ? <>
+            <div className="benchmark-summary"><div><span>Best verified</span><strong>{best ? name(best) : "Awaiting verification"}</strong>{best && <small>{best.evaluations.at(-1).results.filter(r=>r.passed).length}/{best.evaluations.at(-1).results.length} shapes passed correctness</small>}</div><div><span>Median speedup</span><strong>{best ? medianSpeedup(best).toFixed(2)+"×" : "—"}</strong></div><div><span>Peak speedup</span><strong>{best ? Math.max(...best.evaluations.at(-1).results.map(r=>r.speedup).filter(Number.isFinite)).toFixed(2)+"×" : "—"}</strong></div></div><div className="section-heading"><h2>GPU comparison</h2><button id="evaluate-all" disabled={action.busy || !eligible.length} onClick={evaluateAll}>Evaluate eligible candidates</button></div>
+            <p id="recommendation">{best ? `Best verified candidate so far: ${best.candidate_id} , ${medianSpeedup(best).toFixed(2)}× median speedup.` : 'No verified candidate has exceeded the baseline yet.'}</p>
+            <button onClick={()=>{const blob=new Blob([pretty({run_id:run.run_id,candidates:candidates.map(c=>({candidate_id:c.candidate_id,median_speedup:medianSpeedup(c),evaluations:c.evaluations}))})],{type:'application/json'});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='benchmark-report.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}}>Export benchmark report</button><BenchmarkCharts candidates={candidates} />
+          </> : <>
+            <div className="generation"><div><h2>Generate with Agnes 3.0 Flash</h2>
+              <p>{exhausted ? 'The iteration budget is used. You can still evaluate recorded candidates.' : `Generate three distinct candidates for round ${round + 1} of ${run.spec.iteration_budget}.`}</p>
+              {!ready && <p id="generation-connection" className="unavailable" role="status">Model generation is unavailable. You can submit a candidate manually.</p>}
+            </div><button id="generate-candidates" className="primary" disabled={action.busy || !ready || exhausted} onClick={generate}>Generate 3 candidates</button></div>
+            <h2>Triton candidates</h2><p id="candidate-count">{candidates.length} {candidates.length === 1 ? 'candidate' : 'candidates'} across all rounds</p>
+          </>}
+          {evaluation && <div className="table-wrap"><table><caption>Candidate leaderboard · ranked by median speedup</caption><thead><tr><th>Candidate</th><th>Status</th><th>Median speedup</th><th>Inspect</th></tr></thead><tbody>{[...candidates].sort((a,b)=>(medianSpeedup(b) ?? -1)-(medianSpeedup(a) ?? -1)).map(c=><tr key={c.candidate_id}><td>{name(c)}</td><td>{c.evaluations?.at(-1)?.status.replaceAll('_',' ') ?? 'Awaiting verification'}</td><td>{medianSpeedup(c)?.toFixed(2) ?? '—'}{medianSpeedup(c)!=null && '×'}</td><td><button onClick={()=>selectCandidate(c.candidate_id)}>Inspect</button></td></tr>)}</tbody></table></div>}
+          <div className="candidate-browser"><nav className="candidate-selector" aria-label="Candidate selection">{candidates.map(c=><button key={c.candidate_id} aria-pressed={selected===c} onClick={()=>selectCandidate(c.candidate_id)}>{name(c)}<small>{medianSpeedup(c)!=null ? medianSpeedup(c).toFixed(2)+'× median' : c.gate?.passed ? 'Awaiting GPU evaluation' : 'Gate rejected'}</small></button>)}</nav><div id="candidates" className="candidate-detail">{selected && <button aria-pressed={compare} onClick={()=>setCompare(!compare)}>{compare ? "Close comparison" : "Compare with PyTorch baseline"}</button>}{compare && selected && <div className="source-comparison"><CodeEditor value={run.spec.reference_code} readOnly label="Comparison PyTorch baseline"/><CodeEditor value={selected.code} readOnly label="Comparison Triton candidate"/></div>}{selected ? <><h3>{name(selected)}</h3><CandidateCard key={selected.candidate_id} candidate={selected} evaluation={evaluation} best={selected===best} approval={run.approvals.findLast(a=>a.candidate_id===selected.candidate_id)} busy={action.busy} evaluate={evaluate} review={openReview}/></> : <p>No candidates yet. Generate candidates to begin.</p>}</div></div>
+          {!evaluation && <>
+            <details className="flow-card"><summary>Submit a candidate manually</summary>
+              <form id="candidate-form" onSubmit={submitCandidate}>
+                <div className="code-label">Candidate Python / Triton code</div><CodeEditor name="code" label="Candidate Python / Triton code" required />
+                <label>Strategy note<input name="strategy_note" maxLength={2000} /></label>
+                <label>Round index<input name="round_index" type="number" min={0} max={49} required defaultValue={0} /></label>
+                <button disabled={action.busy}>Submit candidate</button>
+              </form>
+            </details>
+            <div className="next-step"><NavButton id="evaluation-link" className="flow-primary" href={runUrl('evaluation', run.run_id)}>Evaluation &amp; benchmarks </NavButton></div>
+          </>}
+        </div>}
+      </section>
     </main>
-    {<dialog ref={dialog} id="review-dialog" aria-labelledby="review-title" aria-describedby="review-target"
+    {evaluation && <dialog ref={dialog} id="review-dialog" aria-labelledby="review-title" aria-describedby="review-target"
       onCancel={event => { if (action.busy) event.preventDefault(); }} onClose={() => { review?.trigger.focus(); setReview(undefined); }}>
       <form ref={form} id="approval-form" onSubmit={recordDecision}>
         <h2 id="review-title">{review ? decisions[review.decision] + ' candidate' : 'Review candidate'}</h2><p id="review-target">{review?.id}</p>
@@ -222,3 +235,9 @@ export default function RunReview({ initial }) {
   </>;
 }
 
+function Round({ index, group, run, best, ...props }) {
+  return <><h3 className="candidate-round">Round {index + 1}</h3><div className="round-candidates">
+    {group.map(candidate => <CandidateCard key={candidate.candidate_id} candidate={candidate} best={candidate === best}
+      approval={run.approvals.findLast(item => item.candidate_id === candidate.candidate_id)} {...props} />)}
+  </div></>;
+}

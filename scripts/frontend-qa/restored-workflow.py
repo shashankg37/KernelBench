@@ -53,6 +53,7 @@ def serve(r):
    current['approvals'].append(body)
    return r.fulfill(json={})
  return base_serve(r)
+
 with sync_playwright() as pw:
  b=pw.chromium.launch(channel='msedge')
  p=b.new_page(viewport={'width':1440,'height':900})
@@ -60,45 +61,52 @@ with sync_playwright() as pw:
  errors=[]
  p.on('pageerror',lambda e:errors.append(str(e)))
  p.goto('http://localhost/workbench/setup',wait_until='domcontentloaded')
- p.wait_for_timeout(500)
+ p.wait_for_timeout(600)
  p.get_by_role('button',name='Create optimization',exact=True).click()
  p.wait_for_timeout(700)
  assert '/workbench/candidates?run=' in p.url
  assert posts[-1][1]['shapes']==[{'shape':[1024]},{'shape':[4096]}]
- assert p.locator('#workbench-navigation button').count()==4
- assert p.locator('h1').inner_text()==current['spec']['operator_id']
- p.get_by_role('button',name='Generate candidates',exact=True).click()
+ assert p.locator('#workbench-navigation button').count()==6
+ assert p.locator('h1').inner_text()=='Candidates & review'
+ p.get_by_role('button',name='Generate 3 candidates',exact=True).click()
  p.wait_for_timeout(300)
  assert 'Generation unavailable' in p.locator('#status').inner_text()
- p.get_by_role('button',name='Generate candidates',exact=True).click()
+ p.get_by_role('button',name='Generate 3 candidates',exact=True).click()
  p.wait_for_timeout(300)
  assert posts[-1][1]=={'round_index':0}
- p.get_by_role('button',name='Test candidates on GPU',exact=True).click()
+ p.get_by_role('button',name='Evaluate on GPU:',exact=False).click()
  p.wait_for_timeout(300)
- assert 'failed' in p.locator('#status').inner_text()
- p.get_by_role('button',name='Test candidates on GPU',exact=True).click()
+ assert 'GPU unavailable' in p.locator('#status').inner_text()
+ p.get_by_role('button',name='Evaluate on GPU:',exact=False).click()
  p.wait_for_timeout(300)
- assert p.get_by_role('button',name='Review best candidate',exact=True).is_visible()
- p.get_by_role('button',name='Review best candidate',exact=True).click()
- p.locator('input[name=reviewer]').fill('Beginner QA')
+ p.locator('.run-view-tabs').get_by_role('link',name='Evaluation & Benchmarks').click()
+ p.wait_for_timeout(600)
+ p.screenshot(path=d/'restored-evaluation.png',full_page=True)
+ assert '/workbench/evaluation?run='+current['run_id'] in p.url
+ assert p.locator('h1').inner_text()=='Evaluation & benchmarks'
+ p.get_by_role('button',name='Approve',exact=True).click()
+ p.locator('input[name=reviewer]').fill('Restoration QA')
  p.get_by_role('button',name='Record decision',exact=True).click()
  p.wait_for_timeout(300)
  assert posts[-1][1]['decision']=='approve'
- assert p.get_by_role('button',name='View approved result',exact=True).is_visible()
- p.get_by_role('button',name='Source code',exact=True).click()
+ assert 'Approved' in p.locator('.verdict-summary').inner_text()
+ p.get_by_role('button',name='Compare with PyTorch baseline',exact=True).click()
  assert p.locator('.source-comparison').is_visible()
- p.get_by_role('button',name='Activity & evidence',exact=True).click()
- assert p.locator('#run-activity').is_visible()
- p.get_by_role('button',name='Advanced tools',exact=True).click()
- assert p.get_by_role('link',name='Open full Workspace').is_visible()
- assert p.locator('#candidate-form').count()==1
- p.goto('http://localhost/workbench/evaluation?run='+current['run_id'],wait_until='domcontentloaded')
- p.wait_for_timeout(500)
- assert p.get_by_role('button',name='View approved result',exact=True).is_visible()
  for w in [1440,768,375]:
   p.set_viewport_size({'width':w,'height':900})
   p.wait_for_timeout(200)
   assert p.evaluate('document.documentElement.scrollWidth')<=w
-  p.screenshot(path=d/('unified-'+str(w)+'.png'),full_page=True)
+ p.set_viewport_size({'width':1440,'height':900})
+ p.mouse.move(20,100)
+ p.wait_for_timeout(300)
+ p.locator('#workbench-navigation').get_by_role('button',name='Workspace',exact=True).click()
+ p.wait_for_timeout(600)
+ assert '/workbench/studio?run='+current['run_id'] in p.url
+ p.goto('http://localhost/workbench/',wait_until='domcontentloaded')
+ p.wait_for_timeout(500)
+ assert p.locator('.metrics').is_visible()
+ assert p.locator('.overview-grid').is_visible()
+ assert p.locator('.overview-details').count()==0
+ p.screenshot(path=d/'restored-overview.png',full_page=True)
  assert not errors,errors
- print('PASS create, generation failure and retry, GPU failure and retry, approval, source, evidence, advanced tools, legacy URL, four-link navigation and three viewport sizes.')
+ print('PASS restored Overview, grouped candidate/evaluation tabs, Workspace navigation, run context, generation retry, GPU retry, approval, source comparison and responsive evaluation.')

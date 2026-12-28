@@ -32,9 +32,6 @@ export default function Dashboard({ initial }) {
           {"New optimization"}
         </NavButton>
       </div>
-      <section className="beginner-intro"><h2>Your next optimization</h2><p>Start with a PyTorch operator. KernelBench generates alternatives, tests them on a GPU, and records the result for your review.</p><div className="beginner-actions"><NavButton className="primary" href="/workbench/setup">Start an optimization</NavButton>{overview?.runs[0] && <NavButton href={'/workbench/candidates?run='+encodeURIComponent(overview.runs[0].run_id)}>Continue latest optimization</NavButton>}</div></section>
-      {overview?.runs.length ? <section><h2>Recent optimizations</h2><RunTable data={data}/></section> : !data.loading && <p>{overview ? 'No optimizations yet. Start with an example operator to see your first result here.' : 'Run data is unavailable. Check the connection or try refreshing.'}</p>}
-      <details className="overview-details"><summary>System metrics, activity and GPU runner details</summary>
       <section className={"metrics"} aria-label={"System metrics"}>
         <button className={"metric"} data-metric="runs" onClick={() => showActivity("runs")}>
           <span className={"metric-label"}>
@@ -81,7 +78,7 @@ export default function Dashboard({ initial }) {
 
         </button>
       </section>
-      {overview?.runs.some(r=>r.best_speedup>0) && <section className="performance-history" aria-labelledby="history-title"><div className="section-heading"><h2 id="history-title">Verified performance by run</h2><NavButton href={ '/workbench/candidates?run=' + encodeURIComponent(overview.runs[0].run_id)}>Continue latest run</NavButton></div><p>Peak measured speedup for each verified run. A value above 1× exceeds the PyTorch baseline.</p>{overview.runs.filter(r=>r.best_speedup>0).slice(0,8).map(r=><a className="performance-row" key={r.run_id} href={'/workbench/evaluation?run='+encodeURIComponent(r.run_id)}><span>{r.operator_id}</span><meter min={0} max={Math.max(1,...overview.runs.map(x=>x.best_speedup ?? 0))} value={r.best_speedup}>{r.best_speedup}×</meter><strong>{speed(r.best_speedup)}</strong></a>)}</section>}
+      {overview?.runs.length > 0 && <section className="performance-history" aria-labelledby="history-title"><div className="section-heading"><h2 id="history-title">Verified performance by run</h2><NavButton href={ '/workbench/candidates?run=' + encodeURIComponent(overview.runs[0].run_id)}>Continue latest run</NavButton></div><p>Peak measured speedup for each verified run. A value above 1× exceeds the PyTorch baseline.</p>{overview.runs.filter(r=>r.best_speedup>0).slice(0,8).map(r=><a className="performance-row" key={r.run_id} href={'/workbench/evaluation?run='+encodeURIComponent(r.run_id)}><span>{r.operator_id}</span><meter min={0} max={Math.max(1,...overview.runs.map(x=>x.best_speedup ?? 0))} value={r.best_speedup}>{r.best_speedup}×</meter><strong>{speed(r.best_speedup)}</strong></a>)}</section>}
       <div className={"overview-grid"}>
         <section className={"panel activity-panel"} id="activity" ref={activity}>
           <div className={"panel-heading"}>
@@ -177,7 +174,6 @@ export default function Dashboard({ initial }) {
           ? overview.recent_failures.map((failure, index) => <Failure key={index} failure={failure} />)
           : <div className="empty">No failed candidate evaluations recorded.</div>}</div>
       </section>
-      </details>
       <footer className={"page-footer"}>
         <span id={"last-updated"}>{overview ? 'Snapshot updated ' + date(overview.as_of) : 'Waiting for system snapshot'}</span>
         <span>{"KernelBench optimization system"}</span>

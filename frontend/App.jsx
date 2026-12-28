@@ -19,15 +19,15 @@ export const pages = {
   overview: { url: 'workbench/dashboard.html', View: Dashboard, label: 'Overview', icon: '▥' },
   runs: { url: 'workbench/runs.html', View: Runs, label: 'My runs', icon: '▤' },
   workspace: { url: 'workbench/studio.html', View: Studio, label: 'Workspace', icon: '▦', run: true },
-  candidates: { url: 'workbench/candidates.html', View: Candidates, label: 'Optimization run', icon: '◇', run: true },
-  evaluation: { url: 'workbench/evaluation.html', View: Evaluation, label: 'Optimization run', icon: '▥', run: true },
+  candidates: { url: 'workbench/candidates.html', View: Candidates, label: 'Candidates & Evaluation', icon: '◇', run: true },
+  evaluation: { url: 'workbench/evaluation.html', View: Evaluation, label: 'Evaluation & Benchmarks', icon: '▥', run: true },
   replay: { url: 'workbench/replay.html', View: Replay, label: 'Replay the evidence', icon: '↺', run: true },
   playbook: { url: 'workbench/playbook.html', View: Playbook, label: 'Playbook', icon: '▧' },
   signin: { url: 'sign-in/index.html', View: SignIn },
 };
 
 const activeRunKey = 'kernelbench-active-run';
-const navigationOrder = ['overview', 'setup', 'runs', 'playbook'];
+const navigationOrder = ['overview', 'setup', 'runs', 'candidates', 'workspace', 'playbook'];
 const skeletonDelay = 400;
 
 function PageSkeleton({ page, visible }) {
@@ -93,7 +93,7 @@ function Sidebar({ page, activeRun }) {
           const query = entry.run && runId ? '?run=' + encodeURIComponent(runId) : '';
           return (
             <Fragment key={id}>{["overview","candidates","playbook"].includes(id) && <span className="navigation-group">{id==="overview" ? "General" : id==="candidates" ? "Optimization" : "Knowledge"}</span>}<NavButton href={path + query} title={entry.label} aria-label={entry.label}
-              aria-current={page === id || (page === 'home' && id === 'overview') ? 'page' : undefined}>
+              aria-current={page === id || (page === 'home' && id === 'overview') || (page === 'evaluation' && id === 'candidates') ? 'page' : undefined}>
               <motion.span variants={{ rest: { rotate: 0, scale: 1 }, hover: { rotate: [0, -10, 8, 0], scale: 1.12 }, tap: { scale: 0.9 } }} transition={{ duration: 0.35 }} aria-hidden="true" className="nav-symbol"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><use href={'/workbench/dashboard-icons.svg#' + ({overview:'cloud',runs:'boxes',setup:'plus',candidates:'scan-box',evaluation:'bolt',workspace:'spline',replay:'refresh',playbook:'hard-drive'}[id] || 'cloud')} /></svg></motion.span>
               <span className="nav-text">{entry.label}</span>
             </NavButton></Fragment>
