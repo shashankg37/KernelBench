@@ -149,3 +149,27 @@ main h3{font-size:16px}
 .manual-candidate-body[hidden]{display:none!important}
 @media(max-width:767px){.candidates-page>.heading{align-items:flex-start;flex-direction:column}.candidate-heading-actions{align-items:flex-start}}
 .candidate-grid .candidate-code-column{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important}
+/* Keep the selected result compact while preserving comparison and review tools. */
+.evaluation-page #status:empty{display:none}
+.evaluation-page .candidate-detail>.candidate{width:50%!important;max-width:none!important;min-width:0;padding:18px!important}
+.evaluation-page .candidate-detail>.candidate .verdict-banner{display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:12px}
+.evaluation-page .candidate-detail>.candidate .verdict-actions{justify-content:flex-start}
+.evaluation-page .candidate-detail>.candidate .verdict-decision-buttons{gap:6px}
+.evaluation-page .candidate-detail>.candidate .verdict-decision-buttons button{padding:7px 10px;min-height:34px;font-size:12px}
+.evaluation-page .candidate-detail>.candidate .table-wrap{margin:12px 0}
+.evaluation-page .candidate-detail>.candidate table{width:100%!important;min-width:0!important;border-collapse:collapse;font-size:12px}
+.evaluation-page .candidate-detail>.candidate table caption{padding:6px 8px;text-align:left;font-size:12px}
+.evaluation-page .candidate-detail>.candidate th,.evaluation-page .candidate-detail>.candidate td{padding:7px 8px!important;height:auto!important;white-space:nowrap}
+.evaluation-page .candidate-detail>.candidate th:first-child,.evaluation-page .candidate-detail>.candidate td:first-child{white-space:normal;overflow-wrap:anywhere}
+.evaluation-page .candidate-detail>.candidate .evaluation-footer{gap:12px;margin-top:14px}
+.evaluation-page .candidate-detail>.candidate .candidate-intro{margin:12px 0}
+@media(max-width:1050px){.evaluation-page .candidate-detail>.candidate{width:100%!important}}
+.evaluation-page .candidate-detail>.candidate{gap:10px!important;font-size:13px}
+.evaluation-page .candidate-detail>.candidate .candidate-intro{margin:0!important}
+.evaluation-page .candidate-detail>.candidate .candidate-intro p{font-size:13px;line-height:1.45}
+.evaluation-page .candidate-detail>.candidate .verdict-summary h4{font-size:13px;line-height:1.4}
+.evaluation-page .candidate-detail>.candidate .verdict-summary p{font-size:11px;line-height:1.4}
+.evaluation-page .candidate-detail>.candidate .recorded-review-note,.evaluation-page .candidate-detail>.candidate .approval-requirement{margin:0;font-size:12px}
+.evaluation-page .candidate-detail>.candidate .table-wrap{margin:4px 0}
+.evaluation-page .candidate-detail>.candidate .evaluation-footer{margin-top:0;gap:8px}
+.evaluation-page .candidate-detail>.candidate .evaluation-footer summary{padding:8px 0}

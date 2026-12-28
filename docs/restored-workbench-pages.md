@@ -32,3 +32,11 @@ Candidate code editors are shown without an enclosing tile. Strategy explanation
 Manual submission now opens from a styled button with aria-expanded and aria-controls. The collapsed form preserves draft input while hidden. This supersedes the always-expanded behavior above.
 
 The candidate-grid regression verifies button placement, tile removal, strategy position and wrapping, status-line removal, manual form toggle and draft retention, submission payloads and responsive layout. Existing restored workflow checks continue to pass.
+
+## Compact evaluation update
+
+Evaluation & Benchmarks no longer displays the standalone baseline source block, run summary/refresh row, recommendation sentence or candidate leaderboard. Candidate selection and source comparison remain available.
+
+The per-shape table contains Shape, Baseline ms, Candidate ms and Speedup. Correctness remains visible in the result summary and approval eligibility is unchanged. The selected result tile occupies half its previous desktop width, with compact table cells and spacing. It expands to the available width below 1050 pixels.
+
+The evaluation-compact browser test verifies all removals, table columns, measured width ratios, mobile overflow, correctness summary, approval payload and report download with simulated API responses.

@@ -1,0 +1,66 @@
+from playwright.sync_api import sync_playwright
+import runpy,json,os
+from pathlib import Path
+from urllib.parse import urlsplit
+from PIL import Image
+d=Path(os.environ['TEMP'])/'kbqa'
+x=json.load(open('artifacts/model-flow-run.json'))
+overview=runpy.run_path('backend/kernelbench/overview.py')['summarize']([x],{'rules':[]})
+def serve(r):
+ u=urlsplit(r.request.url).path
+ if u.startswith('/api/'):
+  return r.fulfill(json={'overview':overview,'playbook':{'rules':[]},'replay':{'events':x['events']},x['run_id']:x}.get(u.split('/')[-1],{}))
+ f=Path(u.lstrip('/'))
+ if f.is_dir(): f=f/'index.html'
+ elif not f.suffix:f=f.with_suffix('.html')
+ if f.is_file() and f.resolve().is_relative_to(Path.cwd()):return r.fulfill(path=f,**({'content_type':'text/javascript'} if f.suffix=='.js' else {}))
+ r.abort()
+
+
+posts=[]
+base_serve=serve
+def serve(r):
+ if r.request.method=='POST':
+  posts.append((urlsplit(r.request.url).path,r.request.post_data_json))
+  return r.fulfill(json={})
+ return base_serve(r)
+with sync_playwright() as pw:
+ b=pw.chromium.launch(channel='msedge')
+ p=b.new_page(viewport={'width':1903,'height':1023})
+ p.route('**/*',serve)
+ errors=[]
+ p.on('pageerror',lambda e:errors.append(str(e)))
+ p.goto('http://localhost/workbench/evaluation?run='+x['run_id'],wait_until='domcontentloaded')
+ p.wait_for_timeout(700)
+ assert p.locator('#run-summary,#refresh-run,.baseline-details,#recommendation').count()==0
+ assert p.get_by_text('Candidate leaderboard',exact=False).count()==0
+ assert p.locator('#run-content> .table-wrap').count()==0
+ p.locator('.candidate-selector button').nth(3).click()
+ card=p.locator('.candidate-detail>.candidate')
+ table=card.locator('table').first
+ assert table.locator('thead th').all_inner_texts()==['Shape','Baseline ms','Candidate ms','Speedup']
+ assert table.locator('tbody tr').count()==3
+ assert len(table.locator('tbody tr').first.locator('td').all_inner_texts())==4
+ ratio=card.bounding_box()['width']/p.locator('.candidate-detail').bounding_box()['width']
+ assert .49<ratio<.51,ratio
+ assert '3/3 correct' in card.locator('.verdict-summary').inner_text()
+ p.screenshot(path=d/'evaluation-compact-desktop.png',full_page=True)
+ p.get_by_role('button',name='Approve',exact=True).click()
+ p.locator('input[name=reviewer]').fill('Compact UI QA')
+ p.get_by_role('button',name='Record decision',exact=True).click()
+ p.wait_for_timeout(250)
+ assert posts[-1][1]['candidate_id']==x['candidates'][3]['candidate_id']
+ assert posts[-1][1]['decision']=='approve'
+ assert not p.locator('#review-dialog').is_visible()
+ with p.expect_download() as download:
+  p.get_by_role('button',name='Export benchmark report',exact=True).click()
+ assert download.value.suggested_filename=='benchmark-report.json'
+ for w in [768,375]:
+  p.set_viewport_size({'width':w,'height':900})
+  p.wait_for_timeout(200)
+  assert p.evaluate('document.documentElement.scrollWidth')<=w
+  ratio=card.bounding_box()['width']/p.locator('.candidate-detail').bounding_box()['width']
+  assert .98<ratio<1.02
+ p.screenshot(path=d/'evaluation-compact-mobile.png',full_page=True)
+ assert not errors,errors
+ print('PASS evaluation removals, four-column compact benchmark table, half-width desktop tile, full-width mobile tile, correctness summary, approval payload and report export.')
