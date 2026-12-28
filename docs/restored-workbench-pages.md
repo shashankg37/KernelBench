@@ -60,3 +60,11 @@ The editor returns to its original height after closing expanded mode. The two c
 The heading above the selected evaluation view now reads Candidate code, with the duplicate inner heading removed. The editor fills the height established by the approval/results tile on desktop. The layout adapts when switching between evaluated and unevaluated candidates. Editor expansion/restoration and stacked mobile layouts remain available.
 
 The evaluation browser regression checks the single heading, matching top edges and heights, candidate switching and restoration after expanding the editor.
+
+## GPU evaluation progress and result navigation
+
+The gap above the evaluation summary is reduced to 12 pixels in the idle state. Successful individual GPU evaluations started from Candidates & Review navigate to Evaluation & Benchmarks with the run ID and tested candidate ID preserved. Evaluations started on the evaluation view refresh the measured result in place.
+
+An expandable Working indicator shows the actual request status while an action or initial result load is pending. It uses a subtle shimmer and pulse with reduced-motion support. It does not invent backend execution steps or tool activity. The indicator remains visible across the evaluation-to-result transition and clears when data loads or an error occurs.
+
+The asynchronous gpu-progress browser test delays evaluation and result responses separately. It checks the busy button, live progress indicator, reduced motion, redirect, selected candidate, idle summary spacing and recoverable request errors. Existing workflow, candidate-grid, evaluation and API tests also pass. Tests use simulated responses and do not launch GPU jobs.

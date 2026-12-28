@@ -136,7 +136,7 @@ export default function App({ page }) {
 
   return <>
     {page !== 'signin' && <Sidebar page={page} activeRun={initial.runId} />}
-    {page !== 'signin' && <PageSkeleton page={page} visible={showSkeleton} />}
+    {!['signin','candidates','evaluation'].includes(page) && <PageSkeleton page={page} visible={showSkeleton} />}
 <View initial={initial} />
   </>;
 }

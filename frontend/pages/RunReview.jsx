@@ -1,6 +1,7 @@
+import WorkingStatus from '../WorkingStatus';
 import BenchmarkCharts from '../BenchmarkCharts';
 import CodeEditor from '../CodeEditor';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import useAction from '../useAction';
 import { api, pretty, runPath, runUrl } from '../workbench-api';
 
@@ -95,6 +96,11 @@ function CandidateCard({ candidate, evaluation, best, approval, busy, evaluate, 
 
 export default function RunReview({ initial, evaluation = false }) {
   const [updated, setRun] = useState();
+  const [redirecting,setRedirecting] = useState(false);
+  useEffect(()=>{
+    const candidateId=new URLSearchParams(location.search).get('candidate');
+    if(candidateId) selectCandidate(candidateId);
+  },[initial.runId]);
   const [manualOpen,setManualOpen] = useState(false);
   const [selectedId, selectCandidate] = useState(null);
   const [review, setReview] = useState();
@@ -120,7 +126,14 @@ export default function RunReview({ initial, evaluation = false }) {
   function evaluate(candidate) {
     action.perform('Evaluating on GPU. Keep this page open.', async () => {
       try { await evaluateOne(candidate); } catch (error) { await refresh(); throw error; }
+      action.progress('Loading benchmark results…');
+      if (!evaluation) {
+        setRedirecting(true);
+        location.assign(runUrl('evaluation',run?.run_id ?? initial.runId)+'&candidate='+encodeURIComponent(candidate.candidate_id)+'#candidates');
+        return 'Opening evaluation results…';
+      }
       await refresh();
+      selectCandidate(candidate.candidate_id);
       return 'Evaluation recorded. Review the correctness and timing evidence.';
     });
   }
@@ -183,7 +196,8 @@ export default function RunReview({ initial, evaluation = false }) {
       <nav className="run-view-tabs" aria-label="Candidates and evaluation views">{[['candidates','Candidates & Review'],['evaluation','Evaluation & Benchmarks']].map(([view,label])=><a key={view} href={initial.runId ? runUrl(view,initial.runId) : '/workbench/'+view} aria-current={(view==='evaluation')===evaluation ? 'page' : undefined}>{label}</a>)}</nav>
       <div className="heading"><div><h1>{evaluation ? 'Evaluation & benchmarks' : 'Candidates & review'}</h1>
         </div>{!evaluation && run && <div className="candidate-heading-actions"><button id="generate-candidates" className="primary" disabled={action.busy || !ready || exhausted} title={exhausted ? 'Iteration budget used. Existing candidates can still be evaluated.' : !ready ? 'Model generation is unavailable. Manual submission remains available.' : 'Generate three candidates for round '+(round+1)} onClick={generate}>Generate 3 candidates</button>{(!ready || exhausted) && <small>{exhausted ? 'Iteration budget used' : 'Model generation unavailable'}</small>}</div>}</div>
-      <p id="status" role="status" className={error ? 'error' : undefined}>{message}</p>
+      {(initial.loading || action.busy || redirecting) && <WorkingStatus message={initial.loading ? 'Loading optimization results…' : redirecting ? 'Opening evaluation results…' : action.message}/>}
+      <p id="status" role="status" hidden={initial.loading || action.busy || redirecting} className={error ? 'error' : undefined}>{message}</p>
       <section id="workspace">
         {run && <div id="run-content">
           {evaluation ? <>
