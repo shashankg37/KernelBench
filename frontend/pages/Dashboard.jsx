@@ -21,9 +21,8 @@ export default function Dashboard({ initial }) {
     <main id={"main"}>
       <div className={"page-heading"}>
         <div>
-          
+          <p className={"eyebrow"}>{"KERNELBENCH / OPTIMIZATION SYSTEM"}</p>
           <h1>{"Optimization overview"}</h1>
-          <p>{"Every experiment, verified kernel, and improvement. One clear view."}</p>
         </div>
         <a className={"primary"} href={"/workbench/setup"}>
           <svg aria-hidden={"true"}>
@@ -43,7 +42,7 @@ export default function Dashboard({ initial }) {
           </span>
           <strong id="stat-runs">{overview?.total_runs ?? "—"}</strong>
           <span className={"metric-note"}>{"All recorded runs"}</span>
-          
+          <span className={"tile-arrow"}>{"↗"}</span>
         </button>
         <button className={"metric"} data-metric="verified" onClick={() => showActivity("verified")}>
           <span className={"metric-label"}>
@@ -54,7 +53,7 @@ export default function Dashboard({ initial }) {
           </span>
           <strong id="stat-verified">{overview?.verified_kernels ?? "—"}</strong>
           <span className={"metric-note"}>{"Passed GPU verification"}</span>
-          
+          <span className={"tile-arrow"}>{"↗"}</span>
         </button>
         <button className={"metric"} data-metric="speedup" onClick={() => showActivity("speedup")}>
           <span className={"metric-label"}>
@@ -65,7 +64,7 @@ export default function Dashboard({ initial }) {
           </span>
           <strong id="stat-speedup">{speed(overview?.average_speedup)}</strong>
           <span className={"metric-note"}>{"Across verified shape benchmarks"}</span>
-          
+          <span className={"tile-arrow"}>{"↗"}</span>
         </button>
         <button className={"metric"} data-metric="correctness" onClick={() => showActivity("correctness")}>
           <span className={"metric-label"}>
@@ -76,16 +75,15 @@ export default function Dashboard({ initial }) {
           </span>
           <strong id="stat-correctness">{Number.isFinite(overview?.correctness_pass_rate) ? Number(overview.correctness_pass_rate.toFixed(1)) + "%" : "—"}</strong>
           <span className={"metric-note"} id={"correctness-detail"}>{overview ? `${overview.checks_passed} / ${overview.checks_total} completed checks passed` : 'Completed correctness checks'}</span>
-          
+          <span className={"tile-arrow"}>{"↗"}</span>
         </button>
       </section>
       <div className={"overview-grid"}>
         <section className={"panel activity-panel"} id="activity" ref={activity}>
           <div className={"panel-heading"}>
             <div>
-              
+              <p className={"eyebrow"}>{"YOUR OPTIMIZATION PULSE"}</p>
               <h2>{"Recent Optimization Activity"}</h2>
-              <p>{"From PyTorch input to a faster, verified kernel."}</p>
             </div>
             <span className={"live-label"}>
               <i />
@@ -109,11 +107,11 @@ export default function Dashboard({ initial }) {
               {" Latest verified run"}
             </div>
             <ol id="workflow-track" className="workflow-track">{steps.map(([label, done]) => <li key={label} className={done ? undefined : "pending"}>{icon(done ? "check" : "clock")}<span>{label}</span></li>)}</ol>
-            <p id="latest-detail">{latest && `${latest.operator_id} , ${speed(latest.best_speedup)} best measured speedup , ${latest.verified_kernels} verified kernels`}</p>
+            <p id="latest-detail">{latest && `${latest.operator_id} · ${speed(latest.best_speedup)} best measured speedup · ${latest.verified_kernels} verified kernels`}</p>
           </div>
           <div className={"panel-footer"}>
             <span id="activity-count" role="status">{overview && `Showing ${rows.length} of ${overview.total_runs} runs`}</span>
-            <a href={"/workbench/runs"}>{"View all optimization runs "}</a>
+            <a href={"/workbench/runs"}>{"View all optimization runs →"}</a>
           </div>
         </section>
         <aside className={"support-column"}>
@@ -167,7 +165,7 @@ export default function Dashboard({ initial }) {
             <div id={"playbook-rules"} className={"playbook-content"}>{data.loading ? 'Loading Playbook…' : !overview ? 'Playbook data unavailable.' : overview.latest_rules.length
               ? overview.latest_rules.map(rule => <div className="rule" key={rule.rule_id}><strong>{rule.pattern}</strong><p>{rule.applies_when}</p><span className="badge">{rule.status}</span></div>)
               : <div className="playbook-empty"><strong>The next improvement starts here.</strong><span>No Playbook rules yet. Validated lessons from optimization runs will appear here.</span></div>}</div>
-            <a className={"panel-link"} href={"/workbench/playbook"}>{"Open Playbook "}</a>
+            <a className={"panel-link"} href={"/workbench/playbook"}>{"Open Playbook →"}</a>
           </section>
         </aside>
       </div>
@@ -175,7 +173,6 @@ export default function Dashboard({ initial }) {
         <div className={"panel-heading"}>
           <div>
             <h2>{"Recent failed candidates"}</h2>
-            <p>{"Learn from every attempt. History stays visible after recovery."}</p>
           </div>
           <span className={"badge"} id="failure-count">{overview ? overview.recent_failures.length + " recent" : "—"}</span>
         </div>

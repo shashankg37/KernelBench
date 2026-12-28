@@ -100,7 +100,7 @@ function Sidebar({ page, activeRun }) {
           return (
             <a key={id} href={path + query} title={entry.label} aria-label={entry.label}
               aria-current={page === id || (page === 'home' && id === 'overview') ? 'page' : undefined}>
-              <span aria-hidden="true" className="nav-symbol">{entry.icon}</span>
+              <span aria-hidden="true" className="nav-symbol"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><use href={'/workbench/dashboard-icons.svg#' + ({overview:'cloud',runs:'boxes',setup:'plus',candidates:'scan-box',evaluation:'bolt',workspace:'spline',replay:'refresh',playbook:'hard-drive'}[id] || 'cloud')} /></svg></span>
               <span className="nav-text">{entry.label}</span>
             </a>
           );
