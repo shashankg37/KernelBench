@@ -22,6 +22,20 @@ export function selectTraces(
 export function traceTokens(trace) {
   return (trace.steps || []).reduce((sum, step) => sum + (Number(step.tokens) || 0), 0);
 }
+export function ragMeasurements(snapshot, traces) {
+  const byTrace = new Map((snapshot.agent_runs || []).map(run => [run.trace_id, run]));
+  const runs = traces.map(trace => byTrace.get(trace.id)).filter(Boolean);
+  const timed = runs.filter(run => Number.isFinite(run.latency));
+  const metered = runs.filter(run => Number.isFinite(run.cost));
+  return {
+    runs: runs.length,
+    averageLatency: timed.length ? timed.reduce((sum, run) => sum + run.latency, 0) / timed.length : null,
+    timedCases: timed.length,
+    knownCost: metered.length ? metered.reduce((sum, run) => sum + run.cost, 0) : null,
+    meteredCases: metered.length,
+    byTrace,
+  };
+}
 export function sortTraces(rows, key='timestamp', direction='desc') {
   const value = row => key === 'tokens' ? traceTokens(row) : key === 'timestamp' ? Date.parse(row.timestamp) || 0 : String(row[key] || '');
   return [...rows].sort((a,b) => {
@@ -57,6 +71,12 @@ export function workspaceActivity(snapshot, agent='all', range='all', now=Date.n
   add('patch',snapshot.patches,'Optimization Workspace',r=>`Patch proposed: revision ${r.revision}`,r=>({agent_id:r.agent_id,patchId:r.id}));
   add('evaluation',snapshot.evaluations,'Evaluations',r=>r.eligible?'Replay evaluation passed':'Replay evaluation requires changes',r=>({agent_id:patches.get(r.patch_id)?.agent_id,patchId:r.patch_id}));
   add('version',(snapshot.versions || []).filter(v=>v.status!=='baseline'),'Version History',r=>`Configuration v${r.number} approved`,r=>({agent_id:r.agent_id,versionId:r.id}));
+  add('rag_baseline',snapshot.baseline_evaluations,'RAG Benchmarks',r=>`RAG baseline ${r.status}`,r=>({agent_id:r.agent_id,ragStage:1}));
+  add('rag_bottleneck',snapshot.bottlenecks,'RAG Benchmarks',r=>`Bottleneck analysis ${r.status}`,r=>({agent_id:r.agent_id,ragStage:2}));
+  add('rag_strategy',snapshot.strategies,'RAG Benchmarks',r=>`Strategy plan ${r.status}`,r=>({agent_id:r.agent_id,ragStage:3}));
+  add('rag_candidate',snapshot.candidates,'RAG Benchmarks',r=>`Candidate ${r.status}`,r=>({agent_id:r.agent_id,ragStage:4}));
+  const candidates=new Map((snapshot.candidates || []).map(row=>[row.id,row]));
+  add('rag_comparison',snapshot.comparisons,'RAG Benchmarks',r=>r.eligible?'Candidate comparison passed':'Candidate comparison requires changes',r=>({agent_id:candidates.get(r.candidate_id)?.agent_id,ragStage:4}));
   return events.sort((a,b)=>Date.parse(b.timestamp)-Date.parse(a.timestamp)||a.id.localeCompare(b.id)).slice(0,15);
 }
 export function scopedClusters(snapshot, traces) {
@@ -95,6 +115,11 @@ export function sourceSearch(snapshot, query) {
     ["patches", "Optimization Workspace"],
     ["versions", "Version History"],
     ["evaluations", "Evaluations"],
+    ["baseline_evaluations", "RAG Benchmarks"],
+    ["bottlenecks", "RAG Benchmarks"],
+    ["strategies", "RAG Benchmarks"],
+    ["candidates", "RAG Benchmarks"],
+    ["comparisons", "RAG Benchmarks"],
   ];
   return groups
     .flatMap(([kind, page]) =>

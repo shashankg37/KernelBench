@@ -1,5 +1,3 @@
-import CodeEditor from '../CodeEditor';
-import DropdownSelect from '../DropdownSelect';
 import React, { useEffect, useState } from "react";
 import ConfigDiff from "./ConfigDiff";
 import AgentDetails from "./AgentDetails";
@@ -7,23 +5,26 @@ import SeedComparison, {
   SeedStats,
   DeterministicChecks,
 } from "./SeedComparison";
-import { selectTraces, scopedClusters, sourceSearch,displayRecord,sortTraces,traceTokens,replayPreferences,workspaceActivity } from "./connected-data";
+import { selectTraces, scopedClusters, sourceSearch,displayRecord,sortTraces,traceTokens,replayPreferences,workspaceActivity,ragMeasurements } from "./connected-data";
 import { agentMetrics } from "./agent-profile";
 import { formatMetric } from "./report-data";
 import { TimelineChart, FailureChart, StatusChart } from './AnalyticsCharts';
+import RagBenchmarks from './RagBenchmarks';
 
 async function request(path, method = "GET", body) {
   const response = await fetch("/layer-b" + path, {
     method,
     headers: { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(60000),
+    signal: AbortSignal.timeout(300000),
   });
   const data = await response.json().catch(() => null);
   if (!response.ok)
     throw Error(
       typeof data?.detail === "string"
         ? data.detail
+        : Array.isArray(data?.detail)
+          ? data.detail.map(item => `${(item.loc || []).join('.')}: ${item.msg}`).join('; ')
         : `Layer B returned ${response.status}.`,
     );
   return data;
@@ -36,8 +37,8 @@ function Section({ title, children }) {
     </section>
   );
 }
-function Json({ value }) {
-  return <CodeEditor value={JSON.stringify(displayRecord(value), null, 2)} readOnly language="json" label="Recorded data" height={220} />;
+function Json({ value, measured = false }) {
+  return <pre>{JSON.stringify(measured ? value : displayRecord(value), null, 2)}</pre>;
 }
 function Report({ report,modelJudge=false }) {
   if (!report) return <p>No evaluation has been run for this revision.</p>;
@@ -204,6 +205,7 @@ export default function ConnectedWorkspace({ page, go }) {
     [patch, setPatch] = useState(null),
     [draft, setDraft] = useState("");
   const [traceId, setTraceId] = useState(""),
+    [traceEvaluation, setTraceEvaluation] = useState('all'),
     [query, setQuery] = useState(""),
     [status, setStatus] = useState("all"),
     [agent, setAgent] = useState("all"),
@@ -215,6 +217,7 @@ export default function ConnectedWorkspace({ page, go }) {
     [comment, setComment] = useState(""),
     [archive, setArchive] = useState("");
   const [archivedReport, setArchivedReport] = useState(null);
+  const [ragFocus, setRagFocus] = useState({agentId:'',stage:0});
   const [fromVersion, setFromVersion] = useState(""),
     [toVersion, setToVersion] = useState(""),
     [limit, setLimit] = useState(50);
@@ -269,15 +272,24 @@ export default function ConnectedWorkspace({ page, go }) {
     status,
     query,
     errorType,
-  }),traceSort.key,traceSort.direction);
+  }).filter(row => traceEvaluation === 'all' || row.evaluation_id === traceEvaluation),traceSort.key,traceSort.direction);
+  const traceEvaluations = [...(snapshot?.baseline_evaluations || []), ...(snapshot?.candidate_evaluations || [])]
+    .filter(row => agent === 'all' || row.agent_id === agent);
   const errorTypes=[...new Set(scopedRows.flatMap(t=>(t.steps || []).map(s=>s.error).filter(Boolean)))].sort();
   const activity=snapshot?workspaceActivity(snapshot,agent,range):[];
+  const ragAnalyses=(snapshot?.bottlenecks || []).filter(row =>
+    (agent === 'all' || row.agent_id === agent) &&
+    (range === 'all' || Date.parse(row.created_at) >= Date.now() - Number(range) * 86400000) &&
+    (row.findings || []).length);
+  function openRag(agentId, stage) {setRagFocus({agentId,stage});go('RAG Benchmarks')}
   const currentClusters = scopedClusters(snapshot || emptySnapshot, scopedRows).sort((a,b)=>b.frequency-a.frequency||a.error_type.localeCompare(b.error_type));
   const metrics = agentMetrics(scopedRows);
+  const ragStats = ragMeasurements(snapshot || emptySnapshot, scopedRows);
   const results = snapshot ? sourceSearch(snapshot, query) : [];
   const cluster = currentClusters.find((c) => c.id === clusterId);
   const selectedTrace =
     rows.find((t) => t.id === traceId) || rows[0];
+  const selectedRun = selectedTrace && ragStats.byTrace.get(selectedTrace.id);
   function sortBy(key){setTraceSort(old=>({key,direction:old.key===key&&old.direction==='asc'?'desc':'asc'}))}
   function sortHeading(key,label){return <th aria-sort={traceSort.key===key?(traceSort.direction==='asc'?'ascending':'descending'):'none'}><button className="sort-heading" onClick={()=>sortBy(key)}>{label}{traceSort.key===key?<small>{traceSort.direction==='asc'?'Ascending':'Descending'}</small>:null}</button></th>}
   const pendingEdit =
@@ -336,13 +348,13 @@ export default function ConnectedWorkspace({ page, go }) {
     );
   return (
     <div aria-busy={busy}>
-      <div className="notice">
+      {page !== "RAG Benchmarks" && <div className="notice">
         Connected Layer B , {snapshot.health.intelligence} , Langfuse:{" "}
-        {snapshot.health.langfuse}. Agent replay is deterministic; seeded
-        latency is synthetic. Model diagnosis and judge calls depend on server
-        configuration.
-      </div>
-      {!snapshot.agents.length && (
+        {snapshot.health.langfuse}. RAG benchmarks report measured execution
+        latency; demonstration replay uses synthetic seeded timing. Model calls
+        depend on server configuration.
+      </div>}
+      {page !== "RAG Benchmarks" && !snapshot.agents.length && (
         <Section title="Initialize a demonstration">
           <p>Create synthetic support-agent executions in the local workspace to explore diagnosis and replay.</p>
           <button disabled={busy} onClick={() => run(async () => {
@@ -352,24 +364,24 @@ export default function ConnectedWorkspace({ page, go }) {
           })}>Create demo executions</button>
         </Section>
       )}
-      <div className="toolbar">
+      {page !== "RAG Benchmarks" && <div className="toolbar">
         <input
           aria-label="Search connected records"
           placeholder="Search traces or record IDs…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <DropdownSelect
+        <select
           aria-label="Connected agent"
           value={agent}
-          onChange={(e) => setAgent(e.target.value)}
+          onChange={(e) => {setAgent(e.target.value);setTraceEvaluation('all')}}
         >
           <option value="all">All agents</option>
           {snapshot.agents.map((a) => (
             <option key={a.id}>{a.id}</option>
           ))}
-        </DropdownSelect>
-        <DropdownSelect
+        </select>
+        <select
           aria-label="Connected date range"
           value={range}
           onChange={(e) => setRange(e.target.value)}
@@ -378,7 +390,7 @@ export default function ConnectedWorkspace({ page, go }) {
           <option value="1">24 hours</option>
           <option value="7">7 days</option>
           <option value="30">30 days</option>
-        </DropdownSelect>
+        </select>
         <button disabled={busy} onClick={() => run(refresh)}>
           Refresh stored data
         </button>
@@ -396,9 +408,9 @@ export default function ConnectedWorkspace({ page, go }) {
         >
           Sync traces
         </button>
-      </div>
-      <p className="refresh-meta">Snapshot refreshed: {refreshedAt?new Date(refreshedAt).toLocaleString():'Not yet refreshed'}. Remote synchronization is explicit.</p>
-      {query && (
+      </div>}
+      {page !== "RAG Benchmarks" && <p className="refresh-meta">Snapshot refreshed: {refreshedAt?new Date(refreshedAt).toLocaleString():'Not yet refreshed'}. Remote synchronization is explicit.</p>}
+      {page !== "RAG Benchmarks" && query && (
         <Section title="Search results">
           {results.length ? (
             results.map(({ kind, page, record, label }) => (
@@ -407,7 +419,7 @@ export default function ConnectedWorkspace({ page, go }) {
                 className="activity"
                 onClick={() =>
                   run(async () => {
-                    if (kind === "traces") {setTraceId(record.id);setAgent(record.agent_id);setRange('all');setStatus('all');setErrorType('all')}
+                    if (kind === "traces") {setTraceId(record.id);setTraceEvaluation('all');setAgent(record.agent_id);setRange('all');setStatus('all');setErrorType('all')}
                     if (kind === "agents") setAgent(record.id);
                     if (kind === "clusters") {
                       setClusterId(record.id);
@@ -424,6 +436,13 @@ export default function ConnectedWorkspace({ page, go }) {
                       setArchive(record.id);
                     }
                     if (kind === "versions") setToVersion(record.id);
+                    if (page === 'RAG Benchmarks') {
+                      const related = kind === 'comparisons' ? snapshot.candidates.find(row => row.id === record.candidate_id) : record;
+                      const stage = {baseline_evaluations:1,bottlenecks:2,strategies:3,candidates:4,comparisons:4}[kind];
+                      setQuery('');
+                      openRag(related?.agent_id,stage);
+                      return;
+                    }
                     setQuery("");
                     go(page);
                   })
@@ -454,6 +473,7 @@ export default function ConnectedWorkspace({ page, go }) {
           <button onClick={() => setNotice("")}>Dismiss</button>
         </div>
       )}
+      {page === "RAG Benchmarks" && <RagBenchmarks snapshot={snapshot} request={request} refresh={refresh} run={run} busy={busy} notify={setNotice} focus={ragFocus} onOpenTraces={(agentId,evaluationId) => {setAgent(agentId);setTraceEvaluation(evaluationId);setRange('all');setStatus('all');setErrorType('all');setQuery('');go('Trace Explorer')}}/>}
       {page === "Overview" && (
         <>
           <div className="kpis">
@@ -461,10 +481,10 @@ export default function ConnectedWorkspace({ page, go }) {
               ["Total traces", metrics.total],
               ["Failed traces", metrics.failed],
               ["Success rate", metrics.successRate.toFixed(1) + "%"],
-              ["Average latency", "Not measured"],
+              ["RAG average latency", ragStats.averageLatency == null ? "Not measured" : ragStats.averageLatency.toFixed(3) + " s"],
               [
-                "Execution cost",
-                "Not metered",
+                "RAG known cost",
+                ragStats.knownCost == null ? "Not metered" : "$" + ragStats.knownCost.toFixed(4) + ` (${ragStats.meteredCases}/${ragStats.runs} runs)`,
               ],
               ["Failure clusters", currentClusters.length],
             ].map(([title, value], i) => (
@@ -473,6 +493,7 @@ export default function ConnectedWorkspace({ page, go }) {
                 key={title}
                 onClick={() => {
                   setStatus(i === 1 ? "failed" : "all");
+                  setTraceEvaluation('all');
                   setErrorType('all');setQuery('');
                   go(i === 5 ? "Failure Analysis" : "Trace Explorer");
                 }}
@@ -504,6 +525,11 @@ export default function ConnectedWorkspace({ page, go }) {
                 {c.error_type} , {c.frequency} failures , {c.step}
               </button>
             ))}
+            {ragAnalyses.flatMap(analysis => (analysis.findings || []).map(finding => (
+              <button className="activity" key={analysis.id + finding.id} onClick={() => openRag(analysis.agent_id,2)}>
+                {finding.priority} · {finding.title} · {analysis.agent_id}
+              </button>
+            )))}
           </Section>
           <Section title="Recent platform activity">
             {!activity.length&&<p>No recorded activity in the selected agent and date range.</p>}
@@ -513,7 +539,8 @@ export default function ConnectedWorkspace({ page, go }) {
               if(event.patchId)await inspect(event.patchId);
               if(event.kind==='evaluation'){setArchivedReport(await request('/evaluations/'+event.id));setArchive(event.id)}
               if(event.versionId)setToVersion(event.versionId);
-              go(event.page);
+              if(event.ragStage != null) openRag(event.agent_id,event.ragStage);
+              else go(event.page);
             })}><span>{event.label}<small>{event.agent_id} / {event.id}</small></span><time dateTime={event.timestamp}>{new Date(event.timestamp).toLocaleString()}</time></button>)}
           </Section>
         </>
@@ -534,11 +561,11 @@ export default function ConnectedWorkspace({ page, go }) {
               <AgentDetails
                 key={a.id}
                 name={a.id}
-                description="Connected LangGraph knowledge-base support agent. Metrics come from the selected date range."
+                kind={a.kind}
+                description={a.kind === 'rag' ? 'Connected RAG agent. Benchmark metrics and traces come from the selected date range.' : 'Connected LangGraph support agent. Metrics come from the selected date range.'}
                 model={
-                  "Deterministic agent , " +
-                  snapshot.health.intelligence +
-                  " for optimization"
+                  a.kind === 'rag' ? 'HTTP adapter · ' + a.adapter_key :
+                    'Deterministic agent · ' + snapshot.health.intelligence + ' for optimization'
                 }
                 createdAt={a.created_at}
                 config={
@@ -553,6 +580,7 @@ export default function ConnectedWorkspace({ page, go }) {
                       Date.parse(t.timestamp) >=
                         Date.now() - Number(range) * 86400000),
                 )}
+                runs={snapshot.agent_runs || []}
                 versions={snapshot.versions
                   .filter((v) => v.agent_id === a.id)
                   .map((v) => ({
@@ -570,6 +598,7 @@ export default function ConnectedWorkspace({ page, go }) {
                   }))}
                 onTraces={() => {
                   setAgent(a.id);
+                  setTraceEvaluation('all');
                   setStatus("all");
                   setErrorType('all');setQuery('');
                   go("Trace Explorer");
@@ -589,7 +618,7 @@ export default function ConnectedWorkspace({ page, go }) {
       {page === "Trace Explorer" && (
         <>
           <TimelineChart traces={rows}/>
-          <DropdownSelect
+          <select
             aria-label="Connected execution status"
             value={status}
             onChange={(e) => setStatus(e.target.value)}
@@ -597,9 +626,10 @@ export default function ConnectedWorkspace({ page, go }) {
             <option value="all">All statuses</option>
             <option value="success">Successful</option>
             <option value="failed">Failed</option>
-          </DropdownSelect>
-          <DropdownSelect aria-label="Trace error category" value={errorType} onChange={e=>setErrorType(e.target.value)}><option value="all">All errors</option>{errorTypes.map(type=><option key={type}>{type}</option>)}</DropdownSelect>
-          <button onClick={()=>{setStatus('all');setErrorType('all');setQuery('');setTraceSort({key:'timestamp',direction:'desc'})}}>Clear trace filters</button>
+          </select>
+          <select aria-label="Trace error category" value={errorType} onChange={e=>setErrorType(e.target.value)}><option value="all">All errors</option>{errorTypes.map(type=><option key={type}>{type}</option>)}</select>
+          <select aria-label="Trace evaluation" value={traceEvaluation} onChange={event=>{setTraceEvaluation(event.target.value);setTraceId('')}}><option value="all">All evaluations</option>{traceEvaluations.map(row=><option key={row.id} value={row.id}>{row.kind} · {row.id.slice(0,8)} · {row.status}</option>)}</select>
+          <button onClick={()=>{setStatus('all');setErrorType('all');setTraceEvaluation('all');setQuery('');setTraceSort({key:'timestamp',direction:'desc'})}}>Clear trace filters</button>
           <div className="split">
             <Section title={`Execution traces , ${rows.length}`}>
               <table>
@@ -610,6 +640,8 @@ export default function ConnectedWorkspace({ page, go }) {
                     {sortHeading('execution_status','Status')}
                     {sortHeading('timestamp','Start')}
                     {sortHeading('tokens','Tokens')}
+                    <th>Latency</th>
+                    <th>Cost</th>
                     <th>Error category</th>
                   </tr>
                 </thead>
@@ -622,7 +654,9 @@ export default function ConnectedWorkspace({ page, go }) {
                       <td>{t.agent_id}</td>
                       <td>{t.execution_status}</td>
                       <td>{t.timestamp}</td>
-                      <td>{traceTokens(t)}</td>
+                      <td>{ragStats.byTrace.has(t.id) ? ragStats.byTrace.get(t.id).tokens ?? 'Unknown' : traceTokens(t)}</td>
+                      <td>{ragStats.byTrace.has(t.id) ? `${ragStats.byTrace.get(t.id).latency.toFixed(3)} s` : 'Not measured'}</td>
+                      <td>{ragStats.byTrace.has(t.id) && ragStats.byTrace.get(t.id).cost != null ? `$${ragStats.byTrace.get(t.id).cost.toFixed(4)}` : 'Not metered'}</td>
                       <td>{[...new Set((t.steps || []).map(s=>s.error).filter(Boolean))].join(', ') || 'None'}</td>
                     </tr>
                   ))}
@@ -639,7 +673,8 @@ export default function ConnectedWorkspace({ page, go }) {
               {selectedTrace && (
                 <>
                   <p>{selectedTrace.agent_id} / {selectedTrace.timestamp}</p>
-                  <p>{selectedTrace.execution_status}, {traceTokens(selectedTrace)} tokens. Timing is not measured and cost is not metered.</p>
+                  <p>{selectedTrace.execution_status}, {selectedRun ? selectedRun.tokens ?? 'unknown' : traceTokens(selectedTrace)} tokens. {selectedRun ? `Measured latency ${selectedRun.latency.toFixed(3)} s; ${selectedRun.cost == null ? 'cost not reported' : `reported cost $${selectedRun.cost.toFixed(4)}`}.` : 'Timing is not measured and cost is not metered.'}</p>
+                  {selectedRun && <button onClick={() => go('RAG Benchmarks')}>Open RAG workflow</button>}
                   <button
                     onClick={() =>
                       run(async () => {
@@ -652,14 +687,14 @@ export default function ConnectedWorkspace({ page, go }) {
                   </button>
                   <details>
                     <summary>Raw redacted trace</summary>
-                    <Json value={selectedTrace} />
+                    <Json value={selectedTrace} measured={!!selectedRun} />
                   </details>
-                  {selectedTrace.steps.map((s, i) => (
+                  {(selectedTrace.steps || []).map((s, i) => (
                     <details key={i} className={s.error ? "failed-step" : ""}>
                       <summary>
                         {s.step_name} , {s.error ? "Failed" : "Complete"}
                       </summary>
-                      <Json value={s} />
+                      <Json value={s} measured={!!selectedRun} />
                     </details>
                   ))}
                   {snapshot.clusters
@@ -733,6 +768,7 @@ export default function ConnectedWorkspace({ page, go }) {
                   key={id}
                   onClick={() => {
                     setTraceId(id);
+                    setTraceEvaluation('all');
                     setStatus('all');setErrorType('all');setQuery('');
                     go("Trace Explorer");
                   }}
@@ -809,8 +845,8 @@ export default function ConnectedWorkspace({ page, go }) {
               <Json value={patch.diagnosis} />
               <div className="diff">
                 <Json value={patch.original} />
-                <CodeEditor
-                  label="Connected configuration draft" language="json"
+                <textarea
+                  aria-label="Connected configuration draft"
                   readOnly={["approved", "rejected", "superseded"].includes(
                     patch.status,
                   )}
@@ -895,7 +931,7 @@ export default function ConnectedWorkspace({ page, go }) {
       {page === "Evaluations" && (
         <>
           <Section title="Evaluation archive">
-            <DropdownSelect
+            <select
               aria-label="Connected evaluation"
               value={archive || patch?.evaluation_id || ""}
               onChange={(e) => {
@@ -915,7 +951,7 @@ export default function ConnectedWorkspace({ page, go }) {
               {snapshot.evaluations.map((e) => (
                 <option key={e.id}>{e.id}</option>
               ))}
-            </DropdownSelect>
+            </select>
           </Section>
           <Report report={archivedReport || patch?.evaluation} modelJudge={snapshot.health.intelligence==='AgnesIntelligence'}/>
           {patch?.evaluation && (
@@ -1029,7 +1065,7 @@ export default function ConnectedWorkspace({ page, go }) {
               </tbody>
             </table>
             <div className="actions">
-              <DropdownSelect
+              <select
                 aria-label="Connected compare baseline"
                 value={fromVersion}
                 onChange={(e) => setFromVersion(e.target.value)}
@@ -1042,8 +1078,8 @@ export default function ConnectedWorkspace({ page, go }) {
                       v{v.number} , {v.agent_id} , {v.id}
                     </option>
                   ))}
-              </DropdownSelect>
-              <DropdownSelect
+              </select>
+              <select
                 aria-label="Connected compare proposed"
                 value={toVersion}
                 onChange={(e) => setToVersion(e.target.value)}
@@ -1056,7 +1092,7 @@ export default function ConnectedWorkspace({ page, go }) {
                       v{v.number} , {v.agent_id} , {v.id}
                     </option>
                   ))}
-              </DropdownSelect>
+              </select>
             </div>
             {fromVersion && toVersion && (
               <ConfigDiff

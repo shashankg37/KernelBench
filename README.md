@@ -3,7 +3,7 @@
 ## AGNES observability prototype
 
 Run `npm ci` and `npm run build:agnes`, then `python server.py --port 4174`.
-Open `http://127.0.0.1:4174/agnes/` for the nine-screen agent observability
+Open `http://127.0.0.1:4174/agnes/` for the ten-screen agent observability
 prototype. The existing KernelBench workbench remains at `/workbench/`.
 
 The interface reads persisted Layer B records. Follow Failure Analysis → Generate
@@ -13,7 +13,7 @@ decisions, and Playbook entries are stored by the service and survive a reload.
 Unmeasured timing, unmetered cost, and unavailable model judge scores are labeled
 as unavailable. Run `npm run test:agnes` for the frontend model checks.
 
-All nine Layer B screens share the KernelBench layout with warm dark surfaces
+All ten Layer B screens share the KernelBench layout with warm dark surfaces
 and gold accents from the supplied UI reference. Charts use persisted records:
 daily execution volume (UTC, latest 14-day window), failure concentration,
 agent outcomes and executed tool calls, proposal/version status, and replay seed
@@ -36,7 +36,12 @@ For connected data, run the same-origin Layer B launcher:
 ```
 
 Open `http://127.0.0.1:4175/agnes/`, or `/agnes/` on port 4174 through its
-same-origin proxy. The workspace supports diagnosis, immutable draft edits, replay, human review, version
+same-origin proxy. The **RAG Benchmarks** page follows one selected agent through
+baseline benchmark → stored traces → bottleneck analysis → strategy plan → isolated
+candidate evaluation → human review. Register an operator-configured adapter and
+create a dataset in its setup section, or open an existing baseline. The candidate
+keeps the same agent and dataset while using a separate configuration version;
+approval activates that version only after the comparison gates pass. The workspace also supports diagnosis, immutable draft edits, replay, human review, version
 comparison, and Langfuse write-back retries. No sample records are inserted into
 the connected service automatically. Register/ingest through its API or synchronize
 configured Langfuse traces. `LocalIntelligence` means deterministic local diagnosis;
@@ -182,6 +187,11 @@ per 15 minutes. Behind the frontend bridge this limit is shared by its clients.
 API tools can use the session JWT as a Bearer token. `KERNELBENCH_AUTH_ENABLED=false`
 explicitly disables API protection for isolated development workflows.
 # Google sign-in
+
+Docker images, Nginx, Kubernetes autoscaling, PostgreSQL, and migration Job setup:
+[deployment guide](deploy/README.md).
+
+Database deployment and SQLite data transfer instructions: [POSTGRESQL.md](POSTGRESQL.md).
 
 Create a Google OAuth client of type Web application and add `http://127.0.0.1:4174` and `http://localhost:4174` as authorized JavaScript origins. Set `KERNELBENCH_GOOGLE_CLIENT_ID` in the backend environment and restart the backend. No client secret is needed for this Google Identity Services flow. For deployment add the HTTPS frontend origin and enable secure cookies. Existing email accounts must continue signing in with email; Google identities are not automatically linked by email.
 
