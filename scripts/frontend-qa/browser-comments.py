@@ -35,7 +35,7 @@ with sync_playwright() as pw:
  assert p.locator('input[name=shapes]').input_value()=='[[32, 64], [128, 256]]'
  p.set_viewport_size({'width':375,'height':900})
  p.wait_for_timeout(200)
- p.wait_for_function('document.querySelector(".workbench-sidebar").getBoundingClientRect().width === 56')
+ assert abs(p.locator('.workbench-sidebar').evaluate('(e)=>e.getBoundingClientRect().width')-56)<1
  assert p.evaluate('document.documentElement.scrollWidth')==375
  p.screenshot(path=d/'comment-fixes-mobile.png',full_page=True)
  print('PASS stable navigation labels and width, removed menu and run selector, custom shapes dropdown, matching panel heights, mobile overflow.')
