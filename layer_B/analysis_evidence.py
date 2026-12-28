@@ -32,11 +32,14 @@ def normalize_observation(row, redactor):
         except (ValueError, TypeError):
             pass
     meta = metadata(row.get("metadata"))
+    cost = finite(row.get("totalCost", row.get("calculatedTotalCost")))
+    if cost is None:
+        cost = finite(meta.get("cost"))
     return {"id": row["id"], "trace_id": row["traceId"],
             "parent_id": row.get("parentObservationId"),
             "name": redactor.clean(str(row.get("name") or "unnamed")),
             "type": str(row.get("type") or "SPAN").upper(),
-            "latency": duration, "cost": finite(row.get("totalCost", row.get("calculatedTotalCost"))),
+            "latency": duration, "cost": cost,
             "error": redactor.clean(str(row.get("statusMessage") or "observation_error")) if row.get("level") == "ERROR" else None,
             "input": redactor.clean(row.get("input")), "output": redactor.clean(row.get("output")),
             "steps": redactor.clean(meta.get("steps", []))}
@@ -133,8 +136,11 @@ def evidence_catalogue(report, cases, snapshots, request, redactor):
                 add("reliability", source, "observation_errors", 1, 0, True, detail={"error": observation["error"]}, **identity)
             if observation.get("latency") is not None:
                 threshold = request.step_latency_budget_seconds if observation.get("parent_id") else request.latency_budget_seconds
-                add("latency", source, "observation_latency", observation["latency"], threshold,
+                add("latency", source, "max_step_latency" if observation.get("parent_id") else "avg_latency", observation["latency"], threshold,
                     observation["latency"] > threshold, **identity)
+            if observation.get("cost") is not None:
+                add("cost", source, "max_step_cost" if observation.get("parent_id") else "avg_cost", observation["cost"], request.cost_budget,
+                    request.cost_budget is not None and observation["cost"] > request.cost_budget, **identity)
             if observation["type"] in ("TOOL", "RETRIEVER", "RETRIEVAL"):
                 repeated[(observation["name"], json.dumps(observation.get("input"), sort_keys=True, default=str))].append(observation["id"])
         for (name, _), ids in repeated.items():

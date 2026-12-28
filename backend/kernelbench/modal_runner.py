@@ -65,6 +65,7 @@ class ModalSandboxRunner:
                 sandbox.wait_until_ready(timeout=30)
                 runner_path = Path(__file__).with_name("modal_entry.py")
                 sandbox.filesystem.copy_from_local(runner_path, "/tmp/kernelbench_modal_entry.py")
+                sandbox.filesystem.copy_from_local(runner_path.with_name("colab_eval.py"), "/tmp/colab_eval.py")
                 sandbox.filesystem.copy_from_local(job_path, "/tmp/kernelbench-job.json")
                 process = sandbox.exec(
                     "python",

@@ -22,10 +22,11 @@ const format = (value, digits = 6) => Number.isFinite(value) ? value.toFixed(dig
 function Benchmarks({ results }) {
   return <div className="table-wrap" role="region" aria-label="GPU benchmark measurements" tabIndex={0}><table>
     <caption>Per-shape GPU benchmark</caption>
-    <thead><tr>{['Shape', 'Baseline ms', 'Candidate ms', 'Speedup'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+    <thead><tr>{['Shape', 'Correct', 'Baseline ms', 'Candidate ms', 'Speedup', 'Details'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
     <tbody>{results.map((result, index) => <tr key={index}>
-      <td>{result.shape?.join(' × ')}</td>
+      <td>{result.shape?.join(' × ')}</td><td>{result.passed ? 'Passed' : 'Failed'}</td>
       <td>{format(result.baseline?.median_ms)}</td><td>{format(result.candidate?.median_ms)}</td><td><span className={`speedup-pill${result.speedup >= 1.05 ? ' speedup-gain' : ''}`}>{format(result.speedup, 2)}{Number.isFinite(result.speedup) && '×'}</span></td>
+      <td>{result.checks?.filter(check => !check.passed).map((check, i) => <p key={i}>{check.input_case}{check.stage && ` / ${check.stage}`}: {check.reason || 'Output differs from the reference.'}</p>)}{result.baseline?.input_reset_included && <span>Input restoration included in both timings.</span>}</td>
     </tr>)}</tbody>
   </table></div>;
 }

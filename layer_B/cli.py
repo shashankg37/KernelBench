@@ -4,12 +4,20 @@ import json
 from pathlib import Path
 from .models import Config, Decision, ReplayRequest
 from .service import Service
+from .analysis_models import AnalysisRequest, StrategyRequest
 
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--db")
     sub = p.add_subparsers(dest="command", required=True)
     sub.add_parser("clusters")
+    q = sub.add_parser("analyze")
+    q.add_argument("id", help="Finished baseline evaluation ID")
+    q.add_argument("--source", choices=("langfuse_mcp", "local"), default="langfuse_mcp")
+    q.add_argument("--max-traces", type=int, default=25)
+    q = sub.add_parser("strategize")
+    q.add_argument("id", help="Bottleneck analysis ID")
+    q.add_argument("--max-strategies", type=int, default=5)
     for name in ("inspect", "diagnose", "propose", "evaluate", "edit", "decide"):
         q = sub.add_parser(name)
         q.add_argument("id")
@@ -20,6 +28,10 @@ def main():
     try:
         if args.command == "clusters":
             result = s.clusters()
+        elif args.command == "analyze":
+            result = s.analyze_bottlenecks(args.id, AnalysisRequest(trace_source=args.source, max_traces=args.max_traces))
+        elif args.command == "strategize":
+            result = s.plan_strategies(args.id, StrategyRequest(max_strategies=args.max_strategies))
         elif args.command == "inspect":
             result = s.inspect(args.id)
         elif args.command == "diagnose":

@@ -21,7 +21,7 @@ class LangfuseMCP:
 
     @classmethod
     def from_env(cls):
-        host = os.getenv("LANGFUSE_HOST", "").rstrip("/")
+        host = (os.getenv("LANGFUSE_HOST") or os.getenv("LANGFUSE_BASE_URL", "")).rstrip("/")
         url = os.getenv("LAYER_B_LANGFUSE_MCP_URL") or (host + "/api/public/mcp" if host else "")
         secret = os.getenv("LANGFUSE_SECRET_KEY", "")
         if not url or not secret:
@@ -33,7 +33,9 @@ class LangfuseMCP:
 
     def read_traces(self, traces, max_pages=10):
         try:
-            return asyncio.run(self._read(traces, max_pages))
+            async def bounded_read():
+                return await asyncio.wait_for(self._read(traces, max_pages), timeout=300)
+            return asyncio.run(bounded_read())
         except Exception:
             # HTTP/SDK errors can contain request headers or untrusted remote text.
             raise IntegrationError("Langfuse MCP trace read failed") from None

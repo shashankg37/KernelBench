@@ -6,6 +6,8 @@ from .models import Config, Trace, Decision, ReplayRequest, Strict
 from .service import Service
 from .integrations import IntegrationError
 from .rag import RagRegistration, BenchmarkDataset, BaselineRequest
+from .analysis_models import AnalysisRequest, StrategyRequest
+from .patch_agent import CandidateRequest
 
 @lru_cache
 def get_service():
@@ -19,7 +21,7 @@ app = FastAPI(title="AGNES Layer B", version="1.0")
 
 @app.exception_handler(IntegrationError)
 async def provider_failed(request: Request, exc: IntegrationError):
-    return JSONResponse(status_code=502, content={"detail": "Model provider unavailable or returned invalid output"})
+    return JSONResponse(status_code=502, content={"detail": "External provider unavailable or returned invalid output"})
 
 @app.exception_handler(KeyError)
 async def missing(request: Request, exc: KeyError):
@@ -52,11 +54,14 @@ def workspace():
                        "versions": "ConfigVersion", "diagnoses": "Diagnosis",
                        "evaluations": "Evaluation", "approvals": "Approval",
                        "playbook": "Playbook", "datasets": "BenchmarkDataset",
-                       "agent_runs": "AgentRun"}.items():
+                       "agent_runs": "AgentRun", "bottlenecks": "BottleneckAnalysis",
+                       "strategies": "StrategyPlan", "candidates": "RagCandidate",
+                       "comparisons": "CandidateComparison"}.items():
         result[name] = [{**row, "created_at": created[row["id"]]} for row in s.store.list(kind)]
     # The existing workspace replay UI expects patch-shaped evaluations.
     result["baseline_evaluations"] = [row for row in result["evaluations"] if row.get("kind") == "baseline"]
-    result["evaluations"] = [row for row in result["evaluations"] if row.get("kind") != "baseline"]
+    result["candidate_evaluations"] = [row for row in result["evaluations"] if row.get("kind") == "candidate"]
+    result["evaluations"] = [row for row in result["evaluations"] if row.get("kind") not in ("baseline", "candidate")]
     result["links"] = [dict(row) for row in s.store.db.execute(
         "SELECT source,target,relation FROM links ORDER BY source,target,relation")]
     # Generated identifiers and ISO timestamps are structural data. Applying
@@ -110,6 +115,58 @@ def baseline(agent_id: str, body: BaselineRequest):
 @app.get("/evaluations")
 def evaluations():
     return get_service().store.list("Evaluation")
+
+@app.post("/evaluations/{evaluation_id}/bottlenecks")
+def analyze_bottlenecks(evaluation_id: str, body: AnalysisRequest):
+    return get_service().analyze_bottlenecks(evaluation_id, body)
+
+@app.get("/bottlenecks")
+def bottlenecks():
+    return get_service().store.list("BottleneckAnalysis")
+
+@app.get("/bottlenecks/{analysis_id}")
+def bottleneck(analysis_id: str):
+    return get_service().store.get("BottleneckAnalysis", analysis_id)
+
+@app.get("/bottlenecks/{analysis_id}/evidence")
+def bottleneck_evidence(analysis_id: str):
+    s = get_service()
+    analysis = s.store.get("BottleneckAnalysis", analysis_id)
+    if not analysis.get("trace_evidence_id"):
+        raise ValueError("Analysis has no trace snapshot")
+    return s.store.get("TraceEvidence", analysis["trace_evidence_id"])
+
+@app.post("/bottlenecks/{analysis_id}/strategies")
+def plan_strategies(analysis_id: str, body: StrategyRequest):
+    return get_service().plan_strategies(analysis_id, body)
+
+@app.get("/strategies")
+def strategies():
+    return get_service().store.list("StrategyPlan")
+
+@app.post("/strategies/{plan_id}/candidates")
+def create_candidate(plan_id: str, body: CandidateRequest):
+    return get_service().create_candidate(plan_id, body)
+
+@app.get("/candidates/{candidate_id}")
+def candidate(candidate_id: str):
+    return get_service().store.get("RagCandidate", candidate_id)
+
+@app.post("/candidates/{candidate_id}/evaluate")
+def evaluate_candidate(candidate_id: str):
+    return get_service().evaluate_candidate(candidate_id)
+
+@app.post("/candidates/{candidate_id}/decide")
+def decide_candidate(candidate_id: str, body: Decision):
+    return get_service().decide_candidate(candidate_id, body)
+
+@app.get("/comparisons/{comparison_id}")
+def comparison(comparison_id: str):
+    return get_service().store.get("CandidateComparison", comparison_id)
+
+@app.get("/strategies/{strategy_id}")
+def strategy(strategy_id: str):
+    return get_service().store.get("StrategyPlan", strategy_id)
 
 @app.post("/traces")
 def ingest(body: Trace):
