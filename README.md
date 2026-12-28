@@ -87,6 +87,14 @@ Open an Agnes Harness session with the planner route set to Agnes 3.0 Flash. The
 
 ## CLI
 
+### Frontend model generation
+
+`POST /runs/{id}/generate` accepts `{"round_index":0}` and calls Agnes 3.0 Flash through its [documented Chat Completions API](https://wiki.agnes-ai.com/en/docs/agnes-30-flash). Set `AGNES_API_KEY` in the backend environment; `AGNES_API_BASE_URL` defaults to `https://apihub.agnes-ai.com/v1`. This optional HTTP path is separate from the existing Harness account/route integration. A Harness selector does not authenticate this API.
+
+Generation records the prompt, model, response, and latency in the ledger before validating the response. It requires exactly three distinct candidate sources, submits them through the pre-compile gate, and returns the updated run. Malformed model output creates no candidates; its recorded call remains available for inspection. Previously used rounds and rounds beyond the iteration budget are rejected. Generation does not execute code or approve candidates: evaluation and review remain separate API actions. `/ready` reports `checks.http_generation.configured` without exposing credentials.
+
+The browser uses these actions in sequence: create a run with PyTorch input, generate candidates, inspect their code and gates, evaluate a passing candidate on the GPU runner, then record the reviewer decision. Existing Agnes Harness tools and loops remain available.
+
 ```bash
 kernelbench ready
 kernelbench run create --spec examples/run-spec.json
