@@ -62,6 +62,11 @@ async def main():
   await asyncio.wait_for(requested.wait(),5)
   assert await page.locator('.working-status').is_visible()
   assert await button.is_disabled()
+  assert await page.locator('.working-activity li[data-state=running]').count()==1
+  assert 'Evaluate candidate on GPU' in await page.locator('.working-activity').inner_text()
+  assert 'POST /api/runs/' in await page.locator('.working-activity code').inner_text()
+  await page.wait_for_timeout(1100)
+  assert await page.locator('.activity-duration').inner_text()!='0s'
   assert 'Evaluating on GPU' in await page.locator('.working-status').inner_text()
   assert await page.locator('.working-orb').evaluate('(e)=>getComputedStyle(e).animationName')=='working-pulse'
   await page.emulate_media(reduced_motion='reduce')
@@ -71,6 +76,8 @@ async def main():
   await page.wait_for_url('**/evaluation?**',wait_until='domcontentloaded')
   await page.locator('.working-status').wait_for()
   assert 'Loading optimization results' in await page.locator('.working-status').inner_text()
+  assert 'Load optimization results' in await page.locator('.working-activity').inner_text()
+  assert await page.locator('.working-activity li[data-state=completed]').count()>=1
   results_gate.set()
   await page.locator('.working-status').wait_for(state='hidden')
   assert 'candidate='+x['candidates'][1]['candidate_id'] in page.url

@@ -1,8 +1,11 @@
+import { beginApiActivity, finishApiActivity } from './api-activity.js';
 export const runUrl = (page, id) => `/workbench/${page}?run=${encodeURIComponent(id)}`;
 export const runPath = id => `/runs/${encodeURIComponent(id)}`;
 export const pretty = value => JSON.stringify(value, null, 2);
 
 export async function api(path, body) {
+  const activityId=beginApiActivity(path,body===undefined ? "GET" : "POST");
+  try {
   let response;
   try {
     const options = body === undefined
@@ -21,7 +24,12 @@ export async function api(path, body) {
       : detail?.message ? [detail.message, ...(detail.reasons ?? [])].join(': ') : pretty(detail);
     throw new Error(message || 'Request failed.');
   }
+  finishApiActivity(activityId,"completed");
   return data;
+  } catch (error) {
+    finishApiActivity(activityId,"failed");
+    throw error;
+  }
 }
 
 export async function loadPage(page, runId) {

@@ -68,3 +68,11 @@ The gap above the evaluation summary is reduced to 12 pixels in the idle state. 
 An expandable Working indicator shows the actual request status while an action or initial result load is pending. It uses a subtle shimmer and pulse with reduced-motion support. It does not invent backend execution steps or tool activity. The indicator remains visible across the evaluation-to-result transition and clears when data loads or an error occurs.
 
 The asynchronous gpu-progress browser test delays evaluation and result responses separately. It checks the busy button, live progress indicator, reduced motion, redirect, selected candidate, idle summary spacing and recoverable request errors. Existing workflow, candidate-grid, evaluation and API tests also pass. Tests use simulated responses and do not launch GPU jobs.
+
+## Detailed background request activity
+
+The expandable Working indicator now lists actual frontend API requests with readable task names, request methods and paths, elapsed time, and running/completed/failed states. Completed rows remain visible while subsequent requests in the same operation are running.
+
+Descriptions explain what each request is waiting for. The UI does not simulate internal compilation, GPU provisioning or benchmark stages because the existing API does not stream those stages. Request payloads, credentials and query strings are excluded from the activity records.
+
+Unit tests verify real pending/completed/error transitions, immutable prior snapshots and payload/query exclusion. The delayed GPU browser test verifies the request row, running count, elapsed time, completed authentication step and pending result fetch, alongside redirect and failure recovery. Reduced motion remains supported. No backend source changes or live GPU jobs are needed for these tests.
