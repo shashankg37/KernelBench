@@ -172,8 +172,8 @@ def install_copilot(app, settings, ledger):
         # Database transaction serializes revision checks, reject/edit, and start
         # across processes. Confirmation retries cannot create duplicate GPU runs.
         with ledger._connect() as db:
-            db.execute("BEGIN IMMEDIATE")
-            rows = db.execute("SELECT * FROM events WHERE run_id = ? ORDER BY event_id", (sid,)).fetchall()
+            ledger._lock_run(db, sid)
+            rows = db.execute("SELECT * FROM events WHERE run_id = %s ORDER BY event_id", (sid,)).fetchall()
             if not rows or rows[0]["event_type"] != "copilot.requested":
                 raise HTTPException(404, "Copilot session not found")
             plans = [json.loads(r["payload_json"]) for r in rows if r["event_type"] == "copilot.plan"]
@@ -186,7 +186,7 @@ def install_copilot(app, settings, ledger):
                 raise HTTPException(409, "Plan changed. Reload and confirm the latest revision.")
 
             def append(target, kind, data):
-                db.execute("INSERT INTO events(run_id, event_type, created_at, payload_json) VALUES (?, ?, ?, ?)", (target, kind, datetime.now(timezone.utc).isoformat(), json.dumps(data)))
+                ledger._append_in_transaction(db, target, kind, data)
 
             if decision.decision == "edit":
                 if decision.settings is None:

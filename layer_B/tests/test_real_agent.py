@@ -1,8 +1,8 @@
 from fastapi.testclient import TestClient
 from layer_B.real_agent import create_app
 
-def test_real_agent_retrieval_version_isolation_and_patch(tmp_path):
-    app = create_app(tmp_path/'agent.db', documents=[{'id':'a','text':'Returns accepted within 30 days.'}],
+def test_real_agent_retrieval_version_isolation_and_patch(layer_b_database_url):
+    app = create_app(layer_b_database_url, documents=[{'id':'a','text':'Returns accepted within 30 days.'}],
                      generate=lambda q, contexts, config: (contexts[0], 10))
     with TestClient(app) as client:
         original = {'system_prompt':'Use evidence','top_k':1,'filters':{}}

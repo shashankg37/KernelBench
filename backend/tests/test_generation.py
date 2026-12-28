@@ -26,7 +26,7 @@ def output():
 def manual(database_url):
     ledger = Ledger(database_url)
     run = ledger.create_run(run_spec())
-    settings = replace(Settings.from_env(), generator_api_key="", auth_enabled=False)
+    settings = replace(Settings.from_env(), database_url=database_url, generator_api_key="", auth_enabled=False)
     app = create_app(settings, ledger)
     client = TestClient(app)
     class FixtureHarness:
