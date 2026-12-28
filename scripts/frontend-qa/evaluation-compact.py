@@ -58,6 +58,11 @@ with sync_playwright() as pw:
  right=review.bounding_box()
  assert left['x']+left['width']<=right['x']
  assert abs(left['y']-right['y'])<2
+ assert p.locator('#candidates>h3').inner_text()=='Candidate code'
+ assert p.get_by_role('heading',name='Candidate code',exact=True).count()==1
+ editor=code.locator('.mac-terminal')
+ assert abs(editor.bounding_box()['height']-review.bounding_box()['height'])<2
+ assert abs(editor.bounding_box()['y']-review.bounding_box()['y'])<2
  assert card.get_by_text('Recorded evidence',exact=True).count()==0
  normal_height=card.locator('.evaluation-code-pane .mac-terminal').bounding_box()['height']
  expand=card.locator('.evaluation-code-pane .terminal-expand-light')
@@ -66,6 +71,10 @@ with sync_playwright() as pw:
  p.keyboard.press('Escape')
  assert expand.get_attribute('aria-expanded')=='false'
  assert abs(card.locator('.evaluation-code-pane .mac-terminal').bounding_box()['height']-normal_height)<2
+ for candidate_index in [0,3]:
+  p.locator('.candidate-selector button').nth(candidate_index).click()
+  p.wait_for_timeout(150)
+  assert abs(card.locator('.evaluation-code-pane .mac-terminal').bounding_box()['height']-card.locator('.evaluation-review-pane').bounding_box()['height'])<2
  assert card.locator('.evaluation-code-pane .mac-terminal').is_visible()
  assert table.locator('td').first.evaluate('(e)=>parseFloat(getComputedStyle(e).fontSize)')>=14
  assert '3/3 correct' in card.locator('.verdict-summary').inner_text()

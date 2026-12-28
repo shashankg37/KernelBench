@@ -54,3 +54,9 @@ Below 1050 pixels the columns stack. A legacy wrapping rule for verdict actions 
 The baseline comparison control is removed. The candidate code editor is a standalone left column, outside the bordered approval/results tile on the right. Window controls are horizontally aligned at the editor's top-left. Their expand/restore action remains available.
 
 The editor returns to its original height after closing expanded mode. The two columns stack on smaller screens. Updated browser checks cover control alignment, the transparent layout wrapper, source location, editor expansion/restoration, approval payload and report export.
+
+## Matched editor and approval heights
+
+The heading above the selected evaluation view now reads Candidate code, with the duplicate inner heading removed. The editor fills the height established by the approval/results tile on desktop. The layout adapts when switching between evaluated and unevaluated candidates. Editor expansion/restoration and stacked mobile layouts remain available.
+
+The evaluation browser regression checks the single heading, matching top edges and heights, candidate switching and restoration after expanding the editor.
