@@ -53,7 +53,7 @@ export default function Setup({ initial }) {
     <main id={"main"}>
       <div className={"heading"}>
         <div>
-          <h1>{"New optimization"}</h1>
+          <h1>{"New optimization"}</h1><p>Choose an example or paste your PyTorch operator. Create the optimization, then generate and test alternatives on the next page.</p>
         </div>
       </div>
       <p id="status" role="status" className={initial.error || action.error ? "error" : undefined}>{initial.error || action.message}</p>
@@ -96,7 +96,7 @@ export default function Setup({ initial }) {
           <section className="setup-options" aria-labelledby="setup-options-title">
             <h2 id="setup-options-title">Run configuration</h2>
             <div className="fields">
-              <label>Operator ID
+              <label>Optimization name
                 <input name="operator_id" required maxLength="128" value={operator} onChange={e=>setOperator(e.target.value)} />
               </label>
               <label>Data type
@@ -107,12 +107,12 @@ export default function Setup({ initial }) {
                 </DropdownSelect>
               </label>
               <div className="shape-builder"><label><input type="checkbox" checked={advanced} onChange={e=>setAdvanced(e.target.checked)}/> Advanced JSON shapes</label>{advanced ? <label>Shapes (JSON)<input name="shapes" required value={shapes} onChange={e=>setShapes(e.target.value)}/></label> : <><input type="hidden" name="shapes" value={shapes}/><label>Input shapes<DropdownSelect value={shapes} onChange={e=>setShapes(e.target.value)}><option value="[[1024], [4096]]">1,024 and 4,096 elements</option><option value="[[1024], [65536], [1048576]]">Small, medium and large vectors</option><option value="[[32, 64], [128, 256]]">32 × 64 and 128 × 256 matrices</option></DropdownSelect></label></>}<small>Use advanced mode for custom dimensions.</small></div>
-              <label>Iteration budget
+              <details><summary>Advanced generation options</summary><label>Iteration budget
                 <input name="iteration_budget" type="number" min="1" max="50" required defaultValue="3" />
-              </label>
+              </label><p className="field-hint">Maximum generation rounds. Each round can produce three alternative kernels.</p></details>
             </div>
             <p className="field-hint">Each iteration can generate three candidates. GPU evaluation records correctness and execution time before human review.</p><div className="form-footer">
-              <button className="primary" disabled={disabled}>Create run</button>
+              <button className="primary" disabled={disabled}>Create optimization</button>
             </div>
           </section>
         </form>

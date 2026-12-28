@@ -11,7 +11,7 @@ export default function Runs({ initial }) {
       <div className={"page-heading"}>
         <div>
 
-          <h1>{"My Runs"}</h1>
+          <h1>{"My runs"}</h1><p>Open an optimization to continue generation, GPU testing, or review.</p>
         </div>
         <NavButton className={"primary"} href={"/workbench/setup"}>
           <svg aria-hidden={"true"}>
