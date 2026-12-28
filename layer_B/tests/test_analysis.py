@@ -35,8 +35,8 @@ class Scorer:
 
 
 @pytest.fixture
-def baseline(tmp_path):
-    service = Service(tmp_path / "analysis.sqlite3", ai=LocalIntelligence(), offline=True,
+def baseline(layer_b_database_url):
+    service = Service(layer_b_database_url, ai=LocalIntelligence(), offline=True,
                       rag_adapter_factory=lambda _: Adapter(), rag_scorer_factory=Scorer)
     registration = service.register_rag(RagRegistration(agent_id="rag", adapter_key="configured",
         config=RagConfig(system_prompt="Use evidence", top_k=5)))

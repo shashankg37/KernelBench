@@ -13,12 +13,12 @@ from test_backend import candidate_code, spec
 
 
 @pytest.fixture
-def ranking(tmp_path):
-    ledger = Ledger(tmp_path / "ranking.sqlite")
+def ranking(database_url):
+    ledger = Ledger(database_url)
     rid = ledger.create_run(spec())["run_id"]
     ids = [ledger.add_candidate(rid, CandidateSubmission(code=candidate_code(), round_index=i))["data"]["candidate_id"]
            for i in range(2)]
-    settings = replace(Settings.from_env(), auth_enabled=False, sys1_enabled=True, execution_backend="modal")
+    settings = replace(Settings.from_env(), database_url=database_url, auth_enabled=False, sys1_enabled=True, execution_backend="modal")
     app = create_app(settings, ledger)
     return app, TestClient(app), ledger, rid, ids
 

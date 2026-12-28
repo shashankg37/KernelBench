@@ -13,7 +13,7 @@ from urllib.request import Request, urlopen
 
 @dataclass(frozen=True)
 class Settings:
-    database_path: Path
+    database_url: str
     api_host: str
     api_port: int
     colab_worker_url: str
@@ -41,11 +41,13 @@ class Settings:
     harness_command: tuple[str, ...] = ()
     harness_workspace: str = ""
     harness_timeout_seconds: int = 1200
+    rsi_heldout_suite: str = str(Path(__file__).with_name("heldout-suite.json"))
+    rsi_max_rules_per_run: int = 1
 
     @classmethod
     def from_env(cls) -> "Settings":
         return cls(
-            database_path=Path(os.getenv("KERNELBENCH_DB", "data/kernelbench.sqlite3")),
+            database_url=os.getenv("DATABASE_URL", os.getenv("KERNELBENCH_DATABASE_URL", "postgresql://localhost/kernelbench")),
             api_host=os.getenv("KERNELBENCH_API_HOST", "127.0.0.1"),
             api_port=int(os.getenv("KERNELBENCH_API_PORT", "8765")),
             colab_worker_url=os.getenv("KERNELBENCH_COLAB_WORKER_URL", "").rstrip("/"),
@@ -72,8 +74,17 @@ class Settings:
             harness_command=tuple(json.loads(os.getenv("KERNELBENCH_HARNESS_COMMAND", "[]"))),
             harness_workspace=os.getenv("KERNELBENCH_HARNESS_WORKSPACE", str(Path.home() / "workspaces/kernelbench-demo")),
             harness_timeout_seconds=int(os.getenv("KERNELBENCH_HARNESS_TIMEOUT", "1200")),
+            rsi_heldout_suite=os.getenv("KERNELBENCH_RSI_HELDOUT_SUITE") or str(Path(__file__).with_name("heldout-suite.json")),
+            rsi_max_rules_per_run=int(os.getenv("KERNELBENCH_RSI_MAX_RULES_PER_RUN", "1")),
             google_client_id=os.getenv("KERNELBENCH_GOOGLE_CLIENT_ID", ""),
         )
+
+    @classmethod
+    def for_database(cls, database_url: str, **overrides) -> "Settings":
+        """Build normal settings with a test or explicitly supplied database URL."""
+        from dataclasses import replace
+
+        return replace(cls.from_env(), database_url=database_url, **overrides)
 
     def readiness(self) -> dict[str, object]:
         """Return safe setup status; never include credential values."""

@@ -1,15 +1,16 @@
 from __future__ import annotations
 
-import sqlite3
 import json
 import inspect
 from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from psycopg.errors import RaiseException
 from fastapi.testclient import TestClient
 
 from kernelbench.api import create_app
+from kernelbench.database import connect
 from kernelbench.config import Settings
 from kernelbench.colab_runner import ColabT4Runner, _colab_cli_script, _source_registered_for_inspection
 from kernelbench.colab_eval import _exec_source
@@ -22,6 +23,7 @@ from kernelbench.models import (
     PlaybookRuleDraft,
     PlaybookValidation,
     RunSpec,
+    RunFinish,
     ValidationPair,
 )
 
@@ -49,8 +51,8 @@ def kernel(x):
 """
 
 
-def test_ledger_replay_is_reconstructed_from_append_only_events(tmp_path: Path) -> None:
-    ledger = Ledger(tmp_path / "runs.sqlite3")
+def test_ledger_replay_is_reconstructed_from_append_only_events(database_url: str) -> None:
+    ledger = Ledger(database_url)
     created = ledger.create_run(spec())
     run_id = created["run_id"]
     candidate = ledger.add_candidate(
@@ -66,13 +68,13 @@ def test_ledger_replay_is_reconstructed_from_append_only_events(tmp_path: Path) 
         "generator": "agnes-3.0-flash",
         "planner": "agnes-3.0-flash",
     }
-    with sqlite3.connect(ledger.path) as db:
-        with pytest.raises(sqlite3.IntegrityError, match="append-only"):
-            db.execute("UPDATE events SET event_type = 'edited' WHERE run_id = ?", (run_id,))
+    with connect(database_url) as db:
+        with pytest.raises(RaiseException, match="append-only"):
+            db.execute("UPDATE events SET event_type = 'edited' WHERE run_id = %s", (run_id,))
 
 
-def test_only_verified_faster_candidate_can_be_approved(tmp_path: Path) -> None:
-    ledger = Ledger(tmp_path / "runs.sqlite3")
+def test_only_verified_faster_candidate_can_be_approved(database_url: str) -> None:
+    ledger = Ledger(database_url)
     run_id = ledger.create_run(spec())["run_id"]
     candidate_id = ledger.add_candidate(run_id, CandidateSubmission(code=candidate_code()))["data"]["candidate_id"]
 
@@ -98,9 +100,9 @@ def test_only_verified_faster_candidate_can_be_approved(tmp_path: Path) -> None:
     assert ledger.get_run(run_id)["status"] == "approved"
 
 
-def test_api_records_colab_not_configured_failure_without_secrets(tmp_path: Path) -> None:
-    settings = Settings(
-        database_path=tmp_path / "api.sqlite3",
+def test_api_records_colab_not_configured_failure_without_secrets(database_url: str) -> None:
+    settings = Settings.for_database(
+        database_url,
         api_host="127.0.0.1",
         api_port=8765,
         colab_worker_url="",
@@ -109,8 +111,9 @@ def test_api_records_colab_not_configured_failure_without_secrets(tmp_path: Path
         generator_model="agnes-3.0-flash",
         planner_model="agnes-3.0-flash",
         generator_selector="test-account/agnes-3.0-flash",
+            auth_enabled=False,
     )
-    ledger = Ledger(settings.database_path)
+    ledger = Ledger(settings.database_url)
     client = TestClient(create_app(settings, ledger))
     created = client.post("/runs", json=spec().model_dump(mode="json"))
     run_id = created.json()["run_id"]
@@ -142,7 +145,7 @@ def test_colab_runner_posts_spec_with_bearer_token() -> None:
             return b'{"status":"passed","gpu_name":"Tesla T4","results":[]}'
 
     settings = Settings(
-        database_path=Path("unused.sqlite3"),
+        database_url="postgresql://localhost/kernelbench",
         api_host="127.0.0.1",
         api_port=8765,
         colab_worker_url="https://worker.example",
@@ -179,7 +182,7 @@ def test_readiness_requires_colab_t4_and_does_not_expose_token() -> None:
             return b'{"cuda_available":true,"gpu_name":"Tesla T4"}'
 
     settings = Settings(
-        database_path=Path("unused.sqlite3"),
+        database_url="postgresql://localhost/kernelbench",
         api_host="127.0.0.1",
         api_port=8765,
         colab_worker_url="https://worker.example",
@@ -271,8 +274,8 @@ def test_precompile_gate_rejects_jit_decorated_python_entrypoint() -> None:
     assert any("plain Python function" in reason for reason in result.reasons)
 
 
-def test_playbook_requires_dev_evidence_and_heldout_gain_without_regressions(tmp_path: Path) -> None:
-    ledger = Ledger(tmp_path / "playbook.sqlite3")
+def test_playbook_requires_dev_evidence_and_heldout_gain_without_regressions(database_url: str) -> None:
+    ledger = Ledger(database_url)
     dev_id = ledger.create_run(spec().model_copy(update={"split": "dev"}))["run_id"]
     proposal = ledger.propose_playbook_rules(
         PlaybookProposal(
@@ -304,13 +307,15 @@ def test_playbook_requires_dev_evidence_and_heldout_gain_without_regressions(tmp
         ledger.record_candidate_result(
             control["run_id"],
             control_candidate["data"]["candidate_id"],
-            {"status": "passed", "results": [{"speedup": 1.0}]},
+            {"status": "passed", "results": [{"shape": [17], "seed": 4, "passed": True, "speedup": 1.0}]},
         )
         ledger.record_candidate_result(
             enabled["run_id"],
             enabled_candidate["data"]["candidate_id"],
-            {"status": "passed", "results": [{"speedup": 1.2}]},
+            {"status": "passed", "results": [{"shape": [17], "seed": 4, "passed": True, "speedup": 1.2}]},
         )
+        ledger.finish_run(control["run_id"], RunFinish(stop_reason="iteration budget reached"))
+        ledger.finish_run(enabled["run_id"], RunFinish(stop_reason="iteration budget reached"))
         pairs.append(ValidationPair(control_run_id=control["run_id"], playbook_run_id=enabled["run_id"]))
 
     result = ledger.validate_playbook_rule(PlaybookValidation(rule_id=rule_id, pairs=pairs))

@@ -1,8 +1,6 @@
 """Offline end-to-end demonstration. Run with python -m layer_B.demo."""
 import argparse
 import json
-import tempfile
-from pathlib import Path
 from .agent import FAULTS, SupportAgent, inject_fault, make_trace
 from .models import Decision, ReplayRequest
 from .integrations import LocalIntelligence
@@ -13,8 +11,8 @@ REQUESTS = {"vague_description": ("Return policy", "policy"),
             "retry_loop": ("Find the setup guide", "guide"),
             "missing_instruction": ("Return policy", "policy")}
 
-def run(path, live=False):
-    s = Service(path=path) if live else Service(path=path, ai=LocalIntelligence(), offline=True)
+def run(database_url=None, live=False):
+    s = Service(database_url=database_url) if live else Service(database_url=database_url, ai=LocalIntelligence(), offline=True)
     try:
         for fault in FAULTS:
             config = inject_fault(fault)
@@ -53,16 +51,10 @@ def run(path, live=False):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--db", help="New SQLite path to retain demo history")
+    parser.add_argument("--database-url", help="PostgreSQL connection URL (defaults to LAYER_B_DATABASE_URL or DATABASE_URL)")
     parser.add_argument("--live", action="store_true", help="Use configured integrations and require interactive approval")
     args = parser.parse_args()
-    if args.db:
-        if Path(args.db).exists():
-            parser.error("--db must name a new file")
-        print(json.dumps(run(args.db, args.live), indent=2))
-    else:
-        with tempfile.TemporaryDirectory() as d:
-            print(json.dumps(run(Path(d) / "demo.sqlite3", args.live), indent=2))
+    print(json.dumps(run(args.database_url, args.live), indent=2))
 
 if __name__ == "__main__":
     main()

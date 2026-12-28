@@ -1,5 +1,17 @@
 # Updated application verification
 
+## PostgreSQL migration
+
+Migrated the KernelBench event ledger and auth data, plus Layer B entities and
+links, from the local SQLite files into PostgreSQL. Exact row comparisons passed:
+564 events, 5 users, 3 sessions, 1 auth config row, 2 Layer B entities, and 1
+Layer B link. The append-only trigger and event identity sequence were verified.
+The API returned the migrated 51-run overview, and the default Layer B service
+read its migrated agent.
+
+Checks: 58 backend, Layer B and bridge tests passed against PostgreSQL. Python
+compilation passed.
+
 ## Saved goal follow-up
 
 Restarted the frontend, KernelBench API and isolated Layer B service. Added

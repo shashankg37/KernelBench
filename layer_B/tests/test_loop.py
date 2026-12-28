@@ -9,8 +9,8 @@ from layer_B.service import Service
 from layer_B.traces import Redactor, cluster
 
 @pytest.fixture
-def service(tmp_path):
-    s = Service(path=tmp_path / "test.sqlite3", ai=LocalIntelligence(), offline=True)
+def service(layer_b_database_url):
+    s = Service(database_url=layer_b_database_url, ai=LocalIntelligence(), offline=True)
     yield s
     s.store.close()
 

@@ -9,9 +9,9 @@ from kernelbench.ledger import Ledger
 
 
 @pytest.fixture
-def client(tmp_path):
-    settings = replace(Settings.from_env(), auth_enabled=False, generator_api_key="")
-    return TestClient(create_app(settings, Ledger(tmp_path / "operators.sqlite")))
+def client(database_url):
+    settings = replace(Settings.from_env(), database_url=database_url, auth_enabled=False, generator_api_key="")
+    return TestClient(create_app(settings, Ledger(database_url)))
 
 
 def test_manual_and_copilot_accept_multi_input_contract_without_running_source(client):

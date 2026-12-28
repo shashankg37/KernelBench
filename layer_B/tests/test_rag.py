@@ -23,7 +23,7 @@ class Scorer:
 
 
 @pytest.fixture
-def service():
+def service(layer_b_database_url):
     def respond(request):
         body = json.loads(request.content)
         assert "reference" not in body
@@ -33,7 +33,7 @@ def service():
             "response": "Contact private@example.com", "retrieved_contexts": ["private@example.com"],
             "tokens": 12, "cost": 0.01})
     adapter = HttpRagAdapter("https://agent.test/run", transport=httpx.MockTransport(respond))
-    s = Service(":memory:", ai=LocalIntelligence(), offline=True,
+    s = Service(layer_b_database_url, ai=LocalIntelligence(), offline=True,
                 rag_adapter_factory=lambda key: adapter, rag_scorer_factory=Scorer)
     s.register_rag(RagRegistration(agent_id="real-rag", adapter_key="support",
                                   config=RagConfig(system_prompt="Use context", top_k=3)))

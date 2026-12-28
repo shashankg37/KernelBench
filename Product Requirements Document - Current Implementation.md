@@ -12,7 +12,7 @@ The original [Self-Improving Kernel Optimization Workbench PRD](Product%20Requir
 
 ## 2. Product summary
 
-KernelBench is a local-first workbench for defining a PyTorch reference operator, generating Triton candidates, screening candidate source, evaluating candidates on a configured remote GPU, reviewing the evidence, and recording a human decision. The Python backend owns the append-only SQLite event ledger and serves the workbench API. The browser UI reads run and evaluation state from that API. Candidate execution is delegated to one selected GPU backend: a user-hosted Colab worker, an ephemeral Colab CLI job, or a Modal Sandbox.
+KernelBench is a local-first workbench for defining a PyTorch reference operator, generating Triton candidates, screening candidate source, evaluating candidates on a configured remote GPU, reviewing the evidence, and recording a human decision. The Python backend owns the append-only PostgreSQL event ledger and serves the workbench API. The browser UI reads run and evaluation state from that API. Candidate execution is delegated to one selected GPU backend: a user-hosted Colab worker, an ephemeral Colab CLI job, or a Modal Sandbox.
 
 The system does not promote code automatically. A reviewer decision is explicitly recorded in the ledger. An approval is accepted only for a candidate that passed the source gate, passed GPU verification, and measured faster than its PyTorch baseline.
 
@@ -33,7 +33,7 @@ Configures model access, the selected GPU execution backend, database location, 
 ## 4. Current user workflow
 
 1. The user creates a run with a validated `RunSpec` containing the PyTorch reference source and entrypoint, shapes and per-shape seeds, dtype, tolerances, budgets, and optional Playbook rule IDs.
-2. The backend records the run in the SQLite event ledger.
+2. The backend records the run in the PostgreSQL event ledger.
 3. The user generates a round of exactly three distinct Agnes 3.0 Flash candidates, or submits candidate source manually. Generated source is recorded as a model call before it is parsed and validated.
 4. Each candidate passes through the deterministic AST pre-compile gate. A failed gate records rejection reasons. A candidate that passes the gate can be evaluated on the selected GPU backend.
 5. The GPU evaluator invokes the PyTorch reference and candidate on configured test inputs. It checks finite outputs and compares results with `torch.allclose` using the run tolerances. It records maximum absolute and relative errors for each check.
@@ -87,7 +87,7 @@ For each shape the evaluator constructs random, zero, and large-magnitude inputs
 
 ## 8. Data and review behavior
 
-The SQLite ledger stores append-only event records and rebuilds run views from them. Candidate source, gate decisions, model call details, evaluation results, Playbook events and reviewer decisions are retained as structured data. Replay is read-only reconstruction of saved evidence. Approval records are not equivalent to deploying or publishing a kernel; the repository does not currently provide a production kernel registry or deployment step.
+The PostgreSQL ledger stores append-only event records and rebuilds run views from them. Candidate source, gate decisions, model call details, evaluation results, Playbook events and reviewer decisions are retained as structured data. Replay is read-only reconstruction of saved evidence. Approval records are not equivalent to deploying or publishing a kernel; the repository does not currently provide a production kernel registry or deployment step.
 
 Run-level GPU, driver, CUDA, PyTorch and Triton metadata are returned by evaluators and included in result records when an evaluation completes. These values are available in run evidence. Collection and presentation of all reproducibility metadata at run creation and across every failed execution should be treated as a known limitation until explicitly confirmed end to end.
 

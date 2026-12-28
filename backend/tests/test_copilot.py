@@ -33,11 +33,12 @@ def kernel(x):
 
 
 @pytest.fixture
-def setup(tmp_path):
-    settings = Settings(database_path=tmp_path / 'copilot.sqlite', api_host='127.0.0.1', api_port=8765,
-                        colab_worker_url='', colab_worker_token='', execution_timeout_seconds=300,
-                        generator_model='agnes-3.0-flash', planner_model='agnes-3.0-flash', generator_selector='test')
-    ledger = Ledger(settings.database_path)
+def setup(database_url):
+    settings = replace(Settings.from_env(), database_url=database_url, api_host='127.0.0.1', api_port=8765,
+                       colab_worker_url='', colab_worker_token='', execution_timeout_seconds=300,
+                       generator_model='agnes-3.0-flash', planner_model='agnes-3.0-flash', generator_selector='test',
+                       auth_enabled=False)
+    ledger = Ledger(settings.database_url)
     app = create_app(settings, ledger)
     client = TestClient(app)
     client.post('/auth/register', json={'email': 'reviewer@example.com', 'password': 'correct-horse-battery'})

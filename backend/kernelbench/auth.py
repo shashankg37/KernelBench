@@ -1,10 +1,9 @@
 from __future__ import annotations
 
 import secrets
-import sqlite3
+import threading
 import time
 import re
-from pathlib import Path
 
 import jwt
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -12,6 +11,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from pwdlib import PasswordHash
 from starlette.concurrency import run_in_threadpool
+from psycopg import IntegrityError
+from .database import connect as db_connect, initialize_schema
 
 COOKIE = "kernelbench_session"
 LIFETIME = 3600
@@ -29,30 +30,28 @@ class GoogleCredential(BaseModel):
 
 
 def install_auth(app, settings):
-    path = Path(str(settings.database_path) + ".auth")
-    path.parent.mkdir(parents=True, exist_ok=True)
+    initialized = False
+    init_lock = threading.Lock()
+    secret_cache = None
 
     def connect():
-        db = sqlite3.connect(path)
-        db.row_factory = sqlite3.Row
-        return db
+        nonlocal initialized
+        if not initialized:
+            with init_lock:
+                if not initialized:
+                    initialize_schema(settings.database_url)
+                    initialized = True
+        return db_connect(settings.database_url)
 
-    with connect() as db:
-        db.executescript("""
-        CREATE TABLE IF NOT EXISTS users (
-            id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, password TEXT NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS sessions (
-            id TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires INTEGER NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS config (name TEXT PRIMARY KEY, value TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS attempts (address TEXT, timestamp INTEGER);
-        CREATE TABLE IF NOT EXISTS google_users (subject TEXT PRIMARY KEY, user_id TEXT UNIQUE NOT NULL);
-        """)
-        db.execute("INSERT OR IGNORE INTO config VALUES ('secret', ?)", (secrets.token_urlsafe(48),))
-        secret = settings.jwt_secret or db.execute("SELECT value FROM config WHERE name='secret'").fetchone()["value"]
-    if len(secret) < 32:
-        raise ValueError("KERNELBENCH_JWT_SECRET must contain at least 32 characters")
+    def secret():
+        nonlocal secret_cache
+        if secret_cache is None:
+            with connect() as db:
+                db.execute("INSERT INTO config VALUES ('secret', %s) ON CONFLICT (name) DO NOTHING", (secrets.token_urlsafe(48),))
+                secret_cache = settings.jwt_secret or db.execute("SELECT value FROM config WHERE name='secret'").fetchone()["value"]
+            if len(secret_cache) < 32:
+                raise ValueError("KERNELBENCH_JWT_SECRET must contain at least 32 characters")
+        return secret_cache
 
     def session(request):
         token = request.cookies.get(COOKIE)
@@ -60,13 +59,13 @@ def install_auth(app, settings):
         if authorization.startswith("Bearer "):
             token = authorization[7:]
         try:
-            claims = jwt.decode(token or "", secret, algorithms=["HS256"],
+            claims = jwt.decode(token or "", secret(), algorithms=["HS256"],
                                 issuer="kernelbench", audience="kernelbench",
                                 options={"require": ["sub", "jti", "exp", "iat"]})
             with connect() as db:
                 row = db.execute(
                     "SELECT users.id, users.email FROM users JOIN sessions ON users.id=sessions.user_id "
-                    "WHERE sessions.id=? AND sessions.user_id=? AND sessions.expires>?",
+                    "WHERE sessions.id=%s AND sessions.user_id=%s AND sessions.expires>%s",
                     (claims["jti"], claims["sub"], int(time.time())),
                 ).fetchone()
             return (dict(row), claims["jti"]) if row else None
@@ -88,7 +87,7 @@ def install_auth(app, settings):
                            "iss": "kernelbench", "aud": "kernelbench-workflow",
                            "run_id": run_id,
                            **({"generation_id": generation_id} if generation_id else {}),
-                           **({"ranking_only": True} if ranking_only else {})}, secret, algorithm="HS256")
+                           **({"ranking_only": True} if ranking_only else {})}, secret(), algorithm="HS256")
 
     app.state.require_human = require_human
     app.state.issue_workflow_token = issue_workflow_token
@@ -103,12 +102,22 @@ def install_auth(app, settings):
                     or (method == "POST" and path == f"/runs/{target}/generation/{claims['generation_id']}/model-calls"))
         if method == "GET" and path == "/playbook":
             return True
+        if method == "POST" and path == "/playbook/proposals":
+            # The proposal handler checks the body against this token's Dev run.
+            return True
         if target == "*" and method == "POST" and path in {"/runs", "/playbook/proposals", "/playbook/validate"}:
             return True
         match = re.fullmatch(r"/runs/([^/]+)(.*)", path)
-        if not match or (target != "*" and match[1] != target):
+        if not match:
+            return False
+        from .rsi import validation_child
+        if target != "*" and match[1] != target and not validation_child(app.state.resolve_ledger(), target, match[1]):
             return False
         suffix = match[2]
+        if method == "POST" and (target == "*" or match[1] == target) and (
+            suffix == "/playbook/validation" or re.fullmatch(r"/playbook/validation/[^/]+/(complete|failed)", suffix)
+        ):
+            return True
         if method == "GET":
             return suffix in {"", "/replay"}
         return method == "POST" and (suffix in {
@@ -122,7 +131,7 @@ def install_auth(app, settings):
         workflow = None
         if bearer.startswith("Bearer "):
             try:
-                workflow = jwt.decode(bearer[7:], secret, algorithms=["HS256"],
+                workflow = jwt.decode(bearer[7:], secret(), algorithms=["HS256"],
                                       issuer="kernelbench", audience="kernelbench-workflow",
                                       options={"require": ["sub", "jti", "iat", "exp", "run_id"]})
             except jwt.InvalidTokenError:
@@ -159,21 +168,21 @@ def install_auth(app, settings):
         address = request.client.host
         now = int(time.time())
         with connect() as db:
-            db.execute("BEGIN IMMEDIATE")
-            db.execute("DELETE FROM attempts WHERE timestamp<?", (now - 900,))
-            count = db.execute("SELECT COUNT(*) AS total FROM attempts WHERE address=?", (address,)).fetchone()["total"]
+            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s)::bigint)", (address,))
+            db.execute("DELETE FROM attempts WHERE timestamp<%s", (now - 900,))
+            count = db.execute("SELECT COUNT(*) AS total FROM attempts WHERE address=%s", (address,)).fetchone()["total"]
             if count >= 30:
                 raise HTTPException(429, "Too many attempts. Try again in 15 minutes.")
-            db.execute("INSERT INTO attempts VALUES (?, ?)", (address, now))
+            db.execute("INSERT INTO attempts VALUES (%s, %s)", (address, now))
 
     def issue(user, response):
         now = int(time.time())
         sid = secrets.token_urlsafe(32)
         with connect() as db:
-            db.execute("DELETE FROM sessions WHERE expires<=?", (now,))
-            db.execute("INSERT INTO sessions VALUES (?, ?, ?)", (sid, user["id"], now + LIFETIME))
+            db.execute("DELETE FROM sessions WHERE expires<=%s", (now,))
+            db.execute("INSERT INTO sessions VALUES (%s, %s, %s)", (sid, user["id"], now + LIFETIME))
         token = jwt.encode({"sub": user["id"], "jti": sid, "iat": now, "exp": now + LIFETIME,
-                            "iss": "kernelbench", "aud": "kernelbench"}, secret, algorithm="HS256")
+                            "iss": "kernelbench", "aud": "kernelbench"}, secret(), algorithm="HS256")
         response.set_cookie(COOKIE, token, max_age=LIFETIME, httponly=True,
                             secure=settings.auth_cookie_secure, samesite="strict", path="/")
         response.headers["Cache-Control"] = "no-store"
@@ -204,16 +213,17 @@ def install_auth(app, settings):
         if not claims.get("sub") or claims.get("email_verified") is not True or not claims.get("email"):
             raise HTTPException(401, "A verified Google email is required.")
         with connect() as db:
-            db.execute("BEGIN IMMEDIATE")
-            user = db.execute("SELECT users.* FROM users JOIN google_users ON users.id=google_users.user_id WHERE subject=?",
+            db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", ("google:" + claims["sub"],))
+            db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", ("email:" + claims["email"].lower(),))
+            user = db.execute("SELECT users.* FROM users JOIN google_users ON users.id=google_users.user_id WHERE subject=%s",
                               (claims["sub"],)).fetchone()
             if not user:
                 email = claims["email"].lower()
-                if db.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone():
+                if db.execute("SELECT id FROM users WHERE email=%s", (email,)).fetchone():
                     raise HTTPException(409, "This email already has an account. Please sign in with email.")
                 user = {"id": secrets.token_hex(16), "email": email}
-                db.execute("INSERT INTO users VALUES (?, ?, ?)", (user["id"], email, DUMMY_HASH))
-                db.execute("INSERT INTO google_users VALUES (?, ?)", (claims["sub"], user["id"]))
+                db.execute("INSERT INTO users VALUES (%s, %s, %s)", (user["id"], email, DUMMY_HASH))
+                db.execute("INSERT INTO google_users VALUES (%s, %s)", (claims["sub"], user["id"]))
         response.delete_cookie("kernelbench_google_nonce", path="/")
         return issue(user, response)
 
@@ -224,8 +234,8 @@ def install_auth(app, settings):
         encoded = hashes.hash(credentials.password)
         try:
             with connect() as db:
-                db.execute("INSERT INTO users VALUES (?, ?, ?)", (user["id"], user["email"], encoded))
-        except sqlite3.IntegrityError:
+                db.execute("INSERT INTO users VALUES (%s, %s, %s)", (user["id"], user["email"], encoded))
+        except IntegrityError:
             raise HTTPException(409, "Unable to register this email. Try signing in.")
         return issue(user, response)
 
@@ -233,7 +243,7 @@ def install_auth(app, settings):
     def login(credentials: Credentials, response: Response, request: Request):
         throttle(request)
         with connect() as db:
-            user = db.execute("SELECT * FROM users WHERE email=?", (credentials.email.lower(),)).fetchone()
+            user = db.execute("SELECT * FROM users WHERE email=%s", (credentials.email.lower(),)).fetchone()
         valid = hashes.verify(credentials.password, user["password"] if user else DUMMY_HASH)
         if not user or not valid:
             raise HTTPException(401, "Invalid email or password.")
@@ -251,7 +261,7 @@ def install_auth(app, settings):
         current = session(request)
         if current:
             with connect() as db:
-                db.execute("DELETE FROM sessions WHERE id=?", (current[1],))
+                db.execute("DELETE FROM sessions WHERE id=%s", (current[1],))
         response.delete_cookie(COOKIE, path="/", secure=settings.auth_cookie_secure,
                                httponly=True, samesite="strict")
         return {"status": "signed out"}

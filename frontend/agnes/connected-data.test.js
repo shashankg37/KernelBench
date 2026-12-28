@@ -5,7 +5,7 @@ import {
   scopedClusters,
   sourceSearch,
   displayRecord,
-  sortTraces,traceTokens,replayPreferences,workspaceActivity,
+  sortTraces,traceTokens,replayPreferences,workspaceActivity,ragMeasurements,
 } from "./connected-data.js";
 const snapshot = {
   traces: [
@@ -62,12 +62,28 @@ test('activity resolves agent lineage, limits dates, and preserves evaluation ta
   assert.equal(events.find(e=>e.id==='d').clusterId,'c');assert.equal(events.length,4);
   assert.equal(workspaceActivity(data,'a','1',Date.parse('2026-12-27T12:00Z')).length,1);
 });
+test('RAG activity keeps its agent and workflow stage',()=>{
+ const data={baseline_evaluations:[{id:'baseline',agent_id:'rag',status:'completed',created_at:'2026-12-25'}],bottlenecks:[{id:'analysis',agent_id:'rag',status:'completed',created_at:'2026-12-26'}],strategies:[{id:'plan',agent_id:'rag',status:'proposed',created_at:'2026-12-27'}],candidates:[{id:'candidate',agent_id:'rag',status:'verified',created_at:'2026-12-28'}],comparisons:[{id:'comparison',candidate_id:'candidate',eligible:true,created_at:'2026-12-29'}]};
+ const events=workspaceActivity(data,'rag');
+ assert.deepEqual(events.map(event=>event.ragStage),[4,4,3,2,1]);
+ assert(events.every(event=>event.page==='RAG Benchmarks'&&event.agent_id==='rag'));
+ assert.deepEqual(workspaceActivity(data,'other'),[]);
+});
 test("connected search resolves versions, agents and trace records", () => {
   assert.equal(sourceSearch(snapshot, "version-a")[0].page, "Version History");
   assert.equal(sourceSearch(snapshot, "a1")[0].record.agent_id, "a");
   assert.deepEqual(sourceSearch(snapshot, ""), []);
 });
 
+test('RAG measurements use case runs and retain unknown cost coverage',()=>{
+ const runs=[{trace_id:'rag-1',latency:.25,cost:0,tokens:40},{trace_id:'rag-2',latency:.75,cost:null,tokens:null}];
+ const measured=ragMeasurements({agent_runs:runs},[{id:'rag-1'},{id:'rag-2'},{id:'demo'}]);
+ assert.equal(measured.runs,2);
+ assert.equal(measured.averageLatency,.5);
+ assert.equal(measured.knownCost,0);
+ assert.equal(measured.meteredCases,1);
+ assert.equal(measured.byTrace.get('rag-2').cost,null);
+});
 test('unmeasured source fields are not displayed as measured figures',()=>{
  const record={id:'trace',latency:.3,cost:.02,diagnosis:{confidence:.95},steps:[{latency:.1}]};
  const visible=displayRecord(record);

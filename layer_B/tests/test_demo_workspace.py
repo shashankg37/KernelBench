@@ -4,18 +4,18 @@ from layer_B.integrations import LocalIntelligence
 from layer_B.service import Service
 
 
-def test_demo_executions_appear_in_connected_workspace(tmp_path, monkeypatch):
+def test_demo_executions_appear_in_connected_workspace(layer_b_database_url, monkeypatch):
     import layer_B.api as api
     from layer_B.web import app
 
-    service = Service(path=tmp_path / "demo.sqlite3", ai=LocalIntelligence(), offline=True)
+    service = Service(database_url=layer_b_database_url, ai=LocalIntelligence(), offline=True)
     monkeypatch.setattr(api, "get_service", lambda: service)
     try:
         with TestClient(app) as client:
             assert client.get("/agnes/").status_code == 200
             assert client.get("/layer-b/workspace").json()["agents"] == []
             response = client.post("/layer-b/demo/observe")
-            assert response.status_code == 200
+            assert response.status_code == 200, response.text
             workspace = client.get("/layer-b/workspace").json()
             assert len(workspace["agents"]) == 4
             assert len(workspace["traces"]) == 12

@@ -2,14 +2,13 @@ from __future__ import annotations
 
 import json
 import math
-import sqlite3
 import statistics
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 from .gate import check_candidate
+from .database import connect, initialize_schema
 from .models import (
     ApprovalRequest,
     CandidateSubmission,
@@ -22,6 +21,8 @@ from .models import (
     RunSpec,
 )
 
+MANAGED_EVENTS = {"copilot.confirmed", "rsi.validation_run"}
+
 
 class RunNotFoundError(LookupError):
     pass
@@ -30,49 +31,16 @@ class RunNotFoundError(LookupError):
 class Ledger:
     """Append-only event ledger. All read models are derived from its event stream."""
 
-    def __init__(self, path: Path):
-        self.path = path
-        path.parent.mkdir(parents=True, exist_ok=True)
-        self._initialize()
+    def __init__(self, database_url: str):
+        self.database_url = database_url
+        initialize_schema(database_url)
 
-    def _connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self.path, timeout=30)
-        connection.row_factory = sqlite3.Row
-        connection.execute("PRAGMA journal_mode=WAL")
-        connection.execute("PRAGMA foreign_keys=ON")
-        return connection
+    def _connect(self):
+        return connect(self.database_url)
 
-    def _initialize(self) -> None:
-        with self._connect() as db:
-            db.executescript(
-                """
-                CREATE TABLE IF NOT EXISTS events (
-                    event_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    run_id TEXT NOT NULL,
-                    event_type TEXT NOT NULL,
-                    created_at TEXT NOT NULL,
-                    payload_json TEXT NOT NULL
-                );
-                CREATE INDEX IF NOT EXISTS events_by_run ON events(run_id, event_id);
-                CREATE TRIGGER IF NOT EXISTS events_no_update
-                    BEFORE UPDATE ON events BEGIN SELECT RAISE(ABORT, 'ledger is append-only'); END;
-                CREATE TRIGGER IF NOT EXISTS events_no_delete
-                    BEFORE DELETE ON events BEGIN SELECT RAISE(ABORT, 'ledger is append-only'); END;
-                CREATE TABLE IF NOT EXISTS playbook_events (
-                    event_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    rule_id TEXT NOT NULL,
-                    version INTEGER NOT NULL,
-                    event_type TEXT NOT NULL,
-                    created_at TEXT NOT NULL,
-                    payload_json TEXT NOT NULL
-                );
-                CREATE INDEX IF NOT EXISTS playbook_by_rule ON playbook_events(rule_id, event_id);
-                CREATE TRIGGER IF NOT EXISTS playbook_no_update
-                    BEFORE UPDATE ON playbook_events BEGIN SELECT RAISE(ABORT, 'playbook ledger is append-only'); END;
-                CREATE TRIGGER IF NOT EXISTS playbook_no_delete
-                    BEFORE DELETE ON playbook_events BEGIN SELECT RAISE(ABORT, 'playbook ledger is append-only'); END;
-                """
-            )
+    @staticmethod
+    def _lock_run(db, run_id: str) -> None:
+        db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", ("run:" + run_id,))
 
     def append(self, run_id: str, event_type: str, payload: dict[str, Any]) -> dict[str, Any]:
         with self._connect() as db:
@@ -80,11 +48,11 @@ class Ledger:
 
     def _append_in_transaction(self, db, run_id, event_type, payload):
         created_at = datetime.now(timezone.utc).isoformat()
-        cursor = db.execute(
-            "INSERT INTO events(run_id, event_type, created_at, payload_json) VALUES (?, ?, ?, ?)",
+        row = db.execute(
+            "INSERT INTO events(run_id, event_type, created_at, payload_json) VALUES (%s, %s, %s, %s) RETURNING event_id",
             (run_id, event_type, created_at, json.dumps(payload, separators=(",", ":"))),
-        )
-        event_id = cursor.lastrowid
+        ).fetchone()
+        event_id = row["event_id"]
         return {
             "event_id": event_id,
             "run_id": run_id,
@@ -103,11 +71,11 @@ class Ledger:
         candidate_id = f"{run_id}-candidate-{uuid4().hex[:8]}"
         gate = check_candidate(submission.code)
         with self._connect() as db:
-            db.execute("BEGIN IMMEDIATE")
+            self._lock_run(db, run_id)
             events = self._transaction_events(db, run_id)
             if self._active_generation(events):
                 raise ValueError("Harness generation is in progress; refresh the run before submitting candidates")
-            if any(e["event_type"] == "copilot.confirmed" for e in events):
+            if any(e["event_type"] in MANAGED_EVENTS for e in events):
                 self._require_active_harness(events)
                 spec = events[0]["data"]["spec"]
                 if submission.round_index >= spec["iteration_budget"]:
@@ -129,9 +97,9 @@ class Ledger:
     def begin_generation(self, run_id: str, round_index: int) -> str:
         self.require_run(run_id)
         with self._connect() as db:
-            db.execute("BEGIN IMMEDIATE")
+            self._lock_run(db, run_id)
             events = self._transaction_events(db, run_id)
-            if any(e["event_type"] == "copilot.confirmed" for e in events):
+            if any(e["event_type"] in MANAGED_EVENTS for e in events):
                 raise ValueError("Copilot runs execute only through their run-scoped Harness workflow.")
             if self._active_generation(events):
                 raise ValueError("Harness generation is already in progress for this run")
@@ -147,7 +115,7 @@ class Ledger:
 
     def record_generation_call(self, run_id: str, generation_id: str, call: ModelCall):
         with self._connect() as db:
-            db.execute("BEGIN IMMEDIATE")
+            self._lock_run(db, run_id)
             active = self._active_generation(self._transaction_events(db, run_id))
             if not active or active["generation_id"] != generation_id:
                 raise ValueError("This Harness generation is no longer active")
@@ -159,7 +127,7 @@ class Ledger:
     def complete_generation(self, run_id: str, generation_id: str):
         from .generation import GenerationError, parse_candidates
         with self._connect() as db:
-            db.execute("BEGIN IMMEDIATE")
+            self._lock_run(db, run_id)
             events = self._transaction_events(db, run_id)
             active = self._active_generation(events)
             if not active or active["generation_id"] != generation_id:
@@ -180,14 +148,14 @@ class Ledger:
 
     def fail_generation(self, run_id: str, generation_id: str, reason: str):
         with self._connect() as db:
-            db.execute("BEGIN IMMEDIATE")
+            self._lock_run(db, run_id)
             active = self._active_generation(self._transaction_events(db, run_id))
             if active and active["generation_id"] == generation_id:
                 self._append_in_transaction(db, run_id, "generation.failed", {**active, "reason": reason})
 
     @staticmethod
     def _transaction_events(db, run_id):
-        rows = db.execute("SELECT * FROM events WHERE run_id = ? ORDER BY event_id", (run_id,)).fetchall()
+        rows = db.execute("SELECT * FROM events WHERE run_id = %s ORDER BY event_id", (run_id,)).fetchall()
         return [{"event_type": row["event_type"], "data": json.loads(row["payload_json"])} for row in rows]
 
     @staticmethod
@@ -200,17 +168,17 @@ class Ledger:
     def claim_harness_run(self, run_id: str, session_id: str):
         self.require_run(run_id)
         with self._connect() as db:
-            db.execute("BEGIN IMMEDIATE")
+            self._lock_run(db, run_id)
             events = self._transaction_events(db, run_id)
-            if not any(e["event_type"] == "copilot.confirmed" for e in events):
-                raise ValueError("Only confirmed copilot runs can be claimed")
+            if not any(e["event_type"] in MANAGED_EVENTS for e in events):
+                raise ValueError("Only confirmed workflow runs can be claimed")
             if any(e["event_type"] in {"harness.claimed", "run.finished", "run.failed", "copilot.completed"} for e in events):
                 raise ValueError("Run already claimed or stopped; inspect its ledger instead of replaying it")
             return self._append_in_transaction(db, run_id, "harness.claimed", {"session_id": session_id, "workflow": "kernelbench.optimization"})
 
     def reserve_copilot_evaluation(self, run_id: str, candidate_id: str) -> int:
         with self._connect() as db:
-            db.execute("BEGIN IMMEDIATE")
+            self._lock_run(db, run_id)
             events = self._transaction_events(db, run_id)
             self._require_active_harness(events)
             spec = events[0]["data"]["spec"]
@@ -382,16 +350,24 @@ class Ledger:
         return {"created": rule_records, "playbook": self.get_playbook()}
 
     def _append_playbook(self, rule_id: str, version: int, event_type: str, payload: dict[str, Any]) -> dict[str, Any]:
-        created_at = datetime.now(timezone.utc).isoformat()
         with self._connect() as db:
-            cursor = db.execute(
-                "INSERT INTO playbook_events(rule_id, version, event_type, created_at, payload_json) VALUES (?, ?, ?, ?, ?)",
-                (rule_id, version, event_type, created_at, json.dumps(payload, separators=(",", ":"))),
-            )
-            event_id = cursor.lastrowid
+            return self._append_playbook_in_transaction(db, rule_id, version, event_type, payload)
+
+    @staticmethod
+    def _append_playbook_in_transaction(db, rule_id, version, event_type, payload):
+        created_at = datetime.now(timezone.utc).isoformat()
+        row = db.execute(
+            "INSERT INTO playbook_events(rule_id, version, event_type, created_at, payload_json) VALUES (%s, %s, %s, %s, %s) RETURNING event_id",
+            (rule_id, version, event_type, created_at, json.dumps(payload, separators=(",", ":"))),
+        ).fetchone()
+        event_id = row["event_id"]
         return {"event_id": event_id, "rule_id": rule_id, "version": version, "event_type": event_type, "created_at": created_at, "data": payload}
 
-    def validate_playbook_rule(self, validation: PlaybookValidation) -> dict[str, Any]:
+    def validate_playbook_rule(self, validation: PlaybookValidation, *, _db=None) -> dict[str, Any]:
+        if _db is None:
+            with self._connect() as db:
+                return self.validate_playbook_rule(validation, _db=db)
+        _db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", ("rule:" + validation.rule_id,))
         playbook = self.get_playbook()
         rule = next((item for item in playbook["rules"] if item["rule_id"] == validation.rule_id), None)
         if rule is None or rule["status"] != "candidate":
@@ -411,8 +387,17 @@ class Ledger:
                 raise ValueError("Playbook validation requires held-out runs only")
             if control_spec["operator_id"] != enabled_spec["operator_id"]:
                 raise ValueError("Paired runs must use the same held-out operator")
-            if control_spec["playbook_rule_ids"] or validation.rule_id not in enabled_spec["playbook_rule_ids"]:
-                raise ValueError("Control runs must have no rules; enabled runs must include the rule under test")
+            if control_spec["playbook_rule_ids"] or enabled_spec["playbook_rule_ids"] != [validation.rule_id]:
+                raise ValueError("Control runs must have no rules; enabled runs must contain only the rule under test")
+            for run in (control, enabled):
+                if not any(e["event_type"] == "run.finished" for e in run["events"]) or any(
+                    e["event_type"] == "run.failed" for e in run["events"]
+                ):
+                    raise ValueError("Validation requires completed runs without infrastructure failures")
+                if any(e["event_type"] == "candidate.evaluated" and e["data"].get("status") in {
+                    "not_configured", "execution_error"
+                } for e in run["events"]):
+                    raise ValueError("Infrastructure failures cannot be used as validation evidence")
             comparable_fields = (
                 "reference_code",
                 "reference_entrypoint",
@@ -436,6 +421,8 @@ class Ledger:
             seen_operators.add(operator_id)
             control_speedup, control_iterations, control_shapes = self._run_metrics(control)
             enabled_speedup, enabled_iterations, enabled_shapes = self._run_metrics(enabled)
+            if control_speedup <= 0:
+                raise ValueError("Validation requires a verified, timed control candidate for each operator")
             comparisons.append(
                 {
                     "operator_id": operator_id,
@@ -475,13 +462,9 @@ class Ledger:
             "reason": "improved without held-out regressions" if improved else "no consistent held-out gain or an iteration regression",
         }
         version = rule["version"]
-        self._append_playbook(validation.rule_id, version, "rule.validation", result)
-        self._append_playbook(
-            validation.rule_id,
-            version,
-            "rule.status",
-            {"status": "active" if improved else "reverted"},
-        )
+        self._append_playbook_in_transaction(_db, validation.rule_id, version, "rule.validation", result)
+        self._append_playbook_in_transaction(_db, validation.rule_id, version, "rule.status",
+                                             {"status": "active" if improved else "reverted"})
         return {"rule_id": validation.rule_id, **result}
 
     @staticmethod
@@ -490,15 +473,26 @@ class Ledger:
         best: tuple[float, int, dict[str, float]] | None = None
         for index, candidate in enumerate(run["candidates"], start=1):
             evaluations = candidate.get("evaluations", [])
-            if not evaluations or evaluations[-1].get("status") != "passed":
+            if not candidate.get("gate", {}).get("passed") or not evaluations or evaluations[-1].get("status") != "passed":
                 continue
+            results = evaluations[-1].get("results", [])
+            cases = run["spec"]["shapes"]
+            if len(results) != len(cases) or any(
+                result.get("shape") != case["shape"] or result.get("seed", 0) != case.get("seed", 0)
+                or result.get("passed") is not True
+                or type(result.get("speedup")) not in {int, float}
+                or not math.isfinite(result["speedup"]) or result["speedup"] <= 0
+                for result, case in zip(results, cases)
+            ):
+                raise ValueError("Passed validation evidence must cover every shape and seed with finite positive timings")
             speedups = [
                 result.get("speedup")
                 for result in evaluations[-1].get("results", [])
                 if isinstance(result.get("speedup"), (int, float))
             ]
             if speedups:
-                first_correct = first_correct or int(candidate.get("round_index", index - 1)) + 1
+                correct_round = int(candidate.get("round_index", index - 1)) + 1
+                first_correct = correct_round if first_correct is None else min(first_correct, correct_round)
                 by_shape = {
                     json.dumps(result.get("shape", []), separators=(",", ":")) + f"@{result.get('seed', 0)}": float(result["speedup"])
                     for result in evaluations[-1].get("results", [])
@@ -560,7 +554,7 @@ class Ledger:
                 rows = db.execute("SELECT * FROM events ORDER BY event_id").fetchall()
             else:
                 rows = db.execute(
-                    "SELECT * FROM events WHERE run_id = ? ORDER BY event_id", (run_id,)
+                    "SELECT * FROM events WHERE run_id = %s ORDER BY event_id", (run_id,)
                 ).fetchall()
         return [
             {
@@ -648,6 +642,6 @@ class Ledger:
         run = self.get_run(run_id)
         return {key: value for key, value in run.items() if key != "events"} | {
             "replay": True,
-            "source": "sqlite-ledger",
+            "source": "postgresql-ledger",
             "events": self.events(run_id),
         }

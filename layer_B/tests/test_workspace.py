@@ -17,8 +17,8 @@ def test_standalone_workspace_serves_shared_assets_without_exposing_repository()
         assert response.status_code == 307
         assert response.headers['location']=='http://127.0.0.1:4174/workbench/'
 
-def test_workspace_snapshot_preserves_config_and_lineage_without_provider_sync(monkeypatch):
-    service = Service(":memory:", ai=LocalIntelligence(), offline=True)
+def test_workspace_snapshot_preserves_config_and_lineage_without_provider_sync(layer_b_database_url, monkeypatch):
+    service = Service(layer_b_database_url, ai=LocalIntelligence(), offline=True)
     service.register("support", Config())
     import layer_B.api as routes
     monkeypatch.setattr(routes, "get_service", lambda: service)
@@ -36,10 +36,10 @@ def test_workspace_snapshot_preserves_config_and_lineage_without_provider_sync(m
     finally:
         service.store.close()
 
-def test_snapshot_redaction_keeps_generated_ids_and_dates_but_removes_payload_secrets(monkeypatch):
+def test_snapshot_redaction_keeps_generated_ids_and_dates_but_removes_payload_secrets(layer_b_database_url, monkeypatch):
     from layer_B.models import Trace, Step
     import layer_B.api as routes
-    service = Service(":memory:", ai=LocalIntelligence(), offline=True)
+    service = Service(layer_b_database_url, ai=LocalIntelligence(), offline=True)
     service.register("support", Config())
     identifier = "12345678-1234-1234-1234-123456789012"
     service.ingest(Trace(trace_id=identifier, execution_status="success", steps=[
@@ -56,7 +56,7 @@ def test_snapshot_redaction_keeps_generated_ids_and_dates_but_removes_payload_se
     finally:
         service.store.close()
 
-def test_connected_api_journey_and_partial_writeback_retry(monkeypatch):
+def test_connected_api_journey_and_partial_writeback_retry(layer_b_database_url, monkeypatch):
     from layer_B.agent import SupportAgent, inject_fault, make_trace
     from layer_B.demo import REQUESTS
     import layer_B.api as routes
@@ -72,7 +72,7 @@ def test_connected_api_journey_and_partial_writeback_retry(monkeypatch):
             if self.scores == 1:
                 raise RuntimeError("simulated score write outage")
 
-    service = Service(":memory:", ai=LocalIntelligence(), offline=True)
+    service = Service(layer_b_database_url, ai=LocalIntelligence(), offline=True)
     cfg = inject_fault("vague_description")
     service.register("support", cfg)
     text, kind = REQUESTS["vague_description"]

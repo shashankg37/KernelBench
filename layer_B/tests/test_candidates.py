@@ -8,7 +8,7 @@ from layer_B.patch_agent import CandidateRequest
 
 
 @pytest.mark.parametrize("regress", [False, True])
-def test_candidate_comparison_controls_approval(tmp_path, regress):
+def test_candidate_comparison_controls_approval(layer_b_database_url, regress):
     class Adapter:
         def run(self, *, question, config, config_version_id, trace_id):
             changed = config.system_prompt != "Original"
@@ -17,7 +17,7 @@ def test_candidate_comparison_controls_approval(tmp_path, regress):
     class Scorer:
         def prepare(self, metrics): pass
         def score(self, sample, metrics): return {m: 1 if sample["response"] == "good" else .2 for m in metrics}
-    service = Service(tmp_path / "candidates.sqlite3", ai=LocalIntelligence(), offline=True,
+    service = Service(layer_b_database_url, ai=LocalIntelligence(), offline=True,
                       rag_adapter_factory=lambda _: Adapter(), rag_scorer_factory=Scorer)
     try:
         registration = service.register_rag(RagRegistration(agent_id="rag", adapter_key="key", config=RagConfig(system_prompt="Original")))
@@ -43,7 +43,7 @@ def test_candidate_comparison_controls_approval(tmp_path, regress):
         service.store.close()
 
 @pytest.mark.parametrize("mode", ["operational", "stale", "retry", "missing_scores", "external"])
-def test_candidate_operational_and_failure_gates(tmp_path, mode):
+def test_candidate_operational_and_failure_gates(layer_b_database_url, mode):
     runtimes = set()
     class Adapter:
         def apply_strategy(self, *, strategy, base_version, candidate_version, config):
@@ -59,7 +59,7 @@ def test_candidate_operational_and_failure_gates(tmp_path, mode):
             if self.broken and mode == "retry": raise ValueError("unavailable")
         def score(self, sample, metrics): return {m: None if self.broken else 1 for m in metrics}
     scorer = Scorer()
-    service = Service(tmp_path / "ops.sqlite3", ai=LocalIntelligence(), offline=True,
+    service = Service(layer_b_database_url, ai=LocalIntelligence(), offline=True,
                       rag_adapter_factory=lambda _: Adapter(), rag_scorer_factory=lambda: scorer)
     try:
         registration = service.register_rag(RagRegistration(agent_id="rag", adapter_key="key", config=RagConfig(system_prompt="Original")))

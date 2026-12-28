@@ -645,6 +645,48 @@ async function rankManualRun(ctx: LoopContext, runId: string, signal: AbortSigna
   return { run_id: runId, status: 'ranked' }
 }
 
+type ValidationCampaign = {
+  rule_id: string
+  status: 'pending' | 'completed' | 'failed'
+  pairs: Array<{ control_run_id: string; playbook_run_id: string }>
+  promoted?: boolean
+  reason?: string
+}
+
+export async function runPlaybookValidation(ctx: LoopContext, state: WorkflowState,
+  runId: string, ruleId: string, signal: AbortSignal): Promise<ValidationCampaign | Record<string, unknown>> {
+  const base = `/runs/${encodeURIComponent(runId)}/playbook/validation`
+  let started = false
+  try {
+    const campaign = await backend<ValidationCampaign>(base, 'POST', { rule_id: ruleId }, signal)
+    started = true
+    if (campaign.status !== 'pending') return campaign
+    // Sequential arms have identical saved configurations and independent GPU caps.
+    // Held-out runs never extract rules, so validation cannot recursively train on itself.
+    for (const pair of campaign.pairs) {
+      for (const childId of [pair.control_run_id, pair.playbook_run_id]) {
+        signal.throwIfAborted()
+        const child = await backend<{ events: Array<{ event_type: string }> }>(
+          `/runs/${encodeURIComponent(childId)}`, 'GET', undefined, signal)
+        if (child.events.some(e => e.event_type === 'run.failed')) throw new Error('A held-out run failed')
+        if (child.events.some(e => e.event_type === 'run.finished')) continue
+        if (child.events.some(e => e.event_type === 'harness.claimed')) {
+          throw new Error('A held-out run was already claimed without finishing; inspect its ledger')
+        }
+        await optimizeStage.run(ctx, { ...state, input: JSON.stringify({ kernelbench_confirmed_run_id: childId }) }, signal)
+      }
+    }
+    return await backend<ValidationCampaign>(`${base}/${encodeURIComponent(ruleId)}/complete`, 'POST', undefined, signal)
+  } catch (error) {
+    signal.throwIfAborted()
+    const reason = (error instanceof Error ? error.message : 'Held-out validation failed').slice(0, 500)
+    if (started) {
+      return await backend<ValidationCampaign>(`${base}/${encodeURIComponent(ruleId)}/failed`, 'POST', { reason }, signal)
+    }
+    return { rule_id: ruleId, status: 'failed', reason }
+  }
+}
+
 export const optimizeStage: WorkflowStage = {
   name: 'plan-generate-verify-benchmark',
   async run(ctx: LoopContext, state: WorkflowState, signal: AbortSignal): Promise<WorkflowData> {
@@ -666,6 +708,19 @@ export const optimizeStage: WorkflowStage = {
     }
     const manualGeneration = generationInput(state.input)
     if (manualGeneration) return generateManualRound(ctx, manualGeneration, generatorSelector, signal)
+    let validationInput: unknown
+    try { validationInput = JSON.parse(state.input) } catch { /* Ordinary planner input may be plain text. */ }
+    if (validationInput && typeof validationInput === 'object' && 'kernelbench_playbook_validation' in validationInput) {
+      const value = (validationInput as Record<string, unknown>).kernelbench_playbook_validation
+      if (Object.keys(validationInput).length !== 1 || !value || typeof value !== 'object'
+          || Object.keys(value).sort().join(',') !== 'rule_id,run_id') throw new Error('Invalid Playbook validation input')
+      const { run_id, rule_id } = value as Record<string, unknown>
+      if (typeof run_id !== 'string' || !/^run-[A-Za-z0-9_-]{1,128}$/.test(run_id)
+          || typeof rule_id !== 'string' || !/^pb-[A-Za-z0-9_-]{1,128}$/.test(rule_id)) {
+        throw new Error('Invalid Playbook validation run or rule ID')
+      }
+      return await runPlaybookValidation(ctx, state, run_id, rule_id, signal) as unknown as WorkflowData
+    }
     const playbook = await backend<{ rules: Array<Record<string, unknown>> }>(
       '/playbook?include_inactive=true',
       'GET',
@@ -948,6 +1003,7 @@ export const optimizeStage: WorkflowStage = {
       best_candidate_id: best?.candidate_id ?? null,
     }, signal)
     let proposedRules: unknown[] = []
+    const playbookValidations: Array<ValidationCampaign | Record<string, unknown>> = []
     let playbookExtractionError: string | undefined
     if (planned.run_spec.split === 'dev') {
       try {
@@ -975,13 +1031,17 @@ export const optimizeStage: WorkflowStage = {
       const extracted = parseJsonObject<{ rules: Array<{ pattern: string; applies_when: string }> }>(extractionText, 'Agnes 3.0 Flash Playbook extractor')
       if (!Array.isArray(extracted.rules)) throw new Error('Playbook extraction response must contain a rules array')
       if (extracted.rules.length) {
-        const proposal = await backend<{ created: Array<Record<string, unknown>> }>(
+        const proposal = await backend<{ created: Array<Record<string, unknown>>; validation_rule_limit?: number }>(
           '/playbook/proposals',
           'POST',
           { evidence_run_ids: [runId], rules: extracted.rules },
           signal,
         )
         proposedRules = proposal.created
+        const limit = Math.max(0, Math.min(10, proposal.validation_rule_limit ?? 1))
+        for (const rule of proposal.created.slice(0, limit)) {
+          playbookValidations.push(await runPlaybookValidation(ctx, state, runId, String(rule.rule_id), signal))
+        }
       }
       } catch (error) {
         if (signal.aborted) throw error
@@ -997,6 +1057,7 @@ export const optimizeStage: WorkflowStage = {
       gpu_seconds: gpuSeconds,
       candidates: allCandidates,
       proposed_playbook_rules: proposedRules,
+      playbook_validations: playbookValidations,
       ...(playbookExtractionError ? { playbook_extraction_error: playbookExtractionError } : {}),
       next_step: best ? 'Review the ledger evidence, then record approve, revise, or reject.' : 'Inspect the failure evidence or revise the operator and run configuration.',
     } as unknown as WorkflowData

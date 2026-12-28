@@ -3,7 +3,7 @@
 ## AGNES observability prototype
 
 Run `npm ci` and `npm run build:agnes`, then `python server.py --port 4174`.
-Open `http://127.0.0.1:4174/agnes/` for the nine-screen agent observability
+Open `http://127.0.0.1:4174/agnes/` for the ten-screen agent observability
 prototype. The existing KernelBench workbench remains at `/workbench/`.
 
 The interface reads persisted Layer B records. Follow Failure Analysis → Generate
@@ -13,7 +13,7 @@ decisions, and Playbook entries are stored by the service and survive a reload.
 Unmeasured timing, unmetered cost, and unavailable model judge scores are labeled
 as unavailable. Run `npm run test:agnes` for the frontend model checks.
 
-All nine Layer B screens share the KernelBench layout with warm dark surfaces
+All ten Layer B screens share the KernelBench layout with warm dark surfaces
 and gold accents from the supplied UI reference. Charts use persisted records:
 daily execution volume (UTC, latest 14-day window), failure concentration,
 agent outcomes and executed tool calls, proposal/version status, and replay seed
@@ -32,11 +32,16 @@ current baseline.
 For connected data, run the same-origin Layer B launcher:
 
 ```powershell
-.\layer_B\.venv\Scripts\python.exe -m uvicorn layer_B.web:app --host 127.0.0.1 --port 4175
+.\layer_B\.venv\Scripts\python.exe -m uvicorn layer_B.web:app --env-file .env --host 127.0.0.1 --port 4175
 ```
 
 Open `http://127.0.0.1:4175/agnes/`, or `/agnes/` on port 4174 through its
-same-origin proxy. The workspace supports diagnosis, immutable draft edits, replay, human review, version
+same-origin proxy. The **RAG Benchmarks** page follows one selected agent through
+baseline benchmark → stored traces → bottleneck analysis → strategy plan → isolated
+candidate evaluation → human review. Register an operator-configured adapter and
+create a dataset in its setup section, or open an existing baseline. The candidate
+keeps the same agent and dataset while using a separate configuration version;
+approval activates that version only after the comparison gates pass. The workspace also supports diagnosis, immutable draft edits, replay, human review, version
 comparison, and Langfuse write-back retries. No sample records are inserted into
 the connected service automatically. Register/ingest through its API or synchronize
 configured Langfuse traces. `LocalIntelligence` means deterministic local diagnosis;
@@ -92,14 +97,6 @@ classes, and nested outputs. See [the operator contract and examples](backend/OP
 
 ## CLI
 
-### Frontend model generation
-
-`POST /runs/{id}/generate` accepts `{"round_index":0}` and runs Agnes 3.0 Flash through the installed Agnes Harness loop in generation-only mode. Configure the Harness account and `AGNES_GENERATOR_SELECTOR`; manual generation uses Harness credentials. `/ready` reports `checks.harness_generation.configured` without exposing credentials.
-
-Generation records each model response before validation and stores exactly three distinct candidates with their pre-compile gate results. Invalid batches trigger bounded corrective retries. A reservation prevents concurrent generation or submissions from duplicating a round. Failures preserve recorded evidence and release the reservation for an explicit retry. Generation does not execute GPU work or approve candidates.
-
-The browser uses these actions in sequence: create a run with PyTorch input, generate candidates, inspect their code and gates, evaluate a passing candidate on the GPU runner, then record the human reviewer's decision. Confirmed copilot plans use the separate multi-round Harness workflow described in [the backend copilot API](backend/COPILOT.md).
-
 ```bash
 kernelbench ready
 kernelbench run create --spec examples/run-spec.json
@@ -115,9 +112,15 @@ kernelbench playbook validate --file heldout-pairs.json
 
 Candidate files must define a callable `kernel(x)` that accepts and returns a CUDA tensor. The reference file in the run specification defines `reference(x)`. Both run on the T4 inside the Colab worker. The ngrok URL and shared token authenticate access, but the Colab worker is not a hardened sandbox: only evaluate candidates from trusted workflows. The evaluator checks random, zero, and large-magnitude inputs for each configured shape; benchmarks only candidates that pass all checks.
 
-The local API binds to loopback by default. It exposes `GET /health`, `GET /ready`, `POST /runs`, `GET /runs/{id}`, `GET /runs/{id}/replay`, candidate submission/evaluation, planner-output recording, run completion, and `POST /runs/{id}/approval`. SQLite events are append-only; approval is refused unless the pre-compile gate passed, the latest candidate evaluation passed, and the median per-shape speedup exceeds 1.0x. Modal's Sandboxes provide an isolation boundary for generated code; continue to keep credentials in the trusted orchestrator and do not mount secrets or network access into the candidate sandbox.
+The local API binds to loopback by default. It exposes `GET /health`, `GET /ready`, `POST /runs`, `GET /runs/{id}`, `GET /runs/{id}/replay`, candidate submission/evaluation, planner-output recording, run completion, and `POST /runs/{id}/approval`. PostgreSQL events are append-only; approval is refused unless the pre-compile gate passed, the latest candidate evaluation passed, and the median per-shape speedup exceeds 1.0x. Modal's Sandboxes provide an isolation boundary for generated code; continue to keep credentials in the trusted orchestrator and do not mount secrets or network access into the candidate sandbox.
 
-After Dev runs, Agnes 3.0 Flash can propose Playbook rules with Dev evidence links. The backend rejects held-out evidence at proposal time. A candidate rule is injected into a run only when selected in `playbook_rule_ids`; validation requires paired, configuration-matched runs on at least two distinct held-out operators. The backend activates the rule only when aggregate speedup improves without per-shape or iteration regressions. Rule proposals and validation decisions are append-only.
+After a full Dev optimization, Agnes 3.0 Flash extracts Playbook proposals with Dev evidence links. The Harness automatically validates up to `KERNELBENCH_RSI_MAX_RULES_PER_RUN` proposals (default 1): the backend creates paired control/rule runs from a trusted held-out suite, Harness executes each pair through its normal generation/refinement/GPU loop, and the backend promotes or reverts the rule from the recorded measurements. Control runs have no rules; enabled runs have only the rule under test. Promotion requires a measured control for every operator, a speedup gain on at least one operator, and no operator, shape, or iterations-to-first-correct regressions. Incomplete measurements and infrastructure failures cannot promote rules. Kernel approval remains a separate human decision.
+
+The bundled `backend/kernelbench/heldout-suite.json` has two held-out operators, each with two tail shapes and a 60-second GPU cap per arm: validating one rule reserves at most 240 additional GPU seconds beyond the Dev run. Set `KERNELBENCH_RSI_HELDOUT_SUITE` on the backend to a JSON array of 2–20 trusted `RunSpec` objects for your workload. Entries must use `split: "held_out"`, distinct operator IDs, and empty `playbook_rule_ids`; the backend pins each pair's configuration and model routes. Operators already recorded as Dev evidence cannot be used by the automatic suite. Set the rule limit to 0 to disable automatic validation, or increase it up to 10 and adjust `KERNELBENCH_HARNESS_TIMEOUT` for the extra work. The bundled suite is a functional default; promotion establishes results on that suite, not generalization to all kernels.
+
+Run-scoped Harness credentials may propose rules using only their own finished Dev run. They can execute only their own server-created validation children and finalize those campaigns; they cannot create arbitrary runs or submit unrelated validation evidence. Generation-only and ranking-only credentials retain their narrower permissions. Campaign pairs and terminal decisions are idempotent and recorded in the append-only ledger. Model/GPU failures leave rules unpromoted and record a failed campaign; configuration problems record `rsi.validation_blocked`.
+
+Harness also accepts `{"kernelbench_playbook_validation":{"run_id":"run-...","rule_id":"pb-..."}}` to validate an existing proposal or continue a pending campaign. Completed children are reused. Already-claimed unfinished children require ledger inspection instead of silently repeating GPU work. Terminal campaigns return their saved result. Active rules become available to subsequent planning and are applied only through the saved `playbook_rule_ids`. Manual single-round generation does not start RSI validation.
 
 ## Current boundary
 
@@ -153,25 +156,40 @@ Harness consumes the saved run specification, selected Playbook rules, and prior
 
 Refresh the installed optimization plugin when updating this source: Harness loads the plugin registered in its profile, not an arbitrary workspace copy. On Linux/WSL, `python scripts/check-manual-harness.py --env-file .env` checks real manual generation in a temporary database, workspace, and Harness profile without configuring GPU execution. This optional smoke test uses `AGNES_API_KEY` solely to configure the temporary Harness account; the application itself uses Harness's credential store.
 
-Checks: `python -m pytest backend/tests -q` and `python -m unittest discover -s tests -q`. Set `KERNELBENCH_SOURCE` to this checkout's absolute path to include the real backend bridge contract check. These automated checks do not call model APIs or start GPU jobs.
+Checks: set `KERNELBENCH_TEST_DATABASE_URL` and `LAYER_B_TEST_DATABASE_URL` to disposable PostgreSQL databases, then run `python -m pytest backend/tests layer_B/tests tests/test_bridge.py -q`. Set `KERNELBENCH_SOURCE` to this checkout's absolute path to include the real backend bridge contract check. Tests create isolated schemas in those databases. These automated checks do not call model APIs or start GPU jobs.
 
 The full frontend flow was also verified live with Agnes 3.0 Flash and a Tesla T4: an unmodified model-generated affine ReLU candidate passed nine correctness checks and achieved 1.950×, 1.770×, and 2.891× speedups across three shapes. Test approval, replay, and persistence after reload were verified. See [the results and evidence](artifacts/model-flow-results.md).
 
 The platform-style dashboard is at `/workbench/dashboard.html`. It shows recent runs saved in this browser and refreshed from the backend. Open a run to see its source, candidate evidence, and event stream in `/workbench/studio.html?run=<id>`. The existing `/workbench/` run console handles creation, generation, evaluation, and approval. Use `python server.py --port 4174` with the backend running for connected data.
 ## Authentication
 
+The backend stores the event ledger and authentication state in PostgreSQL. Set
+`DATABASE_URL` to the PostgreSQL connection string before starting the API.
+To copy an existing SQLite installation, stop both APIs and run
+`python -m kernelbench.migrate_sqlite data/kernelbench.sqlite3` with the same
+`DATABASE_URL` configured. The command also imports the adjacent
+`data/kernelbench.sqlite3.auth` file when present. It retains existing PostgreSQL
+rows, so run it against an empty target for a complete migration. Add
+`--layer-b-sqlite layer_B/data/layer_b.sqlite3` to import Layer B data into
+`LAYER_B_DATABASE_URL` (or the same `DATABASE_URL` when that variable is absent).
+
 Email registration and sign-in issue a one-hour JWT in an HttpOnly, SameSite Strict cookie.
-Passwords use Argon2. Logout revokes the session in SQLite.
+Passwords use Argon2. Logout revokes the session in PostgreSQL.
 Authentication is enabled by default. All accounts currently share the existing workspace and run ledger.
 Open registration is available, so deploy only for users who should access that shared workspace.
 For HTTPS set `KERNELBENCH_COOKIE_SECURE=true` and configure a random
 `KERNELBENCH_JWT_SECRET` of at least 32 characters. Without that setting, a secret is
-generated once in the database beside the ledger at `<database_path>.auth`.
+generated once in PostgreSQL alongside the ledger.
 Back up that database with the ledger. Registration and login allow 30 attempts per IP
 per 15 minutes. Behind the frontend bridge this limit is shared by its clients.
 API tools can use the session JWT as a Bearer token. `KERNELBENCH_AUTH_ENABLED=false`
 explicitly disables API protection for isolated development workflows.
 # Google sign-in
+
+Docker images, Nginx, Kubernetes autoscaling, PostgreSQL, and migration Job setup:
+[deployment guide](deploy/README.md).
+
+Database deployment and SQLite data transfer instructions: [POSTGRESQL.md](POSTGRESQL.md).
 
 Create a Google OAuth client of type Web application and add `http://127.0.0.1:4174` and `http://localhost:4174` as authorized JavaScript origins. Set `KERNELBENCH_GOOGLE_CLIENT_ID` in the backend environment and restart the backend. No client secret is needed for this Google Identity Services flow. For deployment add the HTTPS frontend origin and enable secure cookies. Existing email accounts must continue signing in with email; Google identities are not automatically linked by email.
 

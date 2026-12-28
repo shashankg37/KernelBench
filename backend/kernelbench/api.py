@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 from dataclasses import replace
 from time import monotonic
@@ -11,7 +12,8 @@ from .progress import EvaluationProgress
 from .config import Settings
 from .auth import install_auth
 from .copilot import install_copilot
-from .ledger import Ledger, RunNotFoundError
+from .ledger import Ledger, RunNotFoundError, MANAGED_EVENTS
+from .rsi import install_rsi, validation_child
 from .overview import summarize
 from .generation import GenerationError
 from .harness import HarnessError
@@ -33,7 +35,7 @@ from .models import (
 
 def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -> FastAPI:
     active_settings = settings or Settings.from_env()
-    active_ledger = ledger or Ledger(active_settings.database_path)
+    active_ledger = ledger
     if active_settings.execution_backend == "colab_cli":
         runner = ColabCliT4Runner(active_settings)
     elif active_settings.execution_backend == "colab":
@@ -46,6 +48,24 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
     app.state.settings = active_settings
     app.state.ledger = active_ledger
     install_auth(app, active_settings)
+    database_lock = threading.Lock()
+
+    def resolve_ledger():
+        nonlocal active_ledger
+        if active_ledger is None:
+            with database_lock:
+                if active_ledger is None:
+                    active_ledger = Ledger(active_settings.database_url)
+                    app.state.ledger = active_ledger
+        return active_ledger
+
+    app.state.resolve_ledger = resolve_ledger
+
+    @app.middleware("http")
+    async def lazy_ledger(request: Request, call_next):
+        if request.url.path != "/health":
+            resolve_ledger()
+        return await call_next(request)
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -103,9 +123,14 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
         return generate_candidates(run_id, payload)
 
     def guard_copilot_run(run_id: str, request: Request):
-        if any(e["event_type"] == "copilot.confirmed" for e in active_ledger.events(run_id)):
+        events = active_ledger.events(run_id)
+        if any(e["event_type"] in MANAGED_EVENTS for e in events):
             workflow = getattr(request.state, "workflow", {})
-            if workflow.get("run_id") != run_id:
+            target = workflow.get("run_id")
+            is_validation = any(e["event_type"] == "rsi.validation_run" for e in events)
+            if target != run_id and not (is_validation and (target == "*" or (
+                target and validation_child(active_ledger, target, run_id)
+            ))):
                 raise HTTPException(409, "Copilot runs execute only through their run-scoped Harness workflow.")
             return True
         return False
@@ -115,7 +140,7 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
         if not guard_copilot_run(run_id, request):
             raise HTTPException(409, "Only a confirmed copilot run can be claimed")
         pinned_gpu = active_settings.modal_gpu if active_settings.execution_backend == "modal" else "T4"
-        confirmed = next(e["data"] for e in active_ledger.events(run_id) if e["event_type"] == "copilot.confirmed")
+        confirmed = next(e["data"] for e in active_ledger.events(run_id) if e["event_type"] in MANAGED_EVENTS)
         if confirmed["gpu"] != pinned_gpu:
             raise HTTPException(409, "Pinned GPU changed; create and confirm a new plan")
         try:
@@ -299,9 +324,16 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
         return active_ledger.get_playbook(include_inactive=include_inactive)
 
     @app.post("/playbook/proposals", status_code=201)
-    def propose_playbook(proposal: PlaybookProposal) -> dict[str, Any]:
+    def propose_playbook(proposal: PlaybookProposal, request: Request) -> dict[str, Any]:
+        workflow = getattr(request.state, "workflow", {})
+        target = workflow.get("run_id", "*")
+        if target != "*" and set(proposal.evidence_run_ids) != {target}:
+            raise HTTPException(403, "Run-scoped proposals may use only their own Dev evidence")
         try:
-            return active_ledger.propose_playbook_rules(proposal)
+            if target != "*" and not any(e["event_type"] == "run.finished" for e in active_ledger.events(target)):
+                raise ValueError("Finish the Dev run before proposing rules")
+            return {**active_ledger.propose_playbook_rules(proposal),
+                    "validation_rule_limit": max(0, min(10, active_settings.rsi_max_rules_per_run))}
         except RunNotFoundError as error:
             raise HTTPException(status_code=404, detail="Evidence run not found") from error
         except ValueError as error:
@@ -316,6 +348,7 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
         except ValueError as error:
             raise HTTPException(status_code=409, detail=str(error)) from error
 
+    install_rsi(app, active_ledger, active_settings)
     install_copilot(app, active_settings, active_ledger)
     return app
 

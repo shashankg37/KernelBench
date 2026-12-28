@@ -10,7 +10,6 @@ export KERNELBENCH_EXECUTION_BACKEND=colab_cli
 export KERNELBENCH_COLAB_CLI="$venv_root/bin/colab"
 export KERNELBENCH_COLAB_CLI_AUTH=adc
 export GOOGLE_APPLICATION_CREDENTIALS="${GOOGLE_APPLICATION_CREDENTIALS:-$HOME/.config/gcloud/application_default_credentials.json}"
-export KERNELBENCH_DB="${KERNELBENCH_DB:-$HOME/.local/share/kernelbench/ledger.sqlite3}"
 export KERNELBENCH_API_HOST=127.0.0.1
 export KERNELBENCH_API_PORT="${KERNELBENCH_API_PORT:-8766}"
 export KERNELBENCH_EXECUTION_TIMEOUT=300
@@ -22,7 +21,6 @@ if [[ ! -f "$backend_root/backend/kernelbench/api.py" ]]; then
   echo "KernelBench backend not found: $backend_root" >&2
   exit 1
 fi
-mkdir -p "$(dirname -- "$KERNELBENCH_DB")"
 cd "$backend_root"
 export PYTHONPATH="$backend_root/backend${PYTHONPATH:+:$PYTHONPATH}"
 env_args=()

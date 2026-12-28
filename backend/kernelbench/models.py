@@ -193,6 +193,12 @@ class PlaybookValidation(BaseModel):
     pairs: list[ValidationPair] = Field(min_length=2, max_length=20)
 
 
+class PlaybookCampaignRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    rule_id: str = Field(min_length=1, max_length=128)
+
+
 class Event(BaseModel):
     event_id: int
     run_id: str

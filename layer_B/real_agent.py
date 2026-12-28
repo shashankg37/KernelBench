@@ -3,12 +3,13 @@ import json
 import os
 import re
 import secrets
-import sqlite3
+import threading
 from pathlib import Path
 from time import perf_counter
 from typing import Literal
 
 import httpx
+import psycopg
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import Field
 from .models import Strict, Step, now
@@ -30,12 +31,22 @@ class PatchRequest(Strict):
     activate: Literal[False]
 
 
-def create_app(db_path=None, documents=None, generate=None):
+def create_app(database_url=None, documents=None, generate=None):
     app = FastAPI(title="Layer B document RAG agent")
-    target = db_path or os.getenv("RAG_AGENT_DB", "layer_B/data/agent.sqlite3")
-    Path(target).parent.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(target) as db:
-        db.execute("CREATE TABLE IF NOT EXISTS versions(id TEXT PRIMARY KEY, config TEXT NOT NULL, parent TEXT)")
+    target = database_url or os.getenv("RAG_AGENT_DATABASE_URL") or os.getenv("LAYER_B_DATABASE_URL") or os.getenv("DATABASE_URL") or "postgresql://localhost/layer_b"
+    target = target.replace("postgres://", "postgresql://", 1)
+    initialized = False
+    init_lock = threading.Lock()
+
+    def ensure_database():
+        nonlocal initialized
+        if initialized:
+            return
+        with init_lock:
+            if not initialized:
+                with psycopg.connect(target) as db:
+                    db.execute("CREATE TABLE IF NOT EXISTS rag_agent_versions(id TEXT PRIMARY KEY, config TEXT NOT NULL, parent TEXT)")
+                initialized = True
 
     def authorize(authorization):
         key = os.getenv("RAG_AGENT_API_KEY", "")
@@ -43,10 +54,11 @@ def create_app(db_path=None, documents=None, generate=None):
             raise HTTPException(401, "Invalid agent credential")
 
     def bind(version, config):
+        ensure_database()
         encoded = json.dumps(config.model_dump(), sort_keys=True)
-        with sqlite3.connect(target) as db:
-            db.execute("INSERT OR IGNORE INTO versions VALUES (?,?,NULL)", (version, encoded))
-            row = db.execute("SELECT config FROM versions WHERE id=?", (version,)).fetchone()
+        with psycopg.connect(target) as db:
+            db.execute("INSERT INTO rag_agent_versions VALUES (%s,%s,NULL) ON CONFLICT (id) DO NOTHING", (version, encoded))
+            row = db.execute("SELECT config FROM rag_agent_versions WHERE id=%s", (version,)).fetchone()
             if row[0] != encoded:
                 raise HTTPException(409, "Version configuration is immutable")
 
@@ -102,11 +114,12 @@ def create_app(db_path=None, documents=None, generate=None):
     @app.post("/patch")
     def patch(body: PatchRequest, authorization: str | None = Header(None)):
         authorize(authorization)
+        ensure_database()
         if body.strategy.get("change_scope") != "configuration":
             raise HTTPException(422, "This service supports configuration changes; code/index changes require a custom patch implementation")
         config = RagConfig.model_validate(body.strategy["proposed_config"])
-        with sqlite3.connect(target) as db:
-            if not db.execute("SELECT 1 FROM versions WHERE id=?", (body.base_version,)).fetchone():
+        with psycopg.connect(target) as db:
+            if not db.execute("SELECT 1 FROM rag_agent_versions WHERE id=%s", (body.base_version,)).fetchone():
                 raise HTTPException(404, "Baseline runtime not found")
         bind(body.candidate_version, config)
         return {"candidate_version": body.candidate_version, "applied": True, "activated": False}
