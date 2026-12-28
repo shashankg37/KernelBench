@@ -38,6 +38,10 @@ with sync_playwright() as pw:
  assert p.locator('#run-summary,#refresh-run,.baseline-details,#evaluation-link,.next-step').count()==0
  assert p.locator('.candidate-grid-item').count()==len(x['candidates'])
  assert p.locator('.candidate-grid').count()==2
+ heading=p.locator('.candidates-page>.heading').bounding_box()
+ first_round=p.locator('.candidate-round-group>h2').first.bounding_box()
+ assert 0<=first_round['y']-(heading['y']+heading['height'])<=20
+
  assert p.locator('.generation').count()==0
  assert p.locator('.heading #generate-candidates').count()==1
  assert p.locator('.candidate-grid article.candidate').count()==0
