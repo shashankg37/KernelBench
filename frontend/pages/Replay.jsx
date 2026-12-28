@@ -1,3 +1,4 @@
+import DropdownSelect from '../DropdownSelect';
 import CodePanel from '../CodePanel';
 import { useState, useEffect } from 'react';
 import useAction from '../useAction';
@@ -37,7 +38,7 @@ export default function Replay({ initial }) {
         <button onClick={()=>setSelected(Math.max(0,index-1))} disabled={!current || index===0}>Previous</button>
         <button onClick={()=>{if(index===visible.length-1)setSelected(0);setPlaying(!playing);}} disabled={!current}>{playing ? 'Pause' : 'Play'}</button>
         <button onClick={()=>setSelected(Math.min(visible.length-1,index+1))} disabled={!current || index===visible.length-1}>Next</button>
-        <label>Speed<select value={speed} onChange={e=>setSpeed(Number(e.target.value))}><option value={1}>1×</option><option value={2}>2×</option><option value={4}>4×</option></select></label>
+        <label>Speed<DropdownSelect value={speed} onChange={e=>setSpeed(Number(e.target.value))}><option value={1}>1×</option><option value={2}>2×</option><option value={4}>4×</option></DropdownSelect></label>
         <label>Filter events<input value={filter} onChange={e=>{setFilter(e.target.value);setSelected(0);setPlaying(false);}} placeholder="Search event types"/></label>
         <button disabled={!events?.length} onClick={()=>{const url=URL.createObjectURL(new Blob([pretty(events)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="optimization-evidence.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}}>Export evidence</button><span aria-live="polite">{visible.length ? index+1 : 0} / {visible.length}</span>
       </div>

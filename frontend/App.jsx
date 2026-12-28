@@ -76,20 +76,6 @@ function SignOut({ className }) {
 
 function Sidebar({ page, activeRun }) {
   const [runId, setRunId] = useState(null);
-  const [expanded, setExpanded] = useState(false);
-  const [recentRuns,setRecentRuns] = useState([]);
-  useEffect(()=>{
-    try { setExpanded(localStorage.getItem('kernelbench-navigation-expanded') === 'true'); } catch {}
-    const shortcut = event => { if ((event.ctrlKey || event.metaKey) && event.key === '\\') { event.preventDefault(); setExpanded(value=>!value); } if (event.key === 'Escape') setExpanded(false); };
-    document.addEventListener('keydown',shortcut);
-    return ()=>document.removeEventListener('keydown',shortcut);
-  },[]);
-  useEffect(()=>{
-    if (!expanded) return;
-    let active=true;
-    api('/overview').then(data=>{if(active)setRecentRuns(data.runs ?? []);}).catch(()=>{});
-    return ()=>{active=false;};
-  },[expanded]);
   useEffect(() => {
     function remember(id) {
       setRunId(id);
@@ -102,14 +88,13 @@ function Sidebar({ page, activeRun }) {
   }, [activeRun]);
 
   return (
-    <aside className={"workbench-sidebar" + (expanded ? " expanded" : "")} aria-label="Application navigation"><button className="navigation-toggle" aria-expanded={expanded} aria-controls="workbench-navigation" onClick={()=>{setExpanded(!expanded);try {localStorage.setItem("kernelbench-navigation-expanded",String(!expanded));} catch {}}}>{expanded ? "Close" : "Menu"}</button>
+    <aside className="workbench-sidebar persistent-navigation" aria-label="Application navigation">
       <div className="sidebar-header">
         <NavButton className="workbench-brand" href="/workbench/" aria-label="KernelBench home" title="KernelBench home">
           <img className="sidebar-logo-full" src="/kernelbench-logo.svg?v=transparent-mark" alt="" />
           <img className="sidebar-logo-mark" src="/sign-in/mark.svg?v=transparent-mark" alt="" />
         </NavButton>
       </div>
-      {expanded && <label className="sidebar-run-picker">Current run<select aria-label="Current optimization run" value={runId ?? ''} onChange={event=>{const id=event.target.value;setRunId(id);try{sessionStorage.setItem(activeRunKey,id);}catch{}location.assign(runUrl(pages[page].run ? page : 'candidates',id));}}><option value="" disabled>Choose a run</option>{runId && !recentRuns.some(r=>r.run_id===runId) && <option value={runId}>{runId}</option>}{recentRuns.map(r=><option key={r.run_id} value={r.run_id}>{r.operator_id}</option>)}</select></label>}
       <nav id="workbench-navigation" aria-label="Workbench">
         {navigationOrder.map(id => {
           const entry = pages[id];

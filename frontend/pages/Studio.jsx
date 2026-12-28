@@ -1,3 +1,4 @@
+import DropdownSelect from '../DropdownSelect';
 import NavButton from '../NavButton';
 import CodeEditor from '../CodeEditor';
 import { useEffect, useRef, useState } from 'react';
@@ -93,7 +94,7 @@ export default function Studio({ initial }) {
           <NavButton href={"/workbench/setup"}>{"＋ New run"}</NavButton>
         </div>
       </aside>
-      <main className={"ide-main"}><h1 className="kb-visually-hidden">Optimization workspace</h1><label className="mobile-file-picker">Open file<select value={file} onChange={e=>setFile(e.target.value)}>{Object.entries(files).map(([key,value])=><option key={key} value={key}>{value[0]}</option>)}</select></label>
+      <main className={"ide-main"}><h1 className="kb-visually-hidden">Optimization workspace</h1><label className="mobile-file-picker">Open file<DropdownSelect value={file} onChange={e=>setFile(e.target.value)}>{Object.entries(files).map(([key,value])=><option key={key} value={key}>{value[0]}</option>)}</DropdownSelect></label>
         <div className={"editor-toolbar"}>
           <div className={"editor-tab"}>
             <span className={"python-icon"}>{"🐍"}</span>

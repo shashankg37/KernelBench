@@ -28,8 +28,8 @@ with sync_playwright() as pw:
  go('candidates')
  p.locator('.candidate-selector button').nth(4).click()
  assert p.locator('.candidate-detail h3').first.inner_text().endswith('Candidate 2')
- p.locator('.navigation-toggle').click()
- assert 'expanded' in p.locator('.workbench-sidebar').get_attribute('class')
+ assert p.locator('.navigation-toggle').count()==0
+ assert p.locator('#workbench-navigation .nav-text').first.is_visible()
  go('evaluation')
  p.get_by_role('button',name='Inspect',exact=True).first.click()
  assert p.locator('.candidate-selector button[aria-pressed=true]').count()==1
@@ -45,11 +45,13 @@ with sync_playwright() as pw:
  p.get_by_role('button',name='Pause',exact=True).click()
  assert p.locator('#events h2').inner_text()==x['events'][2]['event_type'].replace('.',' ').replace('_',' ')
  go('setup')
- p.locator('.setup-topbar select').select_option('softmax')
+ p.locator('.setup-topbar .kb-dropdown-trigger').first.click()
+ p.get_by_role('menuitemradio',name='Softmax',exact=True).click()
  p.wait_for_timeout(300)
  assert 'torch.softmax' in p.locator('input[name=reference_code]').input_value()
  assert p.locator('input[name=operator_id]').input_value()=='softmax'
- p.locator('.shape-builder select').select_option('[[32, 64], [128, 256]]')
+ p.locator('.shape-builder .kb-dropdown-trigger').click()
+ p.get_by_role('menuitemradio',name='32 × 64 and 128 × 256 matrices',exact=True).click()
  assert p.locator('input[name=shapes]').input_value()=='[[32, 64], [128, 256]]'
  p.set_viewport_size({'width':375,'height':900})
  go('runs')

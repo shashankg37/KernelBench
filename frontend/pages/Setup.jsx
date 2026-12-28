@@ -59,7 +59,7 @@ export default function Setup({ initial }) {
       <p id="status" role="status" className={initial.error || action.error ? "error" : undefined}>{initial.error || action.message}</p>
       <section id="setup" className="setup setup-redesigned">
         <div className="setup-topbar">
-          <div><h2>Start with PyTorch</h2><label>Example operator<select value={example} onChange={e=>loadExample(e.target.value)}><option value="relu">ReLU</option><option value="softmax">Softmax</option><option value="layernorm">LayerNorm</option></select></label></div>
+          <div><h2>Start with PyTorch</h2><label>Example operator<DropdownSelect value={example} onChange={e=>loadExample(e.target.value)}><option value="relu">ReLU</option><option value="softmax">Softmax</option><option value="layernorm">LayerNorm</option></DropdownSelect></label></div>
           <form id="open-form" onSubmit={openRun}>
             <label htmlFor="run-id">Open an existing run</label>
             <div className="open-run-controls">
@@ -106,7 +106,7 @@ export default function Setup({ initial }) {
                   <option value="bf16">BFloat16</option>
                 </DropdownSelect>
               </label>
-              <div className="shape-builder"><label><input type="checkbox" checked={advanced} onChange={e=>setAdvanced(e.target.checked)}/> Advanced JSON shapes</label>{advanced ? <label>Shapes (JSON)<input name="shapes" required value={shapes} onChange={e=>setShapes(e.target.value)}/></label> : <><input type="hidden" name="shapes" value={shapes}/><label>Input shapes<select value={shapes} onChange={e=>setShapes(e.target.value)}><option value="[[1024], [4096]]">1,024 and 4,096 elements</option><option value="[[1024], [65536], [1048576]]">Small, medium and large vectors</option><option value="[[32, 64], [128, 256]]">32 × 64 and 128 × 256 matrices</option></select></label></>}<small>Use advanced mode for custom dimensions.</small></div>
+              <div className="shape-builder"><label><input type="checkbox" checked={advanced} onChange={e=>setAdvanced(e.target.checked)}/> Advanced JSON shapes</label>{advanced ? <label>Shapes (JSON)<input name="shapes" required value={shapes} onChange={e=>setShapes(e.target.value)}/></label> : <><input type="hidden" name="shapes" value={shapes}/><label>Input shapes<DropdownSelect value={shapes} onChange={e=>setShapes(e.target.value)}><option value="[[1024], [4096]]">1,024 and 4,096 elements</option><option value="[[1024], [65536], [1048576]]">Small, medium and large vectors</option><option value="[[32, 64], [128, 256]]">32 × 64 and 128 × 256 matrices</option></DropdownSelect></label></>}<small>Use advanced mode for custom dimensions.</small></div>
               <label>Iteration budget
                 <input name="iteration_budget" type="number" min="1" max="50" required defaultValue="3" />
               </label>

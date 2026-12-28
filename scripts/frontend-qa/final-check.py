@@ -22,7 +22,8 @@ with sync_playwright() as pw:
  p.route('**/*',serve)
  p.goto('http://localhost/workbench/studio?run='+x['run_id'],wait_until='domcontentloaded')
  p.wait_for_timeout(1000)
- p.locator('.mobile-file-picker select').select_option('evidence')
+ p.locator('.mobile-file-picker .kb-dropdown-trigger').click()
+ p.get_by_role('menuitemradio',name='evidence.json',exact=True).click()
  assert p.locator('#active-file-name').inner_text()=='evidence.json'
  assert p.locator('.activity-rail').is_hidden()
  p.screenshot(path=d/'final-workspace.png',full_page=True)
