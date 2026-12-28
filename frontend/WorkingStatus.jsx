@@ -1,3 +1,4 @@
+import GpuStages from './GpuStages';
 import { useEffect, useState } from 'react';
 import { getApiActivity, subscribeApiActivity } from './api-activity';
 
@@ -15,6 +16,7 @@ export default function WorkingStatus({ message, startedAt }) {
     return ()=>{unsubscribe();clearInterval(timer);};
   },[]);
   const visible=entries.filter(entry=>!startedAt || entry.startedAt>=startedAt);
+  const gpuRequest=visible.findLast(entry=>/^\/runs\/[^/]+\/candidates\/[^/]+\/evaluate$/.test(entry.path));
   const running=visible.filter(entry=>entry.state==='running').length;
   return <div className="working-status" aria-busy="true">
     <details open><summary><span className="working-orb" aria-hidden="true"/><span className="working-label">Working</span>{visible.length>0 && <span className="working-count">{running ? running+' request'+(running===1 ? '' : 's')+' running' : visible.length+' request'+(visible.length===1 ? '' : 's')+' finished'}</span>}</summary>
@@ -24,6 +26,7 @@ export default function WorkingStatus({ message, startedAt }) {
         <div className="activity-description"><div><strong>{entry.label}</strong><span className="activity-state">{entry.state==='running' ? 'Running' : entry.state==='failed' ? 'Failed' : 'Finished'}</span></div><code>{entry.method} /api{entry.path}</code><small>{entry.state==='running' ? entry.detail : entry.state==='completed' ? 'Service response received.' : 'The request did not complete successfully.'}</small></div>
         <span className="activity-duration" aria-hidden="true">{duration(entry,now)}</span>
       </li>)}</ol>}
+      {gpuRequest && <GpuStages key={gpuRequest.id} request={gpuRequest}/>}
     </details>
   </div>;
 }

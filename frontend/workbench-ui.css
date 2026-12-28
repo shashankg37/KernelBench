@@ -222,3 +222,12 @@ main h3{font-size:16px}
 .activity-description small{display:block;font-size:12px;color:#9696a0;line-height:1.5}
 .activity-duration{font-size:11px;color:#9696a0;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media(max-width:767px){.working-count{display:none}.working-activity{padding-left:10px}.activity-description strong{font-size:12px}}
+.gpu-stage-log{padding:8px 0 4px 20px;max-width:900px}
+.gpu-stage-log h3{font-size:13px;font-weight:500;color:#d4d4d8;margin:8px 0}
+.gpu-stage-log ol{list-style:none;padding:0;margin:0;border-left:1px solid #34343a}
+.gpu-stage-log li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:start;gap:10px;padding:10px 14px;font-size:13px}
+.gpu-stage-log strong{font-weight:500}.gpu-stage-log small{display:block;color:#a1a1aa;font-size:11px;margin-top:3px}
+.gpu-stage-log .stage-duration{font-variant-numeric:tabular-nums;font-size:12px;color:#a1a1aa}
+.gpu-stage-log [data-state=completed] .activity-mark{color:#86efac}
+.gpu-stage-log [data-state=failed] .activity-mark{color:#fca5a5}
+.working-status .gpu-stage-log>p{font-size:12px}
