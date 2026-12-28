@@ -7,6 +7,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 
+from .progress import EvaluationProgress
 from .config import Settings
 from .auth import install_auth
 from .copilot import install_copilot
@@ -183,6 +184,7 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
                 timeout = active_ledger.reserve_copilot_evaluation(run_id, candidate_id)
             except ValueError as error:
                 raise HTTPException(409, detail=str(error)) from error
+        progress = EvaluationProgress(active_ledger, run_id, candidate_id)
         try:
             started = monotonic()
             active_runner = runner if timeout is None else type(runner)(replace(
@@ -192,9 +194,11 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
                 RunSpec.model_validate(run["spec"]),
                 candidate["code"],
                 candidate_id,
+                **({"progress": progress.emit} if isinstance(active_runner, ModalSandboxRunner) else {}),
             )
             result["elapsed_seconds"] = monotonic() - started
         except (ColabNotConfiguredError, ModalNotConfiguredError) as error:
+            progress.finish(failed=True)
             active_ledger.record_candidate_result(
                 run_id,
                 candidate_id,
@@ -202,6 +206,7 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
             )
             raise HTTPException(status_code=503, detail=str(error)) from error
         except (ColabExecutionError, ModalExecutionError) as error:
+            progress.finish(failed=True)
             active_ledger.record_candidate_result(
                 run_id,
                 candidate_id,
@@ -209,6 +214,7 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
             )
             raise HTTPException(status_code=502, detail=str(error)) from error
         except Exception as error:
+            progress.finish(failed=True)
             active_ledger.record_candidate_result(
                 run_id,
                 candidate_id,
@@ -219,6 +225,7 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
                 },
             )
             raise HTTPException(status_code=502, detail="GPU execution failed; see the run ledger for a safe error summary") from error
+        progress.finish(failed=result.get("status") != "passed")
         active_ledger.record_candidate_result(run_id, candidate_id, result)
         # The full Harness loop ranks its own batches. Manual evaluation gets a
         # separate ranking-only runtime with no candidate or approval permissions.

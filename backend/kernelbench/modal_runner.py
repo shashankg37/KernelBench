@@ -24,7 +24,7 @@ class ModalSandboxRunner:
     def __init__(self, settings: Settings):
         self.settings = settings
 
-    def evaluate(self, run_id: str, spec: RunSpec, candidate_code: str, candidate_id: str) -> dict[str, Any]:
+    def evaluate(self, run_id: str, spec: RunSpec, candidate_code: str, candidate_id: str, progress=None) -> dict[str, Any]:
         if not self.settings.modal_image:
             raise ModalNotConfiguredError("Set KERNELBENCH_MODAL_IMAGE to a built, pinned PyTorch/CUDA/Triton image.")
         modal_config = Path(os.getenv("MODAL_CONFIG_PATH", str(Path.home() / ".modal.toml")))
@@ -35,6 +35,8 @@ class ModalSandboxRunner:
         except ImportError as error:
             raise ModalNotConfiguredError("Install the Modal extra with `pip install -e '.[modal]'`.") from error
 
+        report = progress or (lambda *args, **kwargs: None)
+        report("provisioning", "running")
         app = modal.App.lookup(self.settings.modal_app_name, create_if_missing=True)
         sandbox = None
         with tempfile.TemporaryDirectory(prefix="kernelbench-job-") as temp_dir:
@@ -63,17 +65,35 @@ class ModalSandboxRunner:
                     env={"PYTHONUNBUFFERED": "1"},
                 )
                 sandbox.wait_until_ready(timeout=30)
+                report("provisioning", "completed")
+                report("preparing", "running")
                 runner_path = Path(__file__).with_name("modal_entry.py")
                 sandbox.filesystem.copy_from_local(runner_path, "/tmp/kernelbench_modal_entry.py")
                 sandbox.filesystem.copy_from_local(runner_path.with_name("colab_eval.py"), "/tmp/colab_eval.py")
                 sandbox.filesystem.copy_from_local(job_path, "/tmp/kernelbench-job.json")
+                report("preparing", "completed")
                 process = sandbox.exec(
                     "python",
                     "/tmp/kernelbench_modal_entry.py",
                     "/tmp/kernelbench-job.json",
                     timeout=self.settings.sandbox_timeout_seconds,
+                    bufsize=1,
                 )
-                stdout = process.stdout.read()
+                output_lines = []
+                stream = process.stdout
+                lines = stream if hasattr(stream, "__iter__") else stream.read().splitlines()
+                for line in lines:
+                    try:
+                        payload = json.loads(line)
+                    except (ValueError, TypeError):
+                        output_lines.append(line)
+                        continue
+                    event = payload.get("kernelbench_progress") if isinstance(payload, dict) else None
+                    if isinstance(event, dict):
+                        report(event.get("stage"), event.get("state"), key=event.get("key"), shape=event.get("shape"), elapsed_seconds=event.get("elapsed_seconds"))
+                    else:
+                        output_lines.append(line)
+                stdout = "\n".join(output_lines)
                 stderr = process.stderr.read()
                 exit_code = process.wait()
                 if exit_code != 0:

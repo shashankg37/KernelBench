@@ -132,7 +132,8 @@ def _compare(torch: Any, expected: Any, actual: Any, rtol: float, atol: float) -
                for key in ("max_abs_error", "max_rel_error")}}
 
 
-def _evaluate_cases(job: dict, torch: Any, triton: Any, tl: Any, device: str = "cuda") -> list:
+def _evaluate_cases(job: dict, torch: Any, triton: Any, tl: Any, device: str = "cuda", progress=None) -> list:
+    report = progress or (lambda *args, **kwargs: None)
     spec = job["spec"]
     # Candidate helper names must never overwrite the reference's globals.
     reference_ns = {"torch": torch, "triton": triton, "tl": tl, "__name__": "kernelbench_reference"}
@@ -143,7 +144,7 @@ def _evaluate_cases(job: dict, torch: Any, triton: Any, tl: Any, device: str = "
     factory = reference_ns.get("make_inputs") or reference_ns.get("get_inputs")
     results = []
     synchronize = torch.cuda.synchronize if device == "cuda" else lambda: None
-    for case in spec["shapes"]:
+    for case_index, case in enumerate(spec["shapes"]):
         shape, dtype = tuple(case["shape"]), _dtype(torch, spec["dtype"])
         try:
             torch.manual_seed(case["seed"])
@@ -174,6 +175,11 @@ def _evaluate_cases(job: dict, torch: Any, triton: Any, tl: Any, device: str = "
             with torch.no_grad():
                 return function(*args, **kwargs)
         checks = []
+        compilation_key = f"compiling:{case_index}"
+        correctness_key = f"correctness:{case_index}"
+        benchmark_key = f"benchmarking:{case_index}"
+        compilation_done = False
+        correctness_started = False
         for input_case, values in inputs.items():
             stage = "reference"
             expected = actual = None
@@ -182,10 +188,21 @@ def _evaluate_cases(job: dict, torch: Any, triton: Any, tl: Any, device: str = "
                 expected = _clone_inputs(torch, invoke(reference, values, case["seed"]))
                 synchronize()
                 stage = "candidate"
+                if not compilation_done:
+                    report("compiling", "running", key=compilation_key, shape=list(shape))
                 actual = invoke(candidate, values, case["seed"])
                 synchronize()
+                if not compilation_done:
+                    report("compiling", "completed", key=compilation_key, shape=list(shape))
+                    compilation_done = True
+                if not correctness_started:
+                    report("correctness", "running", key=correctness_key, shape=list(shape))
+                    correctness_started = True
                 check = _compare(torch, expected, actual, spec["rtol"], spec["atol"])
             except Exception as error:
+                if stage == "candidate" and not compilation_done:
+                    report("compiling", "failed", key=compilation_key, shape=list(shape))
+                    compilation_done = True
                 check = {"passed": False, "stage": stage, "reason": f"{type(error).__name__}: {str(error)[:2000]}",
                          "max_abs_error": None, "max_rel_error": None, "reference_finite": False, "candidate_finite": False}
             finally:
@@ -193,6 +210,9 @@ def _evaluate_cases(job: dict, torch: Any, triton: Any, tl: Any, device: str = "
                 del expected, actual
             checks.append({"input_case": input_case, **check})
         passed = all(check["passed"] for check in checks)
+        report("correctness", "completed" if passed else "failed", key=correctness_key, shape=list(shape))
+        if not passed:
+            report("benchmarking", "skipped", key=benchmark_key, shape=list(shape))
         baseline_timing = candidate_timing = speedup = None
         if passed:
             values = next(iter(inputs.values()))
@@ -221,6 +241,7 @@ def _evaluate_cases(job: dict, torch: Any, triton: Any, tl: Any, device: str = "
                         return function(*args, **kwargs)
                 return call, mutated
             try:
+                report("benchmarking", "running", key=benchmark_key, shape=list(shape))
                 baseline_call, baseline_mutates = prepare_benchmark(reference)
                 candidate_call, candidate_mutates = prepare_benchmark(candidate)
                 reset_inputs = baseline_mutates or candidate_mutates
@@ -229,7 +250,9 @@ def _evaluate_cases(job: dict, torch: Any, triton: Any, tl: Any, device: str = "
                 baseline_timing["input_reset_included"] = candidate_timing["input_reset_included"] = reset_inputs
                 baseline_timing["cold_start_discarded"] = candidate_timing["cold_start_discarded"] = True
                 speedup = baseline_timing["median_ms"] / candidate_timing["median_ms"]
+                report("benchmarking", "completed", key=benchmark_key, shape=list(shape))
             except Exception as error:
+                report("benchmarking", "failed", key=benchmark_key, shape=list(shape))
                 passed = False
                 checks.append({"input_case": "benchmark", "passed": False, "stage": "benchmark", "reason": f"{type(error).__name__}: {str(error)[:2000]}"})
                 baseline_timing = candidate_timing = speedup = None
@@ -238,12 +261,12 @@ def _evaluate_cases(job: dict, torch: Any, triton: Any, tl: Any, device: str = "
     return results
 
 
-def evaluate(job: dict[str, Any]) -> dict[str, Any]:
+def evaluate(job: dict[str, Any], progress=None) -> dict[str, Any]:
     import torch
     import triton
     import triton.language as tl
 
-    results = _evaluate_cases(job, torch, triton, tl)
+    results = _evaluate_cases(job, torch, triton, tl, progress=progress)
     return {"status": "passed" if all(item["passed"] for item in results) else "failed_verification",
             "gpu_name": torch.cuda.get_device_name(0), "gpu_driver": _gpu_driver(), "torch_version": torch.__version__,
             "triton_version": triton.__version__, "cuda_version": torch.version.cuda, "results": results}
