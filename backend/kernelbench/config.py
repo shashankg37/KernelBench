@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import json
 import platform
 import shutil
 from dataclasses import dataclass, field
@@ -37,6 +38,9 @@ class Settings:
     google_client_id: str = ""
     auth_cookie_secure: bool = False
     jwt_secret: str = field(default="", repr=False)
+    harness_command: tuple[str, ...] = ()
+    harness_workspace: str = ""
+    harness_timeout_seconds: int = 1200
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -65,6 +69,9 @@ class Settings:
             auth_enabled=os.getenv("KERNELBENCH_AUTH_ENABLED", "true").lower() == "true",
             auth_cookie_secure=os.getenv("KERNELBENCH_COOKIE_SECURE", "false").lower() == "true",
             jwt_secret=os.getenv("KERNELBENCH_JWT_SECRET", ""),
+            harness_command=tuple(json.loads(os.getenv("KERNELBENCH_HARNESS_COMMAND", "[]"))),
+            harness_workspace=os.getenv("KERNELBENCH_HARNESS_WORKSPACE", str(Path.home() / "workspaces/kernelbench-demo")),
+            harness_timeout_seconds=int(os.getenv("KERNELBENCH_HARNESS_TIMEOUT", "1200")),
             google_client_id=os.getenv("KERNELBENCH_GOOGLE_CLIENT_ID", ""),
         )
 
@@ -117,17 +124,23 @@ class Settings:
         except (ImportError, ValueError):
             modal_sdk_installed = False
         modal_configured = bool(self.modal_image and modal_token_configured and modal_sdk_installed)
+        from .harness import HarnessError, HarnessRunner
+        try:
+            HarnessRunner(self).check_ready()
+            harness_ready, harness_note = True, "Manual generation runs through Agnes Harness; evaluate candidates separately."
+        except HarnessError as error:
+            harness_ready, harness_note = False, str(error)
         checks = {
-            "http_generation": {
-                "configured": bool(self.generator_api_key) and self.generator_model == "agnes-3.0-flash",
+            "harness_generation": {
+                "configured": harness_ready,
                 "model": self.generator_model,
-                "note": "Set AGNES_API_KEY in the backend environment to generate from the workbench.",
+                "note": harness_note,
             },
             "agnes_generator_model": {
-                "configured": self.generator_model == "agnes-3.0-flash" and (bool(self.generator_api_key) or self.generator_selector.endswith("/agnes-3.0-flash")),
+                "configured": self.generator_model == "agnes-3.0-flash" and self.generator_selector.endswith("/agnes-3.0-flash"),
                 "model": self.generator_model,
                 "route_selector_configured": bool(self.generator_selector),
-                "note": "Set AGNES_API_KEY for HTTP generation, or AGNES_GENERATOR_SELECTOR for the Agnes Harness route ending in /agnes-3.0-flash.",
+                "note": "Set AGNES_GENERATOR_SELECTOR to the Agnes Harness route ending in /agnes-3.0-flash.",
             },
             "agnes_planner_model": {
                 "configured": self.planner_model == "agnes-3.0-flash",

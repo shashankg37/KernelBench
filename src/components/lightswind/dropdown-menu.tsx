@@ -265,7 +265,7 @@ const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenuContent
       const updatePosition = () => {
         if (!triggerRef.current) return;
         const triggerRect = triggerRef.current.getBoundingClientRect();
-        
+
         // Use offsetWidth / offsetHeight to get unscaled layout dimensions
         const menuWidth = menuRef.current ? menuRef.current.offsetWidth : 0;
         const menuHeight = menuRef.current ? menuRef.current.offsetHeight : 0;

@@ -92,6 +92,9 @@ class Langfuse:
             return r.json()
 
     def write_trace(self, trace):
+        if trace.evaluation_id:
+            from .rag_tracing import export_trace
+            return export_trace(trace, self.host, self.auth)
         from langfuse import Langfuse as Client
         if not hasattr(self, "client"):
             self.client = Client(base_url=self.host, public_key=self.auth[0], secret_key=self.auth[1])

@@ -68,3 +68,26 @@ def test_auth_attempt_limit(tmp_path):
         assert client.post("/auth/login", json={
             "email": "tester@example.com", "password": "correct-horse-battery"
         }).status_code == 429
+
+
+def test_workflow_identity_cannot_approve_or_impersonate_human_even_with_auth_disabled(tmp_path):
+    settings = replace(Settings.from_env(), database_path=tmp_path / 'workflow.db', auth_enabled=False)
+    app = create_app(settings)
+    with TestClient(app) as client:
+        # Approval remains authenticated even in local development mode.
+        assert client.post('/runs/run-any/approval', json={'decision': 'reject'}).status_code == 401
+        client.post('/auth/register', json={'email': 'human@example.com', 'password': 'correct-horse-battery'})
+        response = client.post('/auth/workflow-token')
+        assert response.status_code == 200
+        token = response.json()['token']
+        headers = {'Authorization': 'Bearer ' + token}
+        # A valid human cookie cannot elevate an explicitly supplied service credential.
+        assert client.post('/runs/run-any/approval', headers=headers, json={'decision': 'approve', 'reviewer': 'human@example.com'}).status_code == 403
+        assert client.post('/auth/workflow-token', headers=headers).status_code == 403
+        assert client.post('/auth/login', headers=headers, json={'email': 'human@example.com', 'password': 'correct-horse-battery'}).status_code == 403
+        assert client.post('/copilot/plans', headers=headers, json={'message': 'Optimize'}).status_code == 403
+        assert client.get('/playbook', headers=headers).status_code == 200
+        scoped = {'Authorization': 'Bearer ' + app.state.issue_workflow_token('run-scoped')}
+        assert client.get('/runs/run-other', headers=scoped).status_code == 403
+        assert client.post('/runs', headers=scoped, json={}).status_code == 403
+        assert client.get('/runs/run-scoped', headers=scoped).status_code == 404

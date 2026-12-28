@@ -1,0 +1,79 @@
+[
+  {
+    "name": "node",
+    "title": "Node.js runtime",
+    "status": "ok",
+    "fixHintKey": "doctor.fix.node",
+    "detail": []
+  },
+  {
+    "name": "native",
+    "title": "Native helpers",
+    "status": "ok",
+    "fixHintKey": "doctor.fix.native",
+    "detail": []
+  },
+  {
+    "name": "home",
+    "title": "Home layout",
+    "status": "ok",
+    "fixHintKey": "doctor.fix.home",
+    "detail": []
+  },
+  {
+    "name": "permissions",
+    "title": "Private files and permissions",
+    "status": "ok",
+    "fixHintKey": "doctor.fix.permissions",
+    "detail": []
+  },
+  {
+    "name": "credentials",
+    "title": "Credential storage",
+    "status": "ok",
+    "fixHintKey": "doctor.fix.credentials",
+    "detail": []
+  },
+  {
+    "name": "sandbox",
+    "title": "Local command isolation",
+    "status": "ok",
+    "fixHintKey": "doctor.fix.sandbox",
+    "detail": []
+  },
+  {
+    "name": "connection",
+    "title": "Daemon connection",
+    "status": "ok",
+    "fixHintKey": "doctor.fix.connection",
+    "detail": []
+  },
+  {
+    "name": "disk",
+    "title": "Available disk space",
+    "status": "ok",
+    "fixHintKey": "doctor.fix.disk",
+    "detail": []
+  },
+  {
+    "name": "accounts",
+    "title": "Model accounts",
+    "status": "ok",
+    "fixHintKey": "doctor.fix.accounts",
+    "detail": []
+  },
+  {
+    "name": "plugins",
+    "title": "Plugin integrity",
+    "status": "ok",
+    "fixHintKey": "doctor.fix.plugins",
+    "detail": []
+  },
+  {
+    "name": "mcp",
+    "title": "MCP command isolation",
+    "status": "ok",
+    "fixHintKey": "doctor.fix.mcp",
+    "detail": []
+  }
+]

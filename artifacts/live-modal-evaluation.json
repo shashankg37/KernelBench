@@ -1,0 +1,192 @@
+{
+  "status": "passed",
+  "gpu_name": "Tesla T4",
+  "gpu_driver": "620.70.10",
+  "torch_version": "2.6.0+cu124",
+  "triton_version": "3.2.0",
+  "cuda_version": "12.4",
+  "results": [
+    {
+      "shape": [
+        1025
+      ],
+      "seed": 7,
+      "passed": true,
+      "checks": [
+        {
+          "input_case": "random",
+          "passed": true,
+          "max_abs_error": 0.0,
+          "max_rel_error": 0.0,
+          "reference_finite": true,
+          "candidate_finite": true
+        },
+        {
+          "input_case": "zeros",
+          "passed": true,
+          "max_abs_error": 0.0,
+          "max_rel_error": 0.0,
+          "reference_finite": true,
+          "candidate_finite": true
+        },
+        {
+          "input_case": "large_magnitudes",
+          "passed": true,
+          "max_abs_error": 0.0,
+          "max_rel_error": 0.0,
+          "reference_finite": true,
+          "candidate_finite": true
+        }
+      ],
+      "baseline": {
+        "median_ms": 0.009904743172228336,
+        "iqr_ms": 0.005413412116467953,
+        "samples_ms": [
+          0.012773783877491951,
+          0.013020235113799572,
+          0.009904743172228336,
+          0.007360371761023998,
+          0.006994977127760649
+        ],
+        "cold_start_discarded": true
+      },
+      "candidate": {
+        "median_ms": 0.00361820706166327,
+        "iqr_ms": 2.679135650396347e-05,
+        "samples_ms": [
+          0.00361820706166327,
+          0.0035376548767089844,
+          0.003637953894212842,
+          0.0036450575571507215,
+          0.0036111625377088785
+        ],
+        "cold_start_discarded": true
+      },
+      "speedup": 2.7374727326067347
+    },
+    {
+      "shape": [
+        65537
+      ],
+      "seed": 11,
+      "passed": true,
+      "checks": [
+        {
+          "input_case": "random",
+          "passed": true,
+          "max_abs_error": 0.0,
+          "max_rel_error": 0.0,
+          "reference_finite": true,
+          "candidate_finite": true
+        },
+        {
+          "input_case": "zeros",
+          "passed": true,
+          "max_abs_error": 0.0,
+          "max_rel_error": 0.0,
+          "reference_finite": true,
+          "candidate_finite": true
+        },
+        {
+          "input_case": "large_magnitudes",
+          "passed": true,
+          "max_abs_error": 0.0,
+          "max_rel_error": 0.0,
+          "reference_finite": true,
+          "candidate_finite": true
+        }
+      ],
+      "baseline": {
+        "median_ms": 0.009651720523834229,
+        "iqr_ms": 0.00013060495257377625,
+        "samples_ms": [
+          0.009775255806744099,
+          0.009634233079850674,
+          0.009644650854170322,
+          0.009780838154256344,
+          0.009651720523834229
+        ],
+        "cold_start_discarded": true
+      },
+      "candidate": {
+        "median_ms": 0.005622805096209049,
+        "iqr_ms": 8.781393989920616e-05,
+        "samples_ms": [
+          0.005831441842019558,
+          0.005593302194029093,
+          0.005681116133928299,
+          0.005622805096209049,
+          0.005576185882091522
+        ],
+        "cold_start_discarded": true
+      },
+      "speedup": 1.7165312257295764
+    },
+    {
+      "shape": [
+        1048576
+      ],
+      "seed": 19,
+      "passed": true,
+      "checks": [
+        {
+          "input_case": "random",
+          "passed": true,
+          "max_abs_error": 0.0,
+          "max_rel_error": 0.0,
+          "reference_finite": true,
+          "candidate_finite": true
+        },
+        {
+          "input_case": "zeros",
+          "passed": true,
+          "max_abs_error": 0.0,
+          "max_rel_error": 0.0,
+          "reference_finite": true,
+          "candidate_finite": true
+        },
+        {
+          "input_case": "large_magnitudes",
+          "passed": true,
+          "max_abs_error": 0.0,
+          "max_rel_error": 0.0,
+          "reference_finite": true,
+          "candidate_finite": true
+        }
+      ],
+      "baseline": {
+        "median_ms": 0.11536931246519089,
+        "iqr_ms": 3.442913293838501e-05,
+        "samples_ms": [
+          0.1153559610247612,
+          0.1154511347413063,
+          0.11539280414581299,
+          0.11536931246519089,
+          0.1153583750128746
+        ],
+        "cold_start_discarded": true
+      },
+      "candidate": {
+        "median_ms": 0.038161903619766235,
+        "iqr_ms": 3.618746995925903e-05,
+        "samples_ms": [
+          0.03818780928850174,
+          0.03817790001630783,
+          0.038161903619766235,
+          0.03814171254634857,
+          0.038099806755781174
+        ],
+        "cold_start_discarded": true
+      },
+      "speedup": 3.0231540233080647
+    }
+  ],
+  "run_id": "run-2b7329ecf6f6",
+  "candidate_id": "run-2b7329ecf6f6-candidate-1012bc39",
+  "sandbox_id": "sb-nqAmRtkxHOQYQ1pwfuSTyG",
+  "modal_gpu_requested": "T4",
+  "modal_image": "kernelbench-gpu",
+  "execution_backend": "modal",
+  "gpu_target": "T4",
+  "elapsed_seconds": 19.991887942999938
+}

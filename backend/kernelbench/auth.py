@@ -3,6 +3,7 @@ from __future__ import annotations
 import secrets
 import sqlite3
 import time
+import re
 from pathlib import Path
 
 import jwt
@@ -49,7 +50,7 @@ def install_auth(app, settings):
         CREATE TABLE IF NOT EXISTS google_users (subject TEXT PRIMARY KEY, user_id TEXT UNIQUE NOT NULL);
         """)
         db.execute("INSERT OR IGNORE INTO config VALUES ('secret', ?)", (secrets.token_urlsafe(48),))
-        secret = settings.jwt_secret or db.execute("SELECT value FROM config WHERE name='secret'").fetchone()[0]
+        secret = settings.jwt_secret or db.execute("SELECT value FROM config WHERE name='secret'").fetchone()["value"]
     if len(secret) < 32:
         raise ValueError("KERNELBENCH_JWT_SECRET must contain at least 32 characters")
 
@@ -72,10 +73,66 @@ def install_auth(app, settings):
         except jwt.InvalidTokenError:
             return None
 
+    def require_human(request):
+        if getattr(request.state, "workflow", None):
+            raise HTTPException(403, "Workflow credentials cannot record human decisions.")
+        current = session(request)
+        if not current:
+            raise HTTPException(401, "A signed-in human reviewer is required.")
+        return current[0]
+
+    def issue_workflow_token(run_id="*", generation_id=None, ranking_only=False):
+        now = int(time.time())
+        return jwt.encode({"sub": "kernelbench-harness", "jti": secrets.token_urlsafe(24),
+                           "iat": now, "exp": now + max(3600, settings.harness_timeout_seconds + 300),
+                           "iss": "kernelbench", "aud": "kernelbench-workflow",
+                           "run_id": run_id,
+                           **({"generation_id": generation_id} if generation_id else {}),
+                           **({"ranking_only": True} if ranking_only else {})}, secret, algorithm="HS256")
+
+    app.state.require_human = require_human
+    app.state.issue_workflow_token = issue_workflow_token
+
+    def workflow_access(claims, method, path):
+        target = claims["run_id"]
+        if claims.get("ranking_only"):
+            return ((method == "GET" and path == f"/runs/{target}")
+                    or (method == "POST" and path in {f"/runs/{target}/model-calls", f"/runs/{target}/sys1-decisions"}))
+        if "generation_id" in claims:
+            return ((method == "GET" and path in {"/playbook", f"/runs/{target}"})
+                    or (method == "POST" and path == f"/runs/{target}/generation/{claims['generation_id']}/model-calls"))
+        if method == "GET" and path == "/playbook":
+            return True
+        if target == "*" and method == "POST" and path in {"/runs", "/playbook/proposals", "/playbook/validate"}:
+            return True
+        match = re.fullmatch(r"/runs/([^/]+)(.*)", path)
+        if not match or (target != "*" and match[1] != target):
+            return False
+        suffix = match[2]
+        if method == "GET":
+            return suffix in {"", "/replay"}
+        return method == "POST" and (suffix in {
+            "/candidates", "/planner-output", "/model-calls", "/sys1-decisions", "/finish", "/harness/claim"
+        } or re.fullmatch(r"/candidates/[^/]+/evaluate", suffix) is not None)
+
     @app.middleware("http")
     async def authenticate(request: Request, call_next):
         public = {"/health", "/auth/login", "/auth/register", "/auth/logout", "/auth/google", "/auth/google/config"}
-        if settings.auth_enabled and request.url.path not in public:
+        bearer = request.headers.get("authorization", "")
+        workflow = None
+        if bearer.startswith("Bearer "):
+            try:
+                workflow = jwt.decode(bearer[7:], secret, algorithms=["HS256"],
+                                      issuer="kernelbench", audience="kernelbench-workflow",
+                                      options={"require": ["sub", "jti", "iat", "exp", "run_id"]})
+            except jwt.InvalidTokenError:
+                if not await run_in_threadpool(session, request):
+                    return JSONResponse({"detail": "Invalid or expired credential."}, status_code=401)
+        if workflow:
+            if not workflow_access(workflow, request.method, request.url.path):
+                return JSONResponse({"detail": "Workflow credentials cannot access this action."}, status_code=403)
+            request.state.workflow = workflow
+        elif settings.auth_enabled and request.url.path not in public:
             current = await run_in_threadpool(session, request)
             if not current:
                 return JSONResponse({"detail": "Sign in to continue."}, status_code=401)
@@ -92,13 +149,19 @@ def install_auth(app, settings):
 
     router = APIRouter(prefix="/auth")
 
+    @router.post("/workflow-token")
+    def workflow_token(request: Request, response: Response):
+        require_human(request)
+        response.headers["Cache-Control"] = "no-store"
+        return {"token": issue_workflow_token(), "audience": "kernelbench-workflow"}
+
     def throttle(request):
         address = request.client.host
         now = int(time.time())
         with connect() as db:
             db.execute("BEGIN IMMEDIATE")
             db.execute("DELETE FROM attempts WHERE timestamp<?", (now - 900,))
-            count = db.execute("SELECT COUNT(*) FROM attempts WHERE address=?", (address,)).fetchone()[0]
+            count = db.execute("SELECT COUNT(*) AS total FROM attempts WHERE address=?", (address,)).fetchone()["total"]
             if count >= 30:
                 raise HTTPException(429, "Too many attempts. Try again in 15 minutes.")
             db.execute("INSERT INTO attempts VALUES (?, ?)", (address, now))

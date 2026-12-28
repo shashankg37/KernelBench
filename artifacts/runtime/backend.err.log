@@ -1,0 +1,11 @@
+INFO:     Loading environment from '.env'
+INFO:     Started server process [874]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8767 (Press CTRL+C to quit)
+/home/aman/.venvs/kernelbench/lib/python3.12/site-packages/modal/config.py:393: UserWarning: The Modal config file at `/mnt/c/Users/Aman/.modal.toml` can be accessed by other users on this machine. We recommend setting restrictive permissions on this file, which typically contains API credentials.
+  warnings.warn(
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [874]
