@@ -214,23 +214,23 @@ body[data-page="evaluation"] .candidate th { font-weight: 500; color: #a2a2a2; }
 
 /* An icon rail expands over the page on hover or keyboard focus. */
 body:is([data-page], .studio-page) { padding-left: 64px; }
-aside.workbench-sidebar { width: 64px; padding: 22px 9px; overflow-x: hidden; }
+aside.workbench-sidebar:not(.persistent-navigation) { width: 64px; padding: 22px 9px; overflow-x: hidden; }
 .sidebar-header { display: flex; align-items: center; height: 38px; margin-bottom: 20px; }
-.sidebar-header .workbench-brand { position: relative; width: 28px; min-width: 28px; margin: 0 8px; }
-.sidebar-header .sidebar-logo-full { position: absolute; left: 0; width: 155px; max-width: none; opacity: 0; }
-.sidebar-header .sidebar-logo-mark { display: block; width: 28px; height: 28px; }
-.workbench-sidebar .nav-text { display: block; white-space: nowrap; opacity: 0; flex: none; }
+.workbench-sidebar:not(.persistent-navigation) .sidebar-header .workbench-brand { position: relative; width: 28px; min-width: 28px; margin: 0 8px; }
+.workbench-sidebar:not(.persistent-navigation) .sidebar-header .sidebar-logo-full { position: absolute; left: 0; width: 155px; max-width: none; opacity: 0; }
+.workbench-sidebar:not(.persistent-navigation) .sidebar-header .sidebar-logo-mark { display: block; width: 28px; height: 28px; }
+.workbench-sidebar:not(.persistent-navigation) .nav-text { display: block; white-space: nowrap; opacity: 0; flex: none; }
 .workbench-sidebar .sidebar-signout { min-height: 42px; }
-.workbench-sidebar:is(:hover, :has(:focus-visible)) { width: min(300px, 100vw); box-shadow: 12px 0 32px #0008; }
-.workbench-sidebar:is(:hover, :has(:focus-visible)) .workbench-brand { width: 155px; }
-.workbench-sidebar:is(:hover, :has(:focus-visible)) .sidebar-logo-mark { opacity: 0; }
-.workbench-sidebar:is(:hover, :has(:focus-visible)) :is(.sidebar-logo-full, .nav-text) { opacity: 1; }
+.workbench-sidebar:not(.persistent-navigation):is(:hover, :has(:focus-visible)) { width: min(300px, 100vw); box-shadow: 12px 0 32px #0008; }
+.workbench-sidebar:not(.persistent-navigation):is(:hover, :has(:focus-visible)) .workbench-brand { width: 155px; }
+.workbench-sidebar:not(.persistent-navigation):is(:hover, :has(:focus-visible)) .sidebar-logo-mark { opacity: 0; }
+.workbench-sidebar:not(.persistent-navigation):is(:hover, :has(:focus-visible)) :is(.sidebar-logo-full, .nav-text) { opacity: 1; }
 
 /* Opt the rail back into motion despite the shared transition reset. */
 @media (prefers-reduced-motion: no-preference) {
-  aside.workbench-sidebar { transition: width 240ms cubic-bezier(.22,.75,.25,1), box-shadow 200ms ease !important; }
-  .workbench-sidebar :is(.nav-text, .sidebar-logo-full, .sidebar-logo-mark) { transition: opacity 120ms ease !important; }
-  .workbench-sidebar:is(:hover, :has(:focus-visible)) :is(.nav-text, .sidebar-logo-full) { transition-delay: 65ms !important; }
+  aside.workbench-sidebar:not(.persistent-navigation) { transition: width 240ms cubic-bezier(.22,.75,.25,1), box-shadow 200ms ease !important; }
+  .workbench-sidebar:not(.persistent-navigation) :is(.nav-text, .sidebar-logo-full, .sidebar-logo-mark) { transition: opacity 120ms ease !important; }
+  .workbench-sidebar:not(.persistent-navigation):is(:hover, :has(:focus-visible)) :is(.nav-text, .sidebar-logo-full) { transition-delay: 65ms !important; }
 }
 
 /* Separate review actions match the verdict-banner reference. */

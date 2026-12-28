@@ -102,3 +102,18 @@ main h3{font-size:16px}
 .setup-code-column>.mac-terminal{min-height:400px}
 .setup-code-column>.mac-terminal>.code-editor{min-height:330px}
 }
+/* Persistent navigation owns branding visibility independently of legacy hover shells. */
+.workbench-sidebar.persistent-navigation .workbench-brand{width:180px!important;min-width:0;margin:0!important;position:relative;overflow:visible!important}
+.workbench-sidebar.persistent-navigation .sidebar-logo-full{position:static!important;height:auto!important;opacity:1!important;visibility:visible!important}
+.workbench-sidebar.persistent-navigation .sidebar-signout .nav-text{display:block!important;opacity:1!important;visibility:visible!important;white-space:nowrap}
+.workbench-sidebar.persistent-navigation .sidebar-signout{min-height:44px}
+@media(prefers-reduced-motion:no-preference){
+.workbench-sidebar.persistent-navigation .sidebar-logo-full,.workbench-sidebar.persistent-navigation .sidebar-signout .nav-text{transform:translateX(0);transition:transform 180ms ease,filter 180ms ease!important}
+.workbench-sidebar.persistent-navigation:is(:hover,:focus-within) .sidebar-logo-full,.workbench-sidebar.persistent-navigation .sidebar-signout:is(:hover,:focus-visible) .nav-text{transform:translateX(3px);filter:brightness(1.15)}
+.workbench-sidebar.persistent-navigation #workbench-navigation .navigation-button{transition:background-color 160ms ease,color 160ms ease!important}
+}
+@media(max-width:800px){
+.workbench-sidebar.persistent-navigation .workbench-brand{width:28px!important}
+.workbench-sidebar.persistent-navigation .sidebar-logo-mark{opacity:1!important;visibility:visible!important}
+.workbench-sidebar.persistent-navigation .sidebar-signout .nav-text{display:none!important}
+}
