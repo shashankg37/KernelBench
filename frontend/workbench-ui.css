@@ -71,17 +71,7 @@ main h3{font-size:16px}
 .candidate-detail .candidate{height:auto!important;min-height:0!important;overflow:visible!important}
 .candidate-detail .candidate>.mac-terminal{flex-shrink:0!important;min-height:390px!important}
 .source-comparison>.mac-terminal{min-height:370px;flex-shrink:0}
-/* Navigation is rendered at its final width in server HTML and React. */
-.workbench-sidebar.persistent-navigation{width:240px!important;background:#101012!important;overflow-y:auto}
-.workbench-sidebar.persistent-navigation .sidebar-header{display:flex!important;padding:20px 12px!important}
-.workbench-sidebar.persistent-navigation .sidebar-logo-full{display:block!important;width:180px;max-width:100%}
-.workbench-sidebar.persistent-navigation .sidebar-logo-mark{display:none!important}
-.workbench-sidebar.persistent-navigation #workbench-navigation{display:flex!important;flex-direction:column;padding:8px!important;border-top:1px solid #2a2a2e}
-.workbench-sidebar.persistent-navigation #workbench-navigation .nav-text{display:inline!important;visibility:visible!important;opacity:1!important;position:static!important;width:auto!important;height:auto!important;clip:auto!important;overflow:visible!important;white-space:normal!important;font-size:13px}
-.workbench-sidebar.persistent-navigation #workbench-navigation .navigation-group{display:block;color:#a1a1aa;font-size:11px;text-transform:uppercase;letter-spacing:.08em;padding:14px 12px 4px}
-.workbench-sidebar.persistent-navigation #workbench-navigation a{justify-content:flex-start!important;gap:12px!important;min-height:42px!important}
-.workbench-sidebar.persistent-navigation~main{margin-left:264px!important;width:calc(100% - 288px)!important}
-.workbench-sidebar.persistent-navigation~.run-progress{margin-left:264px}
+
 #create-form.setup-create-form{align-items:stretch!important}
 .setup-code-column{display:flex;flex-direction:column}
 .setup-code-column>.mac-terminal{display:flex!important;flex-direction:column;flex:1;min-height:500px;margin:0}
@@ -90,30 +80,34 @@ main h3{font-size:16px}
 .shape-builder>label:first-child{display:flex!important;align-items:center;gap:8px}
 .shape-builder input[type=checkbox]{width:16px!important;height:16px!important;margin:0}
 @media(max-width:800px){
-.workbench-sidebar.persistent-navigation{width:56px!important}
-.workbench-sidebar.persistent-navigation .sidebar-header{padding:14px 8px!important}
-.workbench-sidebar.persistent-navigation .sidebar-logo-full{display:none!important}
-.workbench-sidebar.persistent-navigation .sidebar-logo-mark{display:block!important;width:26px}
-.workbench-sidebar.persistent-navigation #workbench-navigation .nav-text,.workbench-sidebar.persistent-navigation #workbench-navigation .navigation-group{display:none!important}
-.workbench-sidebar.persistent-navigation #workbench-navigation{padding:4px!important}
-.workbench-sidebar.persistent-navigation #workbench-navigation a{justify-content:center!important;padding:10px 4px!important}
-.workbench-sidebar.persistent-navigation~main{margin-left:72px!important;width:calc(100% - 88px)!important}
-.workbench-sidebar.persistent-navigation~.run-progress{margin-left:72px}
 .setup-code-column>.mac-terminal{min-height:400px}
 .setup-code-column>.mac-terminal>.code-editor{min-height:330px}
 }
-/* Persistent navigation owns branding visibility independently of legacy hover shells. */
-.workbench-sidebar.persistent-navigation .workbench-brand{width:180px!important;min-width:0;margin:0!important;position:relative;overflow:visible!important}
-.workbench-sidebar.persistent-navigation .sidebar-logo-full{position:static!important;height:auto!important;opacity:1!important;visibility:visible!important}
-.workbench-sidebar.persistent-navigation .sidebar-signout .nav-text{display:block!important;opacity:1!important;visibility:visible!important;white-space:nowrap}
-.workbench-sidebar.persistent-navigation .sidebar-signout{min-height:44px}
+
 @media(prefers-reduced-motion:no-preference){
-.workbench-sidebar.persistent-navigation .sidebar-logo-full,.workbench-sidebar.persistent-navigation .sidebar-signout .nav-text{transform:translateX(0);transition:transform 180ms ease,filter 180ms ease!important}
-.workbench-sidebar.persistent-navigation:is(:hover,:focus-within) .sidebar-logo-full,.workbench-sidebar.persistent-navigation .sidebar-signout:is(:hover,:focus-visible) .nav-text{transform:translateX(3px);filter:brightness(1.15)}
-.workbench-sidebar.persistent-navigation #workbench-navigation .navigation-button{transition:background-color 160ms ease,color 160ms ease!important}
 }
 @media(max-width:800px){
-.workbench-sidebar.persistent-navigation .workbench-brand{width:28px!important}
-.workbench-sidebar.persistent-navigation .sidebar-logo-mark{opacity:1!important;visibility:visible!important}
-.workbench-sidebar.persistent-navigation .sidebar-signout .nav-text{display:none!important}
+}
+/* A stable icon rail expands over the content without shifting the page. */
+.workbench-sidebar.persistent-navigation{width:64px!important;padding:16px 8px!important;background:#101012!important;overflow:hidden!important;z-index:100;box-shadow:none}
+.workbench-sidebar.persistent-navigation:is(:hover,:focus-within){width:min(280px,calc(100vw - 16px))!important;box-shadow:12px 0 32px #0008}
+.workbench-sidebar.persistent-navigation .sidebar-header{display:flex!important;padding:8px!important;margin-bottom:12px;height:42px;flex-shrink:0}
+.workbench-sidebar.persistent-navigation .workbench-brand{position:relative;width:180px!important;min-width:180px;margin:0!important;min-height:30px;overflow:visible!important}
+.workbench-sidebar.persistent-navigation .sidebar-logo-full{display:block!important;position:absolute!important;left:0;top:0;width:180px!important;max-width:none!important;height:30px!important;object-fit:contain;object-position:left center;opacity:0!important}
+.workbench-sidebar.persistent-navigation .sidebar-logo-mark{display:block!important;width:28px!important;height:28px!important;max-width:none;opacity:1!important}
+.workbench-sidebar.persistent-navigation #workbench-navigation{display:flex!important;flex-direction:column;padding:0!important;border-top:1px solid #2a2a2e;overflow-x:hidden}
+.workbench-sidebar.persistent-navigation #workbench-navigation .navigation-button,.workbench-sidebar.persistent-navigation .sidebar-signout{display:flex!important;align-items:center;justify-content:flex-start!important;gap:12px!important;padding:10px 14px!important;min-height:42px;width:100%;flex-shrink:0}
+.workbench-sidebar.persistent-navigation #workbench-navigation .nav-text,.workbench-sidebar.persistent-navigation .sidebar-signout .nav-text{display:block!important;white-space:nowrap!important;font-size:13px;opacity:0!important;flex:none;transform:translateX(-5px)}
+.workbench-sidebar.persistent-navigation #workbench-navigation .navigation-group{display:block!important;white-space:nowrap;font-size:11px;color:#a1a1aa;text-transform:uppercase;letter-spacing:.08em;height:38px;min-height:38px;padding:14px 14px 4px;opacity:0}
+.workbench-sidebar.persistent-navigation:is(:hover,:focus-within) #workbench-navigation .nav-text,.workbench-sidebar.persistent-navigation:is(:hover,:focus-within) .sidebar-signout .nav-text,.workbench-sidebar.persistent-navigation:is(:hover,:focus-within) .sidebar-logo-full,.workbench-sidebar.persistent-navigation:is(:hover,:focus-within) #workbench-navigation .navigation-group{opacity:1!important;transform:translateX(0)}
+.workbench-sidebar.persistent-navigation:is(:hover,:focus-within) .sidebar-logo-mark{opacity:0!important}
+.workbench-sidebar.persistent-navigation~main{margin-left:24px!important;width:calc(100% - 48px)!important}
+.workbench-sidebar.persistent-navigation~.run-progress{margin-left:24px}
+@media(prefers-reduced-motion:no-preference){
+.workbench-sidebar.persistent-navigation{transition:width 240ms cubic-bezier(.22,.75,.25,1),box-shadow 200ms ease!important}
+.workbench-sidebar.persistent-navigation #workbench-navigation .nav-text,.workbench-sidebar.persistent-navigation .sidebar-signout .nav-text,.workbench-sidebar.persistent-navigation .sidebar-logo-full,.workbench-sidebar.persistent-navigation .sidebar-logo-mark,.workbench-sidebar.persistent-navigation #workbench-navigation .navigation-group{transition:opacity 140ms ease,transform 180ms ease!important}
+}
+@media(max-width:800px){
+.workbench-sidebar.persistent-navigation~main{margin-left:12px!important;width:calc(100% - 24px)!important}
+.workbench-sidebar.persistent-navigation~.run-progress{margin-left:12px}
 }

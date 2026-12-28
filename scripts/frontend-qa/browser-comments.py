@@ -24,7 +24,7 @@ with sync_playwright() as pw:
  for delay in [0,200,800]:
   p.wait_for_timeout(delay)
   assert p.locator('#workbench-navigation .nav-text').first.is_visible()
-  assert p.locator('.workbench-sidebar').evaluate('(e)=>e.getBoundingClientRect().width')==240
+  assert p.locator('.workbench-sidebar').evaluate('(e)=>e.getBoundingClientRect().width')==64
  assert p.locator('select').count()==0
  assert p.locator('.navigation-toggle,.sidebar-run-picker').count()==0
  heights=p.evaluate('()=>[document.querySelector(".setup-code-column>.mac-terminal").getBoundingClientRect().height,document.querySelector(".setup-options").getBoundingClientRect().height]')
@@ -35,7 +35,7 @@ with sync_playwright() as pw:
  assert p.locator('input[name=shapes]').input_value()=='[[32, 64], [128, 256]]'
  p.set_viewport_size({'width':375,'height':900})
  p.wait_for_timeout(200)
- assert abs(p.locator('.workbench-sidebar').evaluate('(e)=>e.getBoundingClientRect().width')-56)<1
+ assert abs(p.locator('.workbench-sidebar').evaluate('(e)=>e.getBoundingClientRect().width')-64)<1
  assert p.evaluate('document.documentElement.scrollWidth')==375
  p.screenshot(path=d/'comment-fixes-mobile.png',full_page=True)
  print('PASS stable navigation labels and width, removed menu and run selector, custom shapes dropdown, matching panel heights, mobile overflow.')
