@@ -1,4 +1,5 @@
 import BenchmarkCharts from '../BenchmarkCharts';
+import { rankCandidates } from '../candidate-ranking';
 import CodeEditor from '../CodeEditor';
 import { useRef, useState } from 'react';
 import useAction from '../useAction';
@@ -61,7 +62,7 @@ function VerdictBanner({ candidate, approval, best, busy, review }) {
   </div>;
 }
 
-function CandidateCard({ candidate, evaluation, best, approval, busy, evaluate, review }) {
+function CandidateCard({ candidate, evaluation, best, approval, busy, evaluate, review, rank }) {
   const id = candidate.candidate_id;
   const latest = candidate.evaluations?.at(-1);
   const reason = latest?.reason?.replace(/\x1b\[[0-9;]*m/g, '');
@@ -77,7 +78,14 @@ function CandidateCard({ candidate, evaluation, best, approval, busy, evaluate, 
     {evaluation && <details><summary>Candidate code &amp; evidence</summary><CodeEditor value={candidate.code} readOnly label={`Source for ${id}`} /><pre>{pretty(latest ?? {})}</pre></details>}
     <button type="button" aria-label={`Evaluate on GPU: ${id}`} disabled={busy || !passed} onClick={() => evaluate(candidate)}>Evaluate on GPU</button>
   </div>;
+  const ranking = candidate.sys1 && latest?.status === 'passed' ? candidate.sys1 : null;
   return <article className="candidate" data-candidate-id={id}>
+    {rank && <div className="candidate-evidence" aria-label={`Candidate rank ${rank}`}>
+      <strong>Rank #{rank} · {ranking?.model === 'agnes-sys1-1.0' ? 'Sys1' : 'Measured speedup'}</strong>
+      <p>{id} · Round {candidate.round_index + 1}</p>
+      {ranking && <><p>Ranking score: {format(ranking.rank_score, 2)} · Risk score: {format(ranking.risk_score, 2)}</p><p>{ranking.reason}</p></>}
+      <p>Ranking is advisory. Approval requires a separate human decision.</p>
+    </div>}
     {evaluation ? <>
       <VerdictBanner candidate={candidate} approval={approval} best={best} busy={busy} review={review} />
       {intro}
@@ -110,9 +118,12 @@ export default function RunReview({ initial, evaluation = false }) {
   const candidates = run?.candidates ?? [];
   const round = Math.max(-1, ...candidates.map(candidate => candidate.round_index)) + 1;
   const exhausted = run && round >= run.spec.iteration_budget;
-  const ready = initial.readiness?.checks?.http_generation?.configured;
+  const ready = initial.readiness?.checks?.harness_generation?.configured;
   const eligible = candidates.filter(candidate => candidate.gate?.passed && !candidate.evaluations?.length);
   const best = candidates.filter(canApprove).sort((a, b) => medianSpeedup(b) - medianSpeedup(a))[0];
+  const ranked = rankCandidates(candidates);
+  const ranks = new Map(ranked.filter(candidate => candidate.gate?.passed && medianSpeedup(candidate) !== null)
+    .map((candidate, index) => [candidate.candidate_id, index + 1]));
   const groups = Map.groupBy([...candidates].sort((a, b) => a.round_index - b.round_index), candidate => candidate.round_index);
   const error = action.error || (initial.error && !updated);
   const message = action.message || (!updated && initial.error) || (!initial.loading && !initial.runId && 'Choose a run from My runs to continue.');
@@ -202,8 +213,11 @@ export default function RunReview({ initial, evaluation = false }) {
             <h2>Triton candidates</h2><p id="candidate-count">{candidates.length} {candidates.length === 1 ? 'candidate' : 'candidates'} across all rounds</p>
           </>}
           <div id="candidates" className="candidate-list">
-            {Array.from(groups, ([index, group]) => <Round key={index} index={index} group={group} run={run} best={best}
-              evaluation={evaluation} busy={action.busy} evaluate={evaluate} review={openReview} />)}
+            {evaluation ? ranked.map(candidate => <CandidateCard key={candidate.candidate_id} candidate={candidate}
+              evaluation best={candidate === best} rank={ranks.get(candidate.candidate_id)}
+              approval={run.approvals.findLast(item => item.candidate_id === candidate.candidate_id)}
+              busy={action.busy} evaluate={evaluate} review={openReview} />) : Array.from(groups, ([index, group]) => <Round key={index} index={index} group={group} run={run} best={best}
+              evaluation={evaluation} busy={action.busy} evaluate={evaluate} review={openReview} ranks={ranks} />)}
             {!candidates.length && <p className="empty">No candidates yet. Generate candidates to start the comparison.</p>}
           </div>
           {!evaluation && <>
@@ -234,9 +248,9 @@ export default function RunReview({ initial, evaluation = false }) {
   </>;
 }
 
-function Round({ index, group, run, best, ...props }) {
+function Round({ index, group, run, best, ranks, ...props }) {
   return <><h3 className="candidate-round">Round {index + 1}</h3><div className="round-candidates">
-    {group.map(candidate => <CandidateCard key={candidate.candidate_id} candidate={candidate} best={candidate === best}
+    {rankCandidates(group).map(candidate => <CandidateCard key={candidate.candidate_id} candidate={candidate} best={candidate === best} rank={ranks.get(candidate.candidate_id)}
       approval={run.approvals.findLast(item => item.candidate_id === candidate.candidate_id)} {...props} />)}
   </div></>;
 }

@@ -75,13 +75,16 @@ class Ledger:
             )
 
     def append(self, run_id: str, event_type: str, payload: dict[str, Any]) -> dict[str, Any]:
-        created_at = datetime.now(timezone.utc).isoformat()
         with self._connect() as db:
-            cursor = db.execute(
-                "INSERT INTO events(run_id, event_type, created_at, payload_json) VALUES (?, ?, ?, ?)",
-                (run_id, event_type, created_at, json.dumps(payload, separators=(",", ":"))),
-            )
-            event_id = cursor.lastrowid
+            return self._append_in_transaction(db, run_id, event_type, payload)
+
+    def _append_in_transaction(self, db, run_id, event_type, payload):
+        created_at = datetime.now(timezone.utc).isoformat()
+        cursor = db.execute(
+            "INSERT INTO events(run_id, event_type, created_at, payload_json) VALUES (?, ?, ?, ?)",
+            (run_id, event_type, created_at, json.dumps(payload, separators=(",", ":"))),
+        )
+        event_id = cursor.lastrowid
         return {
             "event_id": event_id,
             "run_id": run_id,
@@ -99,22 +102,157 @@ class Ledger:
         self.require_run(run_id)
         candidate_id = f"{run_id}-candidate-{uuid4().hex[:8]}"
         gate = check_candidate(submission.code)
-        self.append(
-            run_id,
-            "candidate.submitted",
-            {"candidate_id": candidate_id, **submission.model_dump()},
-        )
-        self.append(
-            run_id,
-            "gate.decided",
-            {"candidate_id": candidate_id, "gate": "ast-rules", "passed": gate.passed, "reasons": list(gate.reasons)},
-        )
-        return next(event for event in self.events(run_id) if event["event_type"] == "candidate.submitted" and event["data"]["candidate_id"] == candidate_id)
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            events = self._transaction_events(db, run_id)
+            if self._active_generation(events):
+                raise ValueError("Harness generation is in progress; refresh the run before submitting candidates")
+            if any(e["event_type"] == "copilot.confirmed" for e in events):
+                self._require_active_harness(events)
+                spec = events[0]["data"]["spec"]
+                if submission.round_index >= spec["iteration_budget"]:
+                    raise ValueError("Candidate round exceeds the confirmed plan")
+                count = sum(e["event_type"] == "candidate.submitted" and e["data"]["round_index"] == submission.round_index for e in events)
+                if count >= 3:
+                    raise ValueError("The confirmed round already has three candidates")
+            submitted = self._append_in_transaction(db, run_id, "candidate.submitted", {"candidate_id": candidate_id, **submission.model_dump()})
+            self._append_in_transaction(db, run_id, "gate.decided", {"candidate_id": candidate_id, "gate": "ast-rules", "passed": gate.passed, "reasons": list(gate.reasons)})
+        return submitted
+
+    @staticmethod
+    def _active_generation(events):
+        starts = [e["data"] for e in events if e["event_type"] == "generation.started"]
+        stopped = {e["data"]["generation_id"] for e in events
+                   if e["event_type"] in {"generation.completed", "generation.failed"}}
+        return next((s for s in starts if s["generation_id"] not in stopped), None)
+
+    def begin_generation(self, run_id: str, round_index: int) -> str:
+        self.require_run(run_id)
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            events = self._transaction_events(db, run_id)
+            if any(e["event_type"] == "copilot.confirmed" for e in events):
+                raise ValueError("Copilot runs execute only through their run-scoped Harness workflow.")
+            if self._active_generation(events):
+                raise ValueError("Harness generation is already in progress for this run")
+            if round_index >= events[0]["data"]["spec"]["iteration_budget"]:
+                raise ValueError("Generation round exceeds this run's iteration budget")
+            if any(e["event_type"] == "candidate.submitted" and e["data"]["round_index"] == round_index for e in events):
+                raise ValueError("This round already has candidates; refresh the run and use the next round")
+            generation_id = uuid4().hex
+            self._append_in_transaction(db, run_id, "generation.started", {
+                "generation_id": generation_id, "round_index": round_index,
+                "executor": "kernelbench.optimization@0.1.0"})
+            return generation_id
+
+    def record_generation_call(self, run_id: str, generation_id: str, call: ModelCall):
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            active = self._active_generation(self._transaction_events(db, run_id))
+            if not active or active["generation_id"] != generation_id:
+                raise ValueError("This Harness generation is no longer active")
+            if call.role != "generator" or call.model != "agnes-3.0-flash":
+                raise ValueError("Manual generation requires an Agnes 3.0 Flash generator call")
+            return self._append_in_transaction(db, run_id, "model.call", {
+                **call.model_dump(), "generation_id": generation_id})
+
+    def complete_generation(self, run_id: str, generation_id: str):
+        from .generation import GenerationError, parse_candidates
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            events = self._transaction_events(db, run_id)
+            active = self._active_generation(events)
+            if not active or active["generation_id"] != generation_id:
+                raise ValueError("This Harness generation is no longer active")
+            calls = [e["data"] for e in events if e["event_type"] == "model.call"
+                     and e["data"].get("generation_id") == generation_id]
+            if not calls:
+                raise GenerationError("Harness exited without a recorded generation batch")
+            candidates = parse_candidates(calls[-1]["output"])
+            for candidate in candidates:
+                submission = CandidateSubmission(**candidate.model_dump(), round_index=active["round_index"])
+                candidate_id = f"{run_id}-candidate-{uuid4().hex[:8]}"
+                gate = check_candidate(submission.code)
+                self._append_in_transaction(db, run_id, "candidate.submitted", {"candidate_id": candidate_id, **submission.model_dump()})
+                self._append_in_transaction(db, run_id, "gate.decided", {"candidate_id": candidate_id,
+                    "gate": "ast-rules", "passed": gate.passed, "reasons": list(gate.reasons)})
+            self._append_in_transaction(db, run_id, "generation.completed", active)
+
+    def fail_generation(self, run_id: str, generation_id: str, reason: str):
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            active = self._active_generation(self._transaction_events(db, run_id))
+            if active and active["generation_id"] == generation_id:
+                self._append_in_transaction(db, run_id, "generation.failed", {**active, "reason": reason})
+
+    @staticmethod
+    def _transaction_events(db, run_id):
+        rows = db.execute("SELECT * FROM events WHERE run_id = ? ORDER BY event_id", (run_id,)).fetchall()
+        return [{"event_type": row["event_type"], "data": json.loads(row["payload_json"])} for row in rows]
+
+    @staticmethod
+    def _require_active_harness(events):
+        if not any(e["event_type"] == "harness.claimed" for e in events):
+            raise ValueError("Harness must claim the confirmed run before executing it")
+        if any(e["event_type"] in {"run.finished", "run.failed", "copilot.completed"} for e in events):
+            raise ValueError("This workflow has already stopped")
+
+    def claim_harness_run(self, run_id: str, session_id: str):
+        self.require_run(run_id)
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            events = self._transaction_events(db, run_id)
+            if not any(e["event_type"] == "copilot.confirmed" for e in events):
+                raise ValueError("Only confirmed copilot runs can be claimed")
+            if any(e["event_type"] in {"harness.claimed", "run.finished", "run.failed", "copilot.completed"} for e in events):
+                raise ValueError("Run already claimed or stopped; inspect its ledger instead of replaying it")
+            return self._append_in_transaction(db, run_id, "harness.claimed", {"session_id": session_id, "workflow": "kernelbench.optimization"})
+
+    def reserve_copilot_evaluation(self, run_id: str, candidate_id: str) -> int:
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            events = self._transaction_events(db, run_id)
+            self._require_active_harness(events)
+            spec = events[0]["data"]["spec"]
+            allocation = spec["gpu_time_budget_seconds"] // (spec["iteration_budget"] * 3)
+            reservations = [e["data"] for e in events if e["event_type"] == "harness.gpu_reserved"]
+            if any(e["candidate_id"] == candidate_id for e in reservations):
+                raise ValueError("Candidate evaluation was already reserved; inspect its recorded outcome")
+            if allocation < 1 or sum(e["seconds"] for e in reservations) + allocation > spec["gpu_time_budget_seconds"]:
+                raise ValueError("Confirmed GPU allocation is exhausted")
+            self._append_in_transaction(db, run_id, "harness.gpu_reserved", {"candidate_id": candidate_id, "seconds": allocation})
+            return allocation
+
+    def ranking_candidates(self, run_id: str) -> list[dict[str, Any]]:
+        run = self.get_run(run_id)
+        shapes = [case["shape"] for case in run["spec"]["shapes"]]
+        eligible = []
+        for candidate in run["candidates"]:
+            latest = (candidate.get("evaluations") or [{}])[-1]
+            results = latest.get("results", [])
+            if (candidate.get("gate", {}).get("passed") and latest.get("status") == "passed"
+                    and [item.get("shape") for item in results] == shapes
+                    and all(item.get("passed") is True
+                            and type(item.get("speedup")) in {int, float}
+                            and math.isfinite(item["speedup"]) and item["speedup"] > 0 for item in results)):
+                eligible.append(candidate)
+        return eligible
+
+    def record_ranking_fallback(self, run_id: str):
+        candidates = sorted(self.ranking_candidates(run_id), key=lambda candidate: statistics.median(
+            item["speedup"] for item in candidate["evaluations"][-1]["results"]), reverse=True)
+        if candidates:
+            return self.record_sys1_decisions(run_id, [{
+                "candidate_id": candidate["candidate_id"], "risk_score": 0,
+                "rank_score": (len(candidates) - index) / len(candidates), "action": "compile",
+                "reason": "Sys1 unavailable; ordered by deterministic GPU-measured median speedup.",
+            } for index, candidate in enumerate(candidates)], "rule-fallback")
 
     def record_sys1_decisions(self, run_id: str, decisions: list[dict[str, Any]], model: str = "agnes-sys1-1.0") -> dict[str, Any]:
         """Record post-verification Sys1 ranking for candidates that passed correctness."""
         run = self.get_run(run_id)
         candidates = {item["candidate_id"]: item for item in run["candidates"]}
+        eligible_ids = {candidate["candidate_id"] for candidate in self.ranking_candidates(run_id)}
         seen: set[str] = set()
         normalized = []
         for decision in decisions:
@@ -128,6 +266,8 @@ class Ledger:
             evaluations = candidate.get("evaluations", [])
             if not evaluations or evaluations[-1].get("status") != "passed":
                 raise ValueError("Sys1 may rank only candidates that passed deterministic GPU verification")
+            if candidate_id not in eligible_ids:
+                raise ValueError("Sys1 requires complete passing per-shape benchmark evidence")
             risk = float(decision["risk_score"])
             rank = float(decision["rank_score"])
             if not math.isfinite(risk) or not math.isfinite(rank):
@@ -410,7 +550,8 @@ class Ledger:
         return self.append(run_id, "approval.recorded", approval.model_dump(mode="json"))
 
     def require_run(self, run_id: str) -> None:
-        if not self.events(run_id):
+        events = self.events(run_id)
+        if not events or events[0]["event_type"] != "run.created":
             raise RunNotFoundError(run_id)
 
     def events(self, run_id: str | None = None) -> list[dict[str, Any]]:
@@ -434,13 +575,16 @@ class Ledger:
 
     def get_run(self, run_id: str) -> dict[str, Any]:
         events = self.events(run_id)
+        if not events or events[0]["event_type"] != "run.created":
+            raise RunNotFoundError(run_id)
         return self._project_run(run_id, events)
 
     def list_runs(self) -> list[dict[str, Any]]:
         grouped: dict[str, list[dict[str, Any]]] = {}
         for event in self.events():
             grouped.setdefault(event["run_id"], []).append(event)
-        return [self._project_run(run_id, events) for run_id, events in grouped.items()]
+        return [self._project_run(run_id, events) for run_id, events in grouped.items()
+                if events[0]["event_type"] == "run.created"]
 
     def _project_run(self, run_id: str, events: list[dict[str, Any]]) -> dict[str, Any]:
         if not events:
@@ -461,6 +605,9 @@ class Ledger:
                 if candidate:
                     candidate.setdefault("evaluations", []).append(event["data"])
         for event in events:
+            if event["event_type"] == "candidate.evaluated":
+                for candidate in submissions.values():
+                    candidate.pop("sys1", None)
             if event["event_type"] == "sys1.ranked":
                 for decision in event["data"]["decisions"]:
                     candidate = submissions.get(decision["candidate_id"])

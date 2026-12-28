@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -16,7 +17,10 @@ def _request(method: str, path: str, payload: dict | None = None) -> dict:
     settings = Settings.from_env()
     base = f"http://{settings.api_host}:{settings.api_port}"
     body = None if payload is None else json.dumps(payload).encode("utf-8")
-    request = Request(base + path, data=body, method=method, headers={"Content-Type": "application/json"})
+    headers = {"Content-Type": "application/json"}
+    if token := os.getenv("KERNELBENCH_API_TOKEN"):
+        headers["Authorization"] = f"Bearer {token}"
+    request = Request(base + path, data=body, method=method, headers=headers)
     try:
         with urlopen(request, timeout=900) as response:
             return json.loads(response.read())

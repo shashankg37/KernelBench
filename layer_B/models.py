@@ -2,7 +2,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Literal
 from uuid import uuid4
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, AwareDatetime, model_validator
 
 def uid() -> str:
     return str(uuid4())
@@ -34,9 +34,19 @@ class Step(Strict):
     input: Any = None
     output: Any = None
     error: str | None = None
-    latency: float = Field(default=0, ge=0)
+    latency: float = Field(default=0, ge=0, allow_inf_nan=False)
     tokens: int = Field(default=0, ge=0)
-    cost: float = Field(default=0, ge=0)
+    cost: float = Field(default=0, ge=0, allow_inf_nan=False)
+    started_at: AwareDatetime | None = None
+    ended_at: AwareDatetime | None = None
+
+    @model_validator(mode="after")
+    def valid_timing(self):
+        if (self.started_at is None) != (self.ended_at is None):
+            raise ValueError("Both step timestamps are required")
+        if self.started_at and self.ended_at < self.started_at:
+            raise ValueError("Step end precedes start")
+        return self
 
 class Trace(Strict):
     trace_id: str = Field(default_factory=lambda: uuid4().hex)
@@ -44,6 +54,10 @@ class Trace(Strict):
     timestamp: datetime = Field(default_factory=now)
     execution_status: Literal["success", "failed"]
     steps: list[Step]
+    config_version_id: str | None = None
+    evaluation_id: str | None = None
+    dataset_id: str | None = None
+    case_id: str | None = None
 
 class Diagnosis(Strict):
     failure_description: str

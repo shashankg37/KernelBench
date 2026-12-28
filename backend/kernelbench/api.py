@@ -1,22 +1,26 @@
 from __future__ import annotations
 
 from pathlib import Path
+from dataclasses import replace
 from time import monotonic
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 
 from .config import Settings
 from .auth import install_auth
+from .copilot import install_copilot
 from .ledger import Ledger, RunNotFoundError
 from .overview import summarize
-from .generation import GenerationError, GenerationNotConfigured, generate, parse_candidates
+from .generation import GenerationError
+from .harness import HarnessError
 from .colab_runner import ColabCliT4Runner, ColabExecutionError, ColabNotConfiguredError, ColabT4Runner
 from .modal_runner import ModalExecutionError, ModalNotConfiguredError, ModalSandboxRunner
 from .models import (
     ApprovalRequest,
     CandidateSubmission,
     GenerationRequest,
+    HarnessClaim,
     ModelCall,
     PlaybookProposal,
     PlaybookValidation,
@@ -81,48 +85,81 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
             raise HTTPException(status_code=404, detail="Run not found") from error
 
     @app.post("/runs/{run_id}/candidates", status_code=201)
-    def submit_candidate(run_id: str, submission: CandidateSubmission) -> dict[str, Any]:
+    def submit_candidate(run_id: str, submission: CandidateSubmission, request: Request) -> dict[str, Any]:
+        guard_copilot_run(run_id, request)
         try:
             event = active_ledger.add_candidate(run_id, submission)
             candidate_id = event["data"]["candidate_id"]
             return next(item for item in active_ledger.get_run(run_id)["candidates"] if item["candidate_id"] == candidate_id)
         except RunNotFoundError as error:
             raise HTTPException(status_code=404, detail="Run not found") from error
+        except ValueError as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
 
     @app.post("/runs/{run_id}/generate", status_code=201)
+    def generate_candidates_route(run_id: str, payload: GenerationRequest, request: Request) -> dict[str, Any]:
+        guard_copilot_run(run_id, request)
+        return generate_candidates(run_id, payload)
+
+    def guard_copilot_run(run_id: str, request: Request):
+        if any(e["event_type"] == "copilot.confirmed" for e in active_ledger.events(run_id)):
+            workflow = getattr(request.state, "workflow", {})
+            if workflow.get("run_id") != run_id:
+                raise HTTPException(409, "Copilot runs execute only through their run-scoped Harness workflow.")
+            return True
+        return False
+
+    @app.post("/runs/{run_id}/harness/claim")
+    def claim_harness_run(run_id: str, payload: HarnessClaim, request: Request):
+        if not guard_copilot_run(run_id, request):
+            raise HTTPException(409, "Only a confirmed copilot run can be claimed")
+        pinned_gpu = active_settings.modal_gpu if active_settings.execution_backend == "modal" else "T4"
+        confirmed = next(e["data"] for e in active_ledger.events(run_id) if e["event_type"] == "copilot.confirmed")
+        if confirmed["gpu"] != pinned_gpu:
+            raise HTTPException(409, "Pinned GPU changed; create and confirm a new plan")
+        try:
+            return active_ledger.claim_harness_run(run_id, payload.session_id)
+        except ValueError as error:
+            raise HTTPException(409, detail=str(error)) from error
+
     def generate_candidates(run_id: str, request: GenerationRequest) -> dict[str, Any]:
         try:
-            run = active_ledger.get_run(run_id)
+            active_ledger.require_run(run_id)
+            app.state.harness_runner.check_ready()
+            generation_id = active_ledger.begin_generation(run_id, request.round_index)
         except RunNotFoundError as error:
-            raise HTTPException(status_code=404, detail="Run not found") from error
-        spec = RunSpec.model_validate(run["spec"])
-        if request.round_index >= spec.iteration_budget:
-            raise HTTPException(status_code=409, detail="Generation round exceeds this run's iteration budget")
-        if any(item["round_index"] == request.round_index for item in run["candidates"]):
-            raise HTTPException(status_code=409, detail="This round already has candidates; refresh the run and use the next round")
-        previous = [{key: item.get(key) for key in ("candidate_id", "round_index", "strategy_note", "gate", "evaluations")} for item in run["candidates"]]
-        rules = [rule for rule in active_ledger.get_playbook()["rules"] if rule["rule_id"] in spec.playbook_rule_ids]
+            raise HTTPException(404, "Run not found") from error
+        except HarnessError as error:
+            raise HTTPException(503, str(error)) from error
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from error
         try:
-            for attempt in range(3):
-                call = generate(active_settings, spec, request.round_index, previous, rules)
-                active_ledger.record_model_call(run_id, call)
-                try:
-                    candidates = parse_candidates(call.output)
-                    break
-                except GenerationError as error:
-                    if attempt == 2:
-                        raise
-                    previous = previous + [{"generation_retry": attempt + 1, "validation_error": str(error), "requirement": "Return exactly three nonempty, distinct, complete candidate implementations."}]
-        except GenerationNotConfigured as error:
-            raise HTTPException(status_code=503, detail=str(error)) from error
-        except GenerationError as error:
-            raise HTTPException(status_code=502, detail=str(error)) from error
-        for candidate in candidates:
-            active_ledger.add_candidate(run_id, CandidateSubmission(**candidate.model_dump(), round_index=request.round_index))
+            token = app.state.issue_workflow_token(run_id, generation_id=generation_id)
+            app.state.harness_runner.generate(run_id, generation_id, request.round_index, token)
+            active_ledger.complete_generation(run_id, generation_id)
+        except Exception as error:
+            reason = str(error) if isinstance(error, (HarnessError, GenerationError, ValueError)) else "Harness generation stopped unexpectedly; inspect the run ledger before retrying."
+            active_ledger.fail_generation(run_id, generation_id, reason)
+            raise HTTPException(502, reason) from error
         return active_ledger.get_run(run_id)
 
+    @app.post("/runs/{run_id}/generation/{generation_id}/model-calls", status_code=201)
+    def record_generation_call(run_id: str, generation_id: str, payload: ModelCall, request: Request):
+        workflow = getattr(request.state, "workflow", {})
+        if workflow.get("run_id") != run_id or workflow.get("generation_id") != generation_id:
+            raise HTTPException(403, "A matching Harness generation credential is required")
+        try:
+            return active_ledger.record_generation_call(run_id, generation_id, payload)
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from error
+
     @app.post("/runs/{run_id}/candidates/{candidate_id}/evaluate")
-    def evaluate_candidate(run_id: str, candidate_id: str) -> dict[str, Any]:
+    def evaluate_candidate_route(run_id: str, candidate_id: str, request: Request) -> dict[str, Any]:
+        managed = guard_copilot_run(run_id, request)
+        return evaluate_candidate(run_id, candidate_id, managed=managed,
+                                  rank_manual=not bool(getattr(request.state, "workflow", None)))
+
+    def evaluate_candidate(run_id: str, candidate_id: str, managed: bool = False, rank_manual: bool = True) -> dict[str, Any]:
         try:
             run = active_ledger.get_run(run_id)
         except RunNotFoundError as error:
@@ -140,9 +177,17 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
                     "reasons": candidate.get("gate", {}).get("reasons", []),
                 },
             )
+        timeout = None
+        if managed:
+            try:
+                timeout = active_ledger.reserve_copilot_evaluation(run_id, candidate_id)
+            except ValueError as error:
+                raise HTTPException(409, detail=str(error)) from error
         try:
             started = monotonic()
-            result = runner.evaluate(
+            active_runner = runner if timeout is None else type(runner)(replace(
+                active_settings, execution_timeout_seconds=timeout, sandbox_timeout_seconds=timeout))
+            result = active_runner.evaluate(
                 run_id,
                 RunSpec.model_validate(run["spec"]),
                 candidate["code"],
@@ -175,33 +220,51 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
             )
             raise HTTPException(status_code=502, detail="GPU execution failed; see the run ledger for a safe error summary") from error
         active_ledger.record_candidate_result(run_id, candidate_id, result)
+        # The full Harness loop ranks its own batches. Manual evaluation gets a
+        # separate ranking-only runtime with no candidate or approval permissions.
+        if rank_manual and not managed and active_settings.sys1_enabled:
+            verified = active_ledger.ranking_candidates(run_id)
+            if verified:
+                try:
+                    token = app.state.issue_workflow_token(run_id, ranking_only=True)
+                    app.state.harness_runner.rank(run_id, token)
+                    if any(not item.get("sys1") for item in active_ledger.ranking_candidates(run_id)):
+                        active_ledger.record_ranking_fallback(run_id)
+                except Exception:
+                    active_ledger.record_ranking_fallback(run_id)
         return result
 
     @app.post("/runs/{run_id}/approval", status_code=201)
-    def approve_run(run_id: str, approval: ApprovalRequest) -> dict[str, Any]:
+    def approve_run(run_id: str, approval: ApprovalRequest, request: Request) -> dict[str, Any]:
+        reviewer = app.state.require_human(request)
         try:
-            return active_ledger.record_approval(run_id, approval)
+            return active_ledger.record_approval(run_id, approval.model_copy(update={"reviewer": reviewer["email"]}))
         except RunNotFoundError as error:
             raise HTTPException(status_code=404, detail="Run not found") from error
         except ValueError as error:
             raise HTTPException(status_code=409, detail=str(error)) from error
 
     @app.post("/runs/{run_id}/planner-output", status_code=201)
-    def record_planner_output(run_id: str, planner_output: PlannerOutput) -> dict[str, Any]:
+    def record_planner_output(run_id: str, planner_output: PlannerOutput, request: Request) -> dict[str, Any]:
+        guard_copilot_run(run_id, request)
         try:
             return active_ledger.record_planner_output(run_id, planner_output)
         except RunNotFoundError as error:
             raise HTTPException(status_code=404, detail="Run not found") from error
 
     @app.post("/runs/{run_id}/model-calls", status_code=201)
-    def record_model_call(run_id: str, model_call: ModelCall) -> dict[str, Any]:
+    def record_model_call(run_id: str, model_call: ModelCall, request: Request) -> dict[str, Any]:
+        if getattr(request.state, "workflow", {}).get("ranking_only") and model_call.role != "sys1":
+            raise HTTPException(403, "Ranking credentials may record only Sys1 calls")
+        guard_copilot_run(run_id, request)
         try:
             return active_ledger.record_model_call(run_id, model_call)
         except RunNotFoundError as error:
             raise HTTPException(status_code=404, detail="Run not found") from error
 
     @app.post("/runs/{run_id}/sys1-decisions", status_code=201)
-    def record_sys1_decisions(run_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+    def record_sys1_decisions(run_id: str, payload: dict[str, Any], request: Request) -> dict[str, Any]:
+        guard_copilot_run(run_id, request)
         try:
             decisions = payload.get("decisions")
             if not isinstance(decisions, list):
@@ -213,8 +276,11 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
             raise HTTPException(status_code=422, detail=str(error)) from error
 
     @app.post("/runs/{run_id}/finish", status_code=201)
-    def finish_run(run_id: str, finish: RunFinish) -> dict[str, Any]:
+    def finish_run(run_id: str, finish: RunFinish, request: Request) -> dict[str, Any]:
+        managed = guard_copilot_run(run_id, request)
         try:
+            if managed:
+                active_ledger._require_active_harness(active_ledger.events(run_id))
             return active_ledger.finish_run(run_id, finish)
         except RunNotFoundError as error:
             raise HTTPException(status_code=404, detail="Run not found") from error
@@ -243,6 +309,7 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
         except ValueError as error:
             raise HTTPException(status_code=409, detail=str(error)) from error
 
+    install_copilot(app, active_settings, active_ledger)
     return app
 
 

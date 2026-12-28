@@ -4,6 +4,13 @@ from typing import Any
 from .models import Trace, Step
 
 REDACTED = "[REDACTED]"
+
+def execution_totals(steps):
+    """RAG execution parents already include child latency and usage."""
+    parent = next((s for s in steps if s["step_type"] == "agent" and s["step_name"] == "rag.execute"), None)
+    return {metric: parent[metric] if parent else sum(s[metric] for s in steps)
+            for metric in ("latency", "cost")}
+
 PATTERNS = [
     re.compile(r"(?i)\b(?:sk-[a-z0-9_-]{8,}|(?:pk|sk)_(?:live|test)_[a-z0-9]+|gh[pousr]_[a-z0-9_]{12,}|bearer\s+[a-z0-9._~+/-]+)"),
     re.compile(r"\beyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\b"),
@@ -40,6 +47,11 @@ class Redactor:
         if re.fullmatch(r"[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", trace.trace_id):
             cleaned["trace_id"] = trace.trace_id
         cleaned["timestamp"] = data["timestamp"]
+        for original, step in zip(data["steps"], cleaned["steps"]):
+            for field in ("started_at", "ended_at"):
+                step[field] = original[field]
+        for field in ("config_version_id", "evaluation_id", "dataset_id", "case_id"):
+            cleaned[field] = data[field]
         return Trace.model_validate(cleaned)
 
     def passes(self) -> bool:
@@ -55,7 +67,7 @@ def cluster(traces: list[Trace]) -> list[dict]:
             key = (step, error)
             g = groups.setdefault(key, {"step": step, "error_type": error, "trace_ids": [], "cost": 0.0})
             g["trace_ids"].append(trace.trace_id)
-            g["cost"] += sum(s.cost for s in trace.steps)
+            g["cost"] += execution_totals([s.model_dump() for s in trace.steps])["cost"]
     result = []
     for g in groups.values():
         g["frequency"] = len(g["trace_ids"])

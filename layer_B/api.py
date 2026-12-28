@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from .models import Config, Trace, Decision, ReplayRequest, Strict
 from .service import Service
 from .integrations import IntegrationError
+from .rag import RagRegistration, BenchmarkDataset, BaselineRequest
 
 @lru_cache
 def get_service():
@@ -30,6 +31,7 @@ async def invalid(request: Request, exc: ValueError):
 
 @app.get("/health")
 def health():
+    get_service().store.db.execute("SELECT 1")
     return get_service().health()
 
 @app.get("/overview")
@@ -49,8 +51,12 @@ def workspace():
     for name, kind in {"agents": "Agent", "traces": "Trace", "patches": "Patch",
                        "versions": "ConfigVersion", "diagnoses": "Diagnosis",
                        "evaluations": "Evaluation", "approvals": "Approval",
-                       "playbook": "Playbook"}.items():
+                       "playbook": "Playbook", "datasets": "BenchmarkDataset",
+                       "agent_runs": "AgentRun"}.items():
         result[name] = [{**row, "created_at": created[row["id"]]} for row in s.store.list(kind)]
+    # The existing workspace replay UI expects patch-shaped evaluations.
+    result["baseline_evaluations"] = [row for row in result["evaluations"] if row.get("kind") == "baseline"]
+    result["evaluations"] = [row for row in result["evaluations"] if row.get("kind") != "baseline"]
     result["links"] = [dict(row) for row in s.store.db.execute(
         "SELECT source,target,relation FROM links ORDER BY source,target,relation")]
     # Generated identifiers and ISO timestamps are structural data. Applying
@@ -67,7 +73,7 @@ def workspace():
         if isinstance(value, str):
             if re.fullmatch(r"(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:-result)?|cluster-[0-9a-f]{24}", value):
                 return value
-            if field in ("timestamp", "created_at"):
+            if field in ("timestamp", "created_at", "started_at", "ended_at", "finished_at"):
                 try:
                     datetime.fromisoformat(value)
                     return value
@@ -80,6 +86,30 @@ def workspace():
 @app.post("/agents")
 def register(body: Registration):
     return {"agent_id": get_service().register(body.agent_id, body.config)}
+
+@app.post("/rag/agents")
+def register_rag(body: RagRegistration):
+    return get_service().register_rag(body)
+
+@app.post("/datasets")
+def create_dataset(body: BenchmarkDataset):
+    return get_service().create_dataset(body)
+
+@app.get("/datasets")
+def datasets():
+    return get_service().store.list("BenchmarkDataset")
+
+@app.get("/datasets/{dataset_id}")
+def dataset(dataset_id: str):
+    return get_service().store.get("BenchmarkDataset", dataset_id)
+
+@app.post("/rag/agents/{agent_id}/baseline")
+def baseline(agent_id: str, body: BaselineRequest):
+    return get_service().baseline(agent_id, body)
+
+@app.get("/evaluations")
+def evaluations():
+    return get_service().store.list("Evaluation")
 
 @app.post("/traces")
 def ingest(body: Trace):

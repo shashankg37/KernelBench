@@ -1,0 +1,221 @@
+{
+  "run_id": "run-4c10c05bce62",
+  "candidate_id": "run-4c10c05bce62-candidate-bbd0865c",
+  "readiness": {
+    "ready": false,
+    "checks": {
+      "http_generation": {
+        "configured": false,
+        "model": "agnes-3.0-flash",
+        "note": "Set AGNES_API_KEY in the backend environment to generate from the workbench."
+      },
+      "agnes_generator_model": {
+        "configured": false,
+        "model": "agnes-3.0-flash",
+        "route_selector_configured": false,
+        "note": "Set AGNES_API_KEY for HTTP generation, or AGNES_GENERATOR_SELECTOR for the Agnes Harness route ending in /agnes-3.0-flash."
+      },
+      "agnes_planner_model": {
+        "configured": true,
+        "model": "agnes-3.0-flash",
+        "note": "Select Agnes 3.0 Flash as the primary model for the KernelBench Agnes Harness agent."
+      },
+      "sys1": {
+        "configured": true,
+        "enabled": false,
+        "model": "agnes-sys1-1.0",
+        "note": "When enabled, set AGNES_SYS1_ROUTE to a granted Harness side-call route for Agnes Sys1 1.0."
+      },
+      "colab_t4": {
+        "configured": false,
+        "worker_url_configured": false,
+        "token_configured": false,
+        "gpu": null,
+        "error": null,
+        "note": "Start the Colab notebook with a T4 GPU, expose its worker URL, and set KERNELBENCH_COLAB_WORKER_URL and KERNELBENCH_COLAB_WORKER_TOKEN."
+      },
+      "colab_cli_t4": {
+        "configured": false,
+        "executable_found": false,
+        "platform_supported": false,
+        "auth_method": "oauth2",
+        "gpu": null,
+        "note": "Install google-colab-cli and use Linux or macOS. Set KERNELBENCH_COLAB_CLI_AUTH to oauth2 or adc; ADC requires GOOGLE_APPLICATION_CREDENTIALS. Set KERNELBENCH_COLAB_CLI if the executable is not named colab."
+      },
+      "modal_sandbox": {
+        "configured": false,
+        "image_configured": false,
+        "credentials_configured": false,
+        "sdk_installed": true,
+        "gpu": "T4",
+        "image": null,
+        "note": "Build and name the Modal image with PyTorch/CUDA/Triton, configure Modal credentials, and set KERNELBENCH_EXECUTION_BACKEND=modal."
+      },
+      "execution_backend": {
+        "configured": false,
+        "selected": "modal",
+        "note": "Set KERNELBENCH_EXECUTION_BACKEND to colab, colab_cli, or modal."
+      }
+    }
+  },
+  "submission": {
+    "candidate_id": "run-4c10c05bce62-candidate-bbd0865c",
+    "code": "@triton.jit\ndef _copy(X, Y, N: tl.constexpr, BLOCK: tl.constexpr):\n    i = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)\n    tl.store(Y + i, tl.load(X + i, mask=i < N, other=0), mask=i < N)\n\ndef kernel(x):\n    y = torch.empty_like(x)\n    _copy[(triton.cdiv(x.numel(), 256),)](x, y, x.numel(), 256)\n    return y\n",
+    "source_model": "agnes-3.0-flash",
+    "strategy_note": "Manually supplied identity kernel for connectivity verification; no model generation claimed.",
+    "round_index": 0,
+    "gate": {
+      "candidate_id": "run-4c10c05bce62-candidate-bbd0865c",
+      "gate": "ast-rules",
+      "passed": true,
+      "reasons": []
+    }
+  },
+  "evaluation_http_status": 503,
+  "evaluation": {
+    "detail": "Set KERNELBENCH_MODAL_IMAGE to a built, pinned PyTorch/CUDA/Triton image."
+  },
+  "replay": {
+    "run_id": "run-4c10c05bce62",
+    "status": "evaluated",
+    "spec": {
+      "operator_id": "local-modal-demo",
+      "split": "user",
+      "reference_code": "def reference(x): return x",
+      "reference_entrypoint": "reference",
+      "candidate_entrypoint": "kernel",
+      "shapes": [
+        {
+          "shape": [
+            1024
+          ],
+          "seed": 7
+        }
+      ],
+      "dtype": "fp32",
+      "rtol": 1e-05,
+      "atol": 1e-05,
+      "iteration_budget": 3,
+      "gpu_time_budget_seconds": 300,
+      "warmup_ms": 25,
+      "benchmark_repetitions": 100,
+      "model_roles": {
+        "generator": "agnes-3.0-flash",
+        "planner": "agnes-3.0-flash"
+      },
+      "model_routes": {
+        "generator": "unset",
+        "planner": "primary",
+        "sys1": "disabled"
+      },
+      "playbook_rule_ids": []
+    },
+    "candidates": [
+      {
+        "candidate_id": "run-4c10c05bce62-candidate-bbd0865c",
+        "code": "@triton.jit\ndef _copy(X, Y, N: tl.constexpr, BLOCK: tl.constexpr):\n    i = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)\n    tl.store(Y + i, tl.load(X + i, mask=i < N, other=0), mask=i < N)\n\ndef kernel(x):\n    y = torch.empty_like(x)\n    _copy[(triton.cdiv(x.numel(), 256),)](x, y, x.numel(), 256)\n    return y\n",
+        "source_model": "agnes-3.0-flash",
+        "strategy_note": "Manually supplied identity kernel for connectivity verification; no model generation claimed.",
+        "round_index": 0,
+        "gate": {
+          "candidate_id": "run-4c10c05bce62-candidate-bbd0865c",
+          "gate": "ast-rules",
+          "passed": true,
+          "reasons": []
+        },
+        "evaluations": [
+          {
+            "candidate_id": "run-4c10c05bce62-candidate-bbd0865c",
+            "status": "not_configured",
+            "reason": "Set KERNELBENCH_MODAL_IMAGE to a built, pinned PyTorch/CUDA/Triton image.",
+            "elapsed_seconds": 0.0015820000007806811
+          }
+        ]
+      }
+    ],
+    "approvals": [],
+    "replay": true,
+    "source": "sqlite-ledger",
+    "events": [
+      {
+        "event_id": 7,
+        "run_id": "run-4c10c05bce62",
+        "event_type": "run.created",
+        "created_at": "2026-12-27T12:55:23.484750+00:00",
+        "data": {
+          "run_id": "run-4c10c05bce62",
+          "created_at": "2026-12-27T12:55:23.484662Z",
+          "spec": {
+            "operator_id": "local-modal-demo",
+            "split": "user",
+            "reference_code": "def reference(x): return x",
+            "reference_entrypoint": "reference",
+            "candidate_entrypoint": "kernel",
+            "shapes": [
+              {
+                "shape": [
+                  1024
+                ],
+                "seed": 7
+              }
+            ],
+            "dtype": "fp32",
+            "rtol": 1e-05,
+            "atol": 1e-05,
+            "iteration_budget": 3,
+            "gpu_time_budget_seconds": 300,
+            "warmup_ms": 25,
+            "benchmark_repetitions": 100,
+            "model_roles": {
+              "generator": "agnes-3.0-flash",
+              "planner": "agnes-3.0-flash"
+            },
+            "model_routes": {
+              "generator": "unset",
+              "planner": "primary",
+              "sys1": "disabled"
+            },
+            "playbook_rule_ids": []
+          }
+        }
+      },
+      {
+        "event_id": 8,
+        "run_id": "run-4c10c05bce62",
+        "event_type": "candidate.submitted",
+        "created_at": "2026-12-27T12:55:23.560136+00:00",
+        "data": {
+          "candidate_id": "run-4c10c05bce62-candidate-bbd0865c",
+          "code": "@triton.jit\ndef _copy(X, Y, N: tl.constexpr, BLOCK: tl.constexpr):\n    i = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)\n    tl.store(Y + i, tl.load(X + i, mask=i < N, other=0), mask=i < N)\n\ndef kernel(x):\n    y = torch.empty_like(x)\n    _copy[(triton.cdiv(x.numel(), 256),)](x, y, x.numel(), 256)\n    return y\n",
+          "source_model": "agnes-3.0-flash",
+          "strategy_note": "Manually supplied identity kernel for connectivity verification; no model generation claimed.",
+          "round_index": 0
+        }
+      },
+      {
+        "event_id": 9,
+        "run_id": "run-4c10c05bce62",
+        "event_type": "gate.decided",
+        "created_at": "2026-12-27T12:55:23.566325+00:00",
+        "data": {
+          "candidate_id": "run-4c10c05bce62-candidate-bbd0865c",
+          "gate": "ast-rules",
+          "passed": true,
+          "reasons": []
+        }
+      },
+      {
+        "event_id": 10,
+        "run_id": "run-4c10c05bce62",
+        "event_type": "candidate.evaluated",
+        "created_at": "2026-12-27T12:55:23.645689+00:00",
+        "data": {
+          "candidate_id": "run-4c10c05bce62-candidate-bbd0865c",
+          "status": "not_configured",
+          "reason": "Set KERNELBENCH_MODAL_IMAGE to a built, pinned PyTorch/CUDA/Triton image.",
+          "elapsed_seconds": 0.0015820000007806811
+        }
+      }
+    ]
+  }
+}

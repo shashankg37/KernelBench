@@ -2,13 +2,16 @@
 from pathlib import Path
 from .models import Config, Trace, Decision, ReplayRequest, uid, now
 from .storage import Store
-from .traces import Redactor, cluster
+from .traces import Redactor, cluster, execution_totals
 from .integrations import integrations
 from .agent import FAULTS
 from .evaluation import evaluate
+from .rag_workflow import RagWorkflow
+from .rag import HttpRagAdapter, RagasScorer
 
-class Service:
-    def __init__(self, path=None, ai=None, langfuse=None, sensitive_fields=(), offline=False):
+class Service(RagWorkflow):
+    def __init__(self, path=None, ai=None, langfuse=None, sensitive_fields=(), offline=False,
+                 rag_adapter_factory=None, rag_scorer_factory=None):
         import os
         self.store = Store(path or os.getenv("LAYER_B_DB", str(Path(__file__).parent / "data" / "layer_b.sqlite3")))
         default_ai, default_lf = integrations()
@@ -16,6 +19,8 @@ class Service:
         self.lf = langfuse if langfuse is not None else (None if offline else default_lf)
         fields = list(sensitive_fields) + [x.strip() for x in os.getenv("LAYER_B_SENSITIVE_FIELDS", "").split(",") if x.strip()]
         self.redactor = Redactor(fields)
+        self.rag_adapter_factory = rag_adapter_factory or HttpRagAdapter.from_key
+        self.rag_scorer_factory = rag_scorer_factory or RagasScorer
 
     def register(self, agent_id, config):
         config.validate_tools()
@@ -48,7 +53,7 @@ class Service:
     def traces(self, failed=False, slow=None):
         rows = self.store.list("Trace")
         return [r for r in rows if (not failed or r["execution_status"] == "failed")
-                and (slow is None or sum(s["latency"] for s in r["steps"]) >= slow)]
+                and (slow is None or execution_totals(r["steps"])["latency"] >= slow)]
 
     def retry_exports(self):
         if not self.lf:
@@ -139,6 +144,8 @@ class Service:
         link = self.store.db.execute("SELECT target FROM links WHERE source=? AND relation='cluster'", (diagnosis_id,)).fetchone()
         c = self.store.get("FailureCluster", link[0])
         agent = self.store.get("Agent", c["agent_id"])
+        if agent.get("kind") == "rag":
+            raise ValueError("Automatic RAG patches are not yet supported")
         baseline = Config.model_validate(self.store.get("ConfigVersion", agent["active_version"])["config"])
         safe_baseline = Config.model_validate(self.redactor.clean(baseline.model_dump()))
         proposal = self.ai.propose(d, safe_baseline)
