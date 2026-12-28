@@ -26,6 +26,8 @@ Use the `kernelbench.optimization` workflow for end-to-end kernel optimization. 
 2. Review the generated RunSpec and keep budgets within the backend limits.
 3. Let Flash generate candidates and let the Colab T4 worker verify and benchmark them.
 4. Present the ledger evidence for a human to record an approval decision.
-5. Propose Playbook rules only from development evidence; validate them on paired held-out runs across distinct operators.
+5. Full Dev runs automatically extract Playbook proposals, execute backend-created control/rule pairs on the trusted held-out suite, and ask the backend to promote or revert each rule. Respect the configured rule count and each saved GPU budget. Held-out runs never extract rules. Promotion requires complete measurements and no operator, shape, or iterations-to-first-correct regressions.
+
+Use `{"kernelbench_playbook_validation":{"run_id":"run-...","rule_id":"pb-..."}}` as loop input to validate an existing Dev proposal or continue a pending campaign. Reuse completed children and terminal campaign decisions. Stop for inspection if a child was claimed without finishing. Never supply replacement held-out specifications, manually invented metrics, or additional rules in an enabled arm. Configuration and infrastructure failures leave the rule unpromoted. Campaign decisions affect Playbook rules only; kernel review still requires a human.
 
 Use the read-only `kernelbench_get_run`, `kernelbench_replay_run`, and `kernelbench_get_playbook` tools to inspect evidence. Mutating tools require Harness approval; evaluation uses the configured Colab T4 runtime.

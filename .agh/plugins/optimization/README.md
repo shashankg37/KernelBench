@@ -22,6 +22,14 @@ Set `KERNELBENCH_API_TOKEN` in the Harness process to a workflow JWT obtained by
 
 The workbench copilot invokes this same loop in an isolated headless runtime with input `{"kernelbench_confirmed_run_id":"run-..."}` and a run-scoped credential. The stage loads and claims the saved plan, skips initial replanning/run creation, then follows the existing generation, verification, ranking and refinement logic. Backend limits remain authoritative. There is no approval tool in the plugin or its capability manifest; only a signed-in human can record a kernel review decision through the backend. Restart older Harness sessions to discard their pinned tool generation after this update.
 
+## Automatic RSI and Playbook validation
+
+Full runs with `split: "dev"` extract reusable rules after finishing. The loop then starts a backend-owned validation campaign for each proposal within `KERNELBENCH_RSI_MAX_RULES_PER_RUN` (backend setting; default 1). The backend chooses 2–20 held-out operators from `KERNELBENCH_RSI_HELDOUT_SUITE`, pins paired specifications and routes, and returns control/rule run IDs. Harness executes these runs sequentially through this same optimization stage. Held-out runs do not extract rules. The backend computes the validation decision from exactly those pairs and atomically records promotion/reversion and campaign completion. No model can supply promotion metrics.
+
+The bundled suite uses two operators and a total GPU cap of 240 seconds per rule. Set the backend rule limit to 0 to disable automatic validation or configure a different trusted suite and deadline for larger campaigns. Source and validation GPU caps are separate. Recorded Dev operators are rejected from the automatic held-out suite. A timed, verified control and complete passing shape/seed measurements are required; gains cannot regress any operator, shape, or iterations to first correctness. Infrastructure errors fail the campaign and preserve candidate status. Ordinary performance regressions revert the rule.
+
+Run-scoped credentials can propose rules backed exclusively by their own finished Dev run and operate on validation children the server created for that run. They cannot create arbitrary runs, validate arbitrary pairs, or approve kernels. Campaign allocation and completion are idempotent. To validate an existing rule or continue pending work, invoke this loop with `{"kernelbench_playbook_validation":{"run_id":"run-...","rule_id":"pb-..."}}`. Finished children are reused; an unfinished claimed child stops the campaign for inspection. Failed/completed campaigns return their recorded result without repeating GPU work.
+
 ## Manual workbench generation
 
 The backend's `POST /runs/{id}/generate` launches the same headless loop with

@@ -41,6 +41,8 @@ class Settings:
     harness_command: tuple[str, ...] = ()
     harness_workspace: str = ""
     harness_timeout_seconds: int = 1200
+    rsi_heldout_suite: str = str(Path(__file__).with_name("heldout-suite.json"))
+    rsi_max_rules_per_run: int = 1
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -72,6 +74,8 @@ class Settings:
             harness_command=tuple(json.loads(os.getenv("KERNELBENCH_HARNESS_COMMAND", "[]"))),
             harness_workspace=os.getenv("KERNELBENCH_HARNESS_WORKSPACE", str(Path.home() / "workspaces/kernelbench-demo")),
             harness_timeout_seconds=int(os.getenv("KERNELBENCH_HARNESS_TIMEOUT", "1200")),
+            rsi_heldout_suite=os.getenv("KERNELBENCH_RSI_HELDOUT_SUITE") or str(Path(__file__).with_name("heldout-suite.json")),
+            rsi_max_rules_per_run=int(os.getenv("KERNELBENCH_RSI_MAX_RULES_PER_RUN", "1")),
             google_client_id=os.getenv("KERNELBENCH_GOOGLE_CLIENT_ID", ""),
         )
 

@@ -23,6 +23,7 @@ from kernelbench.models import (
     PlaybookRuleDraft,
     PlaybookValidation,
     RunSpec,
+    RunFinish,
     ValidationPair,
 )
 
@@ -306,13 +307,15 @@ def test_playbook_requires_dev_evidence_and_heldout_gain_without_regressions(dat
         ledger.record_candidate_result(
             control["run_id"],
             control_candidate["data"]["candidate_id"],
-            {"status": "passed", "results": [{"speedup": 1.0}]},
+            {"status": "passed", "results": [{"shape": [17], "seed": 4, "passed": True, "speedup": 1.0}]},
         )
         ledger.record_candidate_result(
             enabled["run_id"],
             enabled_candidate["data"]["candidate_id"],
-            {"status": "passed", "results": [{"speedup": 1.2}]},
+            {"status": "passed", "results": [{"shape": [17], "seed": 4, "passed": True, "speedup": 1.2}]},
         )
+        ledger.finish_run(control["run_id"], RunFinish(stop_reason="iteration budget reached"))
+        ledger.finish_run(enabled["run_id"], RunFinish(stop_reason="iteration budget reached"))
         pairs.append(ValidationPair(control_run_id=control["run_id"], playbook_run_id=enabled["run_id"]))
 
     result = ledger.validate_playbook_rule(PlaybookValidation(rule_id=rule_id, pairs=pairs))

@@ -102,12 +102,22 @@ def install_auth(app, settings):
                     or (method == "POST" and path == f"/runs/{target}/generation/{claims['generation_id']}/model-calls"))
         if method == "GET" and path == "/playbook":
             return True
+        if method == "POST" and path == "/playbook/proposals":
+            # The proposal handler checks the body against this token's Dev run.
+            return True
         if target == "*" and method == "POST" and path in {"/runs", "/playbook/proposals", "/playbook/validate"}:
             return True
         match = re.fullmatch(r"/runs/([^/]+)(.*)", path)
-        if not match or (target != "*" and match[1] != target):
+        if not match:
+            return False
+        from .rsi import validation_child
+        if target != "*" and match[1] != target and not validation_child(app.state.resolve_ledger(), target, match[1]):
             return False
         suffix = match[2]
+        if method == "POST" and (target == "*" or match[1] == target) and (
+            suffix == "/playbook/validation" or re.fullmatch(r"/playbook/validation/[^/]+/(complete|failed)", suffix)
+        ):
+            return True
         if method == "GET":
             return suffix in {"", "/replay"}
         return method == "POST" and (suffix in {

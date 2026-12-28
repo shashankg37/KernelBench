@@ -97,14 +97,6 @@ classes, and nested outputs. See [the operator contract and examples](backend/OP
 
 ## CLI
 
-### Frontend model generation
-
-`POST /runs/{id}/generate` accepts `{"round_index":0}` and runs Agnes 3.0 Flash through the installed Agnes Harness loop in generation-only mode. Configure the Harness account and `AGNES_GENERATOR_SELECTOR`; manual generation uses Harness credentials. `/ready` reports `checks.harness_generation.configured` without exposing credentials.
-
-Generation records each model response before validation and stores exactly three distinct candidates with their pre-compile gate results. Invalid batches trigger bounded corrective retries. A reservation prevents concurrent generation or submissions from duplicating a round. Failures preserve recorded evidence and release the reservation for an explicit retry. Generation does not execute GPU work or approve candidates.
-
-The browser uses these actions in sequence: create a run with PyTorch input, generate candidates, inspect their code and gates, evaluate a passing candidate on the GPU runner, then record the human reviewer's decision. Confirmed copilot plans use the separate multi-round Harness workflow described in [the backend copilot API](backend/COPILOT.md).
-
 ```bash
 kernelbench ready
 kernelbench run create --spec examples/run-spec.json
@@ -122,7 +114,13 @@ Candidate files must define a callable `kernel(x)` that accepts and returns a CU
 
 The local API binds to loopback by default. It exposes `GET /health`, `GET /ready`, `POST /runs`, `GET /runs/{id}`, `GET /runs/{id}/replay`, candidate submission/evaluation, planner-output recording, run completion, and `POST /runs/{id}/approval`. PostgreSQL events are append-only; approval is refused unless the pre-compile gate passed, the latest candidate evaluation passed, and the median per-shape speedup exceeds 1.0x. Modal's Sandboxes provide an isolation boundary for generated code; continue to keep credentials in the trusted orchestrator and do not mount secrets or network access into the candidate sandbox.
 
-After Dev runs, Agnes 3.0 Flash can propose Playbook rules with Dev evidence links. The backend rejects held-out evidence at proposal time. A candidate rule is injected into a run only when selected in `playbook_rule_ids`; validation requires paired, configuration-matched runs on at least two distinct held-out operators. The backend activates the rule only when aggregate speedup improves without per-shape or iteration regressions. Rule proposals and validation decisions are append-only.
+After a full Dev optimization, Agnes 3.0 Flash extracts Playbook proposals with Dev evidence links. The Harness automatically validates up to `KERNELBENCH_RSI_MAX_RULES_PER_RUN` proposals (default 1): the backend creates paired control/rule runs from a trusted held-out suite, Harness executes each pair through its normal generation/refinement/GPU loop, and the backend promotes or reverts the rule from the recorded measurements. Control runs have no rules; enabled runs have only the rule under test. Promotion requires a measured control for every operator, a speedup gain on at least one operator, and no operator, shape, or iterations-to-first-correct regressions. Incomplete measurements and infrastructure failures cannot promote rules. Kernel approval remains a separate human decision.
+
+The bundled `backend/kernelbench/heldout-suite.json` has two held-out operators, each with two tail shapes and a 60-second GPU cap per arm: validating one rule reserves at most 240 additional GPU seconds beyond the Dev run. Set `KERNELBENCH_RSI_HELDOUT_SUITE` on the backend to a JSON array of 2–20 trusted `RunSpec` objects for your workload. Entries must use `split: "held_out"`, distinct operator IDs, and empty `playbook_rule_ids`; the backend pins each pair's configuration and model routes. Operators already recorded as Dev evidence cannot be used by the automatic suite. Set the rule limit to 0 to disable automatic validation, or increase it up to 10 and adjust `KERNELBENCH_HARNESS_TIMEOUT` for the extra work. The bundled suite is a functional default; promotion establishes results on that suite, not generalization to all kernels.
+
+Run-scoped Harness credentials may propose rules using only their own finished Dev run. They can execute only their own server-created validation children and finalize those campaigns; they cannot create arbitrary runs or submit unrelated validation evidence. Generation-only and ranking-only credentials retain their narrower permissions. Campaign pairs and terminal decisions are idempotent and recorded in the append-only ledger. Model/GPU failures leave rules unpromoted and record a failed campaign; configuration problems record `rsi.validation_blocked`.
+
+Harness also accepts `{"kernelbench_playbook_validation":{"run_id":"run-...","rule_id":"pb-..."}}` to validate an existing proposal or continue a pending campaign. Completed children are reused. Already-claimed unfinished children require ledger inspection instead of silently repeating GPU work. Terminal campaigns return their saved result. Active rules become available to subsequent planning and are applied only through the saved `playbook_rule_ids`. Manual single-round generation does not start RSI validation.
 
 ## Current boundary
 
