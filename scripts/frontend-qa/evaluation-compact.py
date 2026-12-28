@@ -36,7 +36,16 @@ with sync_playwright() as pw:
  assert p.get_by_text('Candidate leaderboard',exact=False).count()==0
  assert p.locator('#run-content> .table-wrap').count()==0
  p.locator('.candidate-selector button').nth(3).click()
- card=p.locator('.candidate-detail>.candidate')
+ card=p.locator('.candidate-detail>.evaluation-layout')
+ assert p.get_by_role('button',name='Compare with PyTorch baseline',exact=True).count()==0
+ assert p.locator('.source-comparison').count()==0
+ assert p.locator('.evaluation-review-pane .mac-terminal').count()==0
+ assert card.evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgba(0, 0, 0, 0)'
+ assert card.evaluate('(e)=>getComputedStyle(e).borderTopWidth')=='0px'
+ lights=card.locator('.evaluation-code-pane .terminal-lights>*')
+ rects=[lights.nth(i).bounding_box() for i in range(3)]
+ assert max(r['y'] for r in rects)-min(r['y'] for r in rects)<1
+ assert rects[0]['x']<rects[1]['x']<rects[2]['x']
  table=card.locator('table').first
  assert table.locator('thead th').all_inner_texts()==['Shape','Baseline ms','Candidate ms','Speedup']
  assert table.locator('tbody tr').count()==3
@@ -50,6 +59,13 @@ with sync_playwright() as pw:
  assert left['x']+left['width']<=right['x']
  assert abs(left['y']-right['y'])<2
  assert card.get_by_text('Recorded evidence',exact=True).count()==0
+ normal_height=card.locator('.evaluation-code-pane .mac-terminal').bounding_box()['height']
+ expand=card.locator('.evaluation-code-pane .terminal-expand-light')
+ expand.click()
+ assert expand.get_attribute('aria-expanded')=='true'
+ p.keyboard.press('Escape')
+ assert expand.get_attribute('aria-expanded')=='false'
+ assert abs(card.locator('.evaluation-code-pane .mac-terminal').bounding_box()['height']-normal_height)<2
  assert card.locator('.evaluation-code-pane .mac-terminal').is_visible()
  assert table.locator('td').first.evaluate('(e)=>parseFloat(getComputedStyle(e).fontSize)')>=14
  assert '3/3 correct' in card.locator('.verdict-summary').inner_text()
@@ -72,4 +88,4 @@ with sync_playwright() as pw:
   assert .98<ratio<1.02
  p.screenshot(path=d/'evaluation-compact-mobile.png',full_page=True)
  assert not errors,errors
- print('PASS side-by-side code and approval, enlarged benchmark details, removed recorded evidence, responsive stacking, correctness summary, approval payload and report export.')
+ print('PASS comparison removal, code outside review tile, aligned window controls, expand/restore, responsive stacking, approval payload and report export.')

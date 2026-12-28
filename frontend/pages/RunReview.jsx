@@ -74,8 +74,8 @@ function CandidateCard({ candidate, evaluation, best, approval, busy, evaluate, 
     {reason && <p className="gate-fail">{diagnostic?.trim() || reason.split('\n')[0].slice(0, 230)}</p>}
     <button type="button" aria-label={`Evaluate on GPU: ${id}`} disabled={busy || !passed} onClick={() => evaluate(candidate)}>Evaluate on GPU</button>
   </div>;
-  const Container = evaluation ? "article" : "div";
-  return <Container className={evaluation ? "candidate" : "candidate-code-column"} data-candidate-id={id}>
+  const Container = "div";
+  return <Container className={evaluation ? "evaluation-layout" : "candidate-code-column"} data-candidate-id={id}>
     {evaluation ? <>
       <section className="evaluation-code-pane" aria-label="Candidate source code">
         <h3>Candidate code</h3><CodeEditor value={candidate.code} readOnly label={`Source for ${id}`} height={430}/>
@@ -97,7 +97,6 @@ export default function RunReview({ initial, evaluation = false }) {
   const [updated, setRun] = useState();
   const [manualOpen,setManualOpen] = useState(false);
   const [selectedId, selectCandidate] = useState(null);
-  const [compare,setCompare] = useState(false);
   const [review, setReview] = useState();
   const [reviewError, setReviewError] = useState('');
   const dialog = useRef(null);
@@ -193,7 +192,7 @@ export default function RunReview({ initial, evaluation = false }) {
           </> : <>
             
           </>}
-          {evaluation ? (<div className="candidate-browser"><nav className="candidate-selector" aria-label="Candidate selection">{candidates.map(c=><button key={c.candidate_id} aria-pressed={selected===c} onClick={()=>selectCandidate(c.candidate_id)}>{name(c)}<small>{medianSpeedup(c)!=null ? medianSpeedup(c).toFixed(2)+'× median' : c.gate?.passed ? 'Awaiting GPU evaluation' : 'Gate rejected'}</small></button>)}</nav><div id="candidates" className="candidate-detail">{selected && <button aria-pressed={compare} onClick={()=>setCompare(!compare)}>{compare ? "Close comparison" : "Compare with PyTorch baseline"}</button>}{compare && selected && <div className="source-comparison"><CodeEditor value={run.spec.reference_code} readOnly label="Comparison PyTorch baseline"/><CodeEditor value={selected.code} readOnly label="Comparison Triton candidate"/></div>}{selected ? <><h3>{name(selected)}</h3><CandidateCard key={selected.candidate_id} candidate={selected} evaluation={evaluation} best={selected===best} approval={run.approvals.findLast(a=>a.candidate_id===selected.candidate_id)} busy={action.busy} evaluate={evaluate} review={openReview}/></> : <p>No candidates yet. Generate candidates to begin.</p>}</div></div>) : <div id="candidates" className="candidate-rounds">
+          {evaluation ? (<div className="candidate-browser"><nav className="candidate-selector" aria-label="Candidate selection">{candidates.map(c=><button key={c.candidate_id} aria-pressed={selected===c} onClick={()=>selectCandidate(c.candidate_id)}>{name(c)}<small>{medianSpeedup(c)!=null ? medianSpeedup(c).toFixed(2)+'× median' : c.gate?.passed ? 'Awaiting GPU evaluation' : 'Gate rejected'}</small></button>)}</nav><div id="candidates" className="candidate-detail">{selected ? <><h3>{name(selected)}</h3><CandidateCard key={selected.candidate_id} candidate={selected} evaluation={evaluation} best={selected===best} approval={run.approvals.findLast(a=>a.candidate_id===selected.candidate_id)} busy={action.busy} evaluate={evaluate} review={openReview}/></> : <p>No candidates yet. Generate candidates to begin.</p>}</div></div>) : <div id="candidates" className="candidate-rounds">
             {Array.from(groups,([index,group])=><section className="candidate-round-group" key={index} aria-labelledby={'round-'+index}><h2 id={'round-'+index}>Round {index+1}</h2><div className="candidate-grid">{group.map(c=><section className="candidate-grid-item" key={c.candidate_id} aria-label={name(c)}><h3>{name(c)}</h3><CandidateCard candidate={c} evaluation={false} best={c===best} approval={run.approvals.findLast(a=>a.candidate_id===c.candidate_id)} busy={action.busy} evaluate={evaluate} review={openReview}/></section>)}</div></section>)}
             {!candidates.length && <p>No candidates yet. Generate candidates to begin.</p>}
           </div>}

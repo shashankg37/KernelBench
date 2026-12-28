@@ -29,8 +29,7 @@ with sync_playwright() as pw:
  p.screenshot(path=d/'final-workspace.png',full_page=True)
  p.goto('http://localhost/workbench/evaluation?run='+x['run_id'],wait_until='domcontentloaded')
  p.wait_for_timeout(700)
- p.get_by_role('button',name='Compare with PyTorch baseline',exact=True).click()
- assert p.locator('.source-comparison').is_visible()
+ assert p.locator('.evaluation-code-pane .mac-terminal').is_visible()
  with p.expect_download() as download:
   p.get_by_role('button',name='Export benchmark report',exact=True).click()
  assert download.value.suggested_filename=='benchmark-report.json'

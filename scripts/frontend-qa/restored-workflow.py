@@ -90,8 +90,7 @@ with sync_playwright() as pw:
  p.wait_for_timeout(300)
  assert posts[-1][1]['decision']=='approve'
  assert 'Approved' in p.locator('.verdict-summary').inner_text()
- p.get_by_role('button',name='Compare with PyTorch baseline',exact=True).click()
- assert p.locator('.source-comparison').is_visible()
+ assert p.locator('.evaluation-code-pane .mac-terminal').is_visible()
  for w in [1440,768,375]:
   p.set_viewport_size({'width':w,'height':900})
   p.wait_for_timeout(200)

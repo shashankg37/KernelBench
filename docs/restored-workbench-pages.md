@@ -48,3 +48,9 @@ The selected candidate uses the full available review width, split into two equa
 Benchmark text and row spacing are enlarged. The recorded-evidence terminal is removed from the selected candidate view. Existing report export and standalone evidence replay remain unchanged.
 
 Below 1050 pixels the columns stack. A legacy wrapping rule for verdict actions was corrected to prevent horizontal overflow on mobile. The evaluation regression verifies the two columns, visible code, removed evidence terminal, larger table text, mobile stacking, approval payload and report export. Candidate-grid, restored workflow and API tests pass with simulated API responses.
+
+## Evaluation editor outside the tile
+
+The baseline comparison control is removed. The candidate code editor is a standalone left column, outside the bordered approval/results tile on the right. Window controls are horizontally aligned at the editor's top-left. Their expand/restore action remains available.
+
+The editor returns to its original height after closing expanded mode. The two columns stack on smaller screens. Updated browser checks cover control alignment, the transparent layout wrapper, source location, editor expansion/restoration, approval payload and report export.
