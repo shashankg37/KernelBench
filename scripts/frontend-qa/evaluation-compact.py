@@ -42,7 +42,16 @@ with sync_playwright() as pw:
  assert table.locator('tbody tr').count()==3
  assert len(table.locator('tbody tr').first.locator('td').all_inner_texts())==4
  ratio=card.bounding_box()['width']/p.locator('.candidate-detail').bounding_box()['width']
- assert .49<ratio<.51,ratio
+ assert .98<ratio<1.02,ratio
+ code=card.locator('.evaluation-code-pane')
+ review=card.locator('.evaluation-review-pane')
+ left=code.bounding_box()
+ right=review.bounding_box()
+ assert left['x']+left['width']<=right['x']
+ assert abs(left['y']-right['y'])<2
+ assert card.get_by_text('Recorded evidence',exact=True).count()==0
+ assert card.locator('.evaluation-code-pane .mac-terminal').is_visible()
+ assert table.locator('td').first.evaluate('(e)=>parseFloat(getComputedStyle(e).fontSize)')>=14
  assert '3/3 correct' in card.locator('.verdict-summary').inner_text()
  p.screenshot(path=d/'evaluation-compact-desktop.png',full_page=True)
  p.get_by_role('button',name='Approve',exact=True).click()
@@ -63,4 +72,4 @@ with sync_playwright() as pw:
   assert .98<ratio<1.02
  p.screenshot(path=d/'evaluation-compact-mobile.png',full_page=True)
  assert not errors,errors
- print('PASS evaluation removals, four-column compact benchmark table, half-width desktop tile, full-width mobile tile, correctness summary, approval payload and report export.')
+ print('PASS side-by-side code and approval, enlarged benchmark details, removed recorded evidence, responsive stacking, correctness summary, approval payload and report export.')

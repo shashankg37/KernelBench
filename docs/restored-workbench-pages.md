@@ -40,3 +40,11 @@ Evaluation & Benchmarks no longer displays the standalone baseline source block,
 The per-shape table contains Shape, Baseline ms, Candidate ms and Speedup. Correctness remains visible in the result summary and approval eligibility is unchanged. The selected result tile occupies half its previous desktop width, with compact table cells and spacing. It expands to the available width below 1050 pixels.
 
 The evaluation-compact browser test verifies all removals, table columns, measured width ratios, mobile overflow, correctness summary, approval payload and report download with simulated API responses.
+
+## Evaluation source and approval split
+
+The selected candidate uses the full available review width, split into two equal columns on desktop. Candidate code is always visible on the left. The verdict, review actions, strategy, benchmark measurements and GPU action are on the right. This supersedes the half-width standalone tile.
+
+Benchmark text and row spacing are enlarged. The recorded-evidence terminal is removed from the selected candidate view. Existing report export and standalone evidence replay remain unchanged.
+
+Below 1050 pixels the columns stack. A legacy wrapping rule for verdict actions was corrected to prevent horizontal overflow on mobile. The evaluation regression verifies the two columns, visible code, removed evidence terminal, larger table text, mobile stacking, approval payload and report export. Candidate-grid, restored workflow and API tests pass with simulated API responses.

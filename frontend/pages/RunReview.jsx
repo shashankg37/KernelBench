@@ -1,4 +1,3 @@
-import CodePanel from '../CodePanel';
 import BenchmarkCharts from '../BenchmarkCharts';
 import CodeEditor from '../CodeEditor';
 import { useRef, useState } from 'react';
@@ -73,26 +72,23 @@ function CandidateCard({ candidate, evaluation, best, approval, busy, evaluate, 
     <span className={passed ? 'gate-pass' : 'gate-fail'}>{passed ? 'Pre-compile gate passed' : 'Pre-compile gate rejected'}</span>
     {candidate.gate?.reasons?.map((reason, i) => <p className="gate-fail" key={i}>{reason}</p>)}
     {reason && <p className="gate-fail">{diagnostic?.trim() || reason.split('\n')[0].slice(0, 230)}</p>}
-    {evaluation && !!latest?.results?.length && <Benchmarks results={latest.results} />}
-    {evaluation && <details><summary>Candidate code &amp; evidence</summary><CodeEditor value={candidate.code} readOnly label={`Source for ${id}`} /><CodePanel>{pretty(latest ?? {})}</CodePanel></details>}
     <button type="button" aria-label={`Evaluate on GPU: ${id}`} disabled={busy || !passed} onClick={() => evaluate(candidate)}>Evaluate on GPU</button>
   </div>;
   const Container = evaluation ? "article" : "div";
   return <Container className={evaluation ? "candidate" : "candidate-code-column"} data-candidate-id={id}>
     {evaluation ? <>
-      <VerdictBanner candidate={candidate} approval={approval} best={best} busy={busy} review={review} />
-      {intro}
-      {(reason || candidate.gate?.reasons?.length > 0) && <div className="evaluation-diagnostics">
-        {candidate.gate?.reasons?.map((reason, i) => <p key={i}>{reason}</p>)}
-        {reason && <p>{diagnostic?.trim() || reason.split('\n')[0].slice(0, 230)}</p>}
-      </div>}
-      {!!latest?.results?.length && <Benchmarks results={latest.results} />}
-      {approval?.note && <p className="recorded-review-note">Review note: {approval.note}</p>}
-      {!canApprove(candidate) && <p className="approval-requirement">Approval requires a passed GPU evaluation and median speedup above 1×.</p>}
-      <div className="evaluation-footer">
-        <details><summary>Candidate code &amp; evidence</summary><CodeEditor value={candidate.code} readOnly label={`Source for ${id}`} /><CodePanel>{pretty(latest ?? {})}</CodePanel></details>
-        <button type="button" aria-label={`Evaluate on GPU: ${id}`} disabled={busy || !passed} onClick={() => evaluate(candidate)}>Evaluate on GPU</button>
-      </div>
+      <section className="evaluation-code-pane" aria-label="Candidate source code">
+        <h3>Candidate code</h3><CodeEditor value={candidate.code} readOnly label={`Source for ${id}`} height={430}/>
+      </section>
+      <section className="evaluation-review-pane" aria-label="Benchmark results and approval">
+        <VerdictBanner candidate={candidate} approval={approval} best={best} busy={busy} review={review}/>
+        {intro}
+        {(reason || candidate.gate?.reasons?.length>0) && <div className="evaluation-diagnostics">{candidate.gate?.reasons?.map((reason,i)=><p key={i}>{reason}</p>)}{reason && <p>{diagnostic?.trim() || reason.split('\n')[0].slice(0,230)}</p>}</div>}
+        {!!latest?.results?.length && <Benchmarks results={latest.results}/>}
+        {approval?.note && <p className="recorded-review-note">Review note: {approval.note}</p>}
+        {!canApprove(candidate) && <p className="approval-requirement">Approval requires a passed GPU evaluation and median speedup above 1×.</p>}
+        <div className="evaluation-footer"><button type="button" aria-label={`Evaluate on GPU: ${id}`} disabled={busy || !passed} onClick={()=>evaluate(candidate)}>Evaluate on GPU</button></div>
+      </section>
     </> : <><CodeEditor value={candidate.code} readOnly label={`Source for ${id}`} height={320} />{intro}{evidence}</>}
   </Container>;
 }
