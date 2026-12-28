@@ -22,3 +22,13 @@ The candidate view no longer contains the run summary/refresh row, the baseline 
 The Evaluation & Benchmarks view retains its summary, refresh control, baseline source, candidate selector and comparison tools.
 
 The candidate-grid browser test verifies all requested removals, three-column alignment, editor visibility, individual evaluation endpoint payloads, manual submission payload, mobile overflow and unchanged evaluation controls using simulated responses. No live GPU job is launched.
+
+## Candidate layout refinement
+
+The generation banner is replaced by a Generate 3 candidates action beside the page title. Unavailable generation and exhausted budgets retain a short explanation.
+
+Candidate code editors are shown without an enclosing tile. Strategy explanations appear below each editor, followed by source-gate findings and the individual GPU action. The redundant latest-evaluation status line is removed from this view.
+
+Manual submission now opens from a styled button with aria-expanded and aria-controls. The collapsed form preserves draft input while hidden. This supersedes the always-expanded behavior above.
+
+The candidate-grid regression verifies button placement, tile removal, strategy position and wrapping, status-line removal, manual form toggle and draft retention, submission payloads and responsive layout. Existing restored workflow checks continue to pass.

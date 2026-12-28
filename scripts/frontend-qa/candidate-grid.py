@@ -38,6 +38,20 @@ with sync_playwright() as pw:
  assert p.locator('#run-summary,#refresh-run,.baseline-details,#evaluation-link,.next-step').count()==0
  assert p.locator('.candidate-grid-item').count()==len(x['candidates'])
  assert p.locator('.candidate-grid').count()==2
+ assert p.locator('.generation').count()==0
+ assert p.locator('.heading #generate-candidates').count()==1
+ assert p.locator('.candidate-grid article.candidate').count()==0
+ assert 'Latest evaluation:' not in p.locator('#candidates').inner_text()
+ editor=p.locator('.candidate-code-column .mac-terminal').first
+ reason=p.locator('.candidate-code-column .candidate-intro').first
+ assert reason.evaluate('(e)=>getComputedStyle(e).whiteSpace')=='normal'
+ assert reason.bounding_box()['y']>=editor.bounding_box()['y']+editor.bounding_box()['height']
+ assert p.locator('.candidate-code-column').first.evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgba(0, 0, 0, 0)'
+ toggle=p.get_by_role('button',name='Submit a candidate manually',exact=True)
+ assert toggle.get_attribute('aria-expanded')=='false'
+ assert not p.locator('#candidate-form').is_visible()
+ toggle.click()
+ assert toggle.get_attribute('aria-expanded')=='true'
  assert p.locator('#candidate-form').is_visible()
  assert p.locator('#candidate-form').locator('xpath=ancestor::details').count()==0
  cards=p.locator('.candidate-grid').first.locator('.candidate-grid-item')
@@ -52,6 +66,10 @@ with sync_playwright() as pw:
   assert requests[-1][1]=={}
  p.locator('#candidate-form textarea').fill('def kernel(x):\n    return x')
  p.locator('#candidate-form input[name=strategy_note]').fill('Manual submission test')
+ toggle.click()
+ assert not p.locator('#candidate-form').is_visible()
+ toggle.click()
+ assert p.locator('#candidate-form input[name=strategy_note]').input_value()=='Manual submission test'
  p.get_by_role('button',name='Submit candidate',exact=True).click()
  p.wait_for_timeout(200)
  assert requests[-1][0].endswith('/candidates')
@@ -68,4 +86,4 @@ with sync_playwright() as pw:
  assert p.locator('.baseline-details').count()==1
  assert p.locator('.candidate-selector').count()==1
  assert not errors,errors
- print('PASS all six candidate comments, three columns per round, individual GPU endpoints, visible manual submission payload, mobile overflow and unchanged evaluation view.')
+ print('PASS header generation action, tile-free code editors, bottom strategy notes, removed status line, manual button toggle with preserved input, per-candidate GPU requests, mobile layout and unchanged evaluation.')

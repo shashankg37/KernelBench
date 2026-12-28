@@ -130,11 +130,22 @@ main h3{font-size:16px}
 .candidate-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:stretch}
 .candidate-grid-item{min-width:0;display:flex;flex-direction:column;gap:12px}
 .candidate-grid-item>h3{margin:0}
-.candidate-grid-item>.candidate{display:flex;flex:1;flex-direction:column;height:auto!important;min-width:0;overflow:hidden;padding:18px}
-.candidate-grid .candidate-intro{min-height:76px}
-.candidate-grid .candidate>.mac-terminal{flex-shrink:0!important;height:390px!important;min-height:390px}
-.candidate-grid .candidate-evidence{display:flex;flex-direction:column;gap:10px;flex:1;padding-top:16px}
+.candidate-grid-item>.candidate-code-column{display:flex;flex:1;flex-direction:column;min-width:0;gap:14px}
+.candidate-grid .candidate-code-column>.mac-terminal{flex-shrink:0!important;height:390px!important;min-height:390px;margin:0}
+.candidate-grid .candidate-intro{min-height:0;color:#a1a1aa;font-size:13px}
+.candidate-grid .candidate-intro p{margin:0}
+.candidate-grid .candidate-evidence{display:flex;flex-direction:column;gap:10px;flex:1}
 .candidate-grid .candidate-evidence>button{margin-top:auto;align-self:flex-start}
 .manual-candidate{margin-top:32px}
 .manual-candidate h2{margin-bottom:20px}
 @media(max-width:1050px){.candidate-grid{grid-template-columns:1fr}.candidate-grid .candidate-intro{min-height:0}}
+.candidates-page>.heading{display:flex;align-items:center;justify-content:space-between;gap:20px}
+.candidate-heading-actions{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.candidate-heading-actions small{color:#a1a1aa;font-size:12px}
+.manual-candidate{border-top:1px solid #2a2a2e;padding-top:24px}
+.manual-toggle{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:14px 18px;width:100%;background:#1d1d20;border:1px solid #36363d;border-radius:8px;color:#f4f4f5;font-size:15px;text-align:left}
+.manual-toggle:hover{background:#27272b;border-color:#52525b}
+.manual-candidate-body{padding-top:24px}
+.manual-candidate-body[hidden]{display:none!important}
+@media(max-width:767px){.candidates-page>.heading{align-items:flex-start;flex-direction:column}.candidate-heading-actions{align-items:flex-start}}
+.candidate-grid .candidate-code-column{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important}
