@@ -22,5 +22,24 @@ Work was performed in E:/Hackathon/KernelBench__ because the supplied working di
 - Ten routes at desktop, tablet and mobile widths show no document overflow in the tested fixture.
 - No backend, database or server source appears in the change set.
 
-## Remaining work
-- Finish navigation grouping and the final shared visual consistency review against the original high-priority recommendations.
+## Final scope review
+
+| High-priority area | Delivered behavior |
+| --- | --- |
+| Navigation and workflow | Expandable grouped navigation, run selector, remembered width preference, keyboard shortcut, run-aware workflow links |
+| Candidate review | Candidate selector and detail panel, readable names, baseline comparison, manual submission preserved |
+| Evaluation | Median and peak speedups, correctness count, ranked leaderboard, collapsible source and evidence, report export, existing review actions preserved |
+| Replay | Event timeline, selection, playback, speed, filtering and evidence export |
+| Metrics | Mean, peak and median labels distinguish the existing measured values |
+| Overview | Performance visualization by verified run, continue action, compact GPU status without decorative GPU image |
+| Playbook | Search and useful first-run explanation with creation action |
+| Setup | Example operators, shape presets, advanced JSON input and iteration guidance |
+| Shared presentation | Shared colors, typography, focus styles and stylesheet cache invalidation |
+| Mobile | Run cards, stacked comparison, horizontal candidate selection and workspace file picker |
+| Accessibility | Named landmarks, matching control names, editor contrast, workspace H1 and terminal keyboard focus |
+
+The original candidate card styling collapsed the embedded editor. Final computed-layout verification confirms the editor panel occupies 390 pixels and its code area occupies 320 pixels.
+
+Browser interaction scripts are retained in scripts/frontend-qa. Run them from the repository root with Python and Playwright installed, using an installed Microsoft Edge browser. They route requests to the saved artifact and do not call a live backend. The tests cover the critical interactions described above.
+
+Live GPU execution and external authentication remain outside the simulated browser verification. No backend source was changed. No remote push was performed.

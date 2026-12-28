@@ -70,3 +70,17 @@ h1{font-size:26px!important;overflow-wrap:anywhere}
 .studio-layout .ide-main{min-width:0!important}
 .mobile-file-picker{display:flex;gap:12px;padding:10px;align-items:center}.mobile-file-picker select{min-width:0;max-width:190px}
 }
+.navigation-group{display:none}
+.workbench-sidebar.expanded .navigation-group{display:block;color:#a1a1aa;font-size:11px;text-transform:uppercase;letter-spacing:.08em;padding:14px 12px 4px}
+.sidebar-run-picker{display:grid;gap:6px;padding:10px;color:#a1a1aa;font-size:12px}
+.sidebar-run-picker select{width:100%;max-width:210px;padding:8px;background:#161618;color:#f4f4f5;border:1px solid #2a2a2e;border-radius:6px}
+.workbench-sidebar.expanded{overflow-y:auto}
+:root{--kb-accent:#75e66b;--kb-brand:#a78bfa;--kb-text:#f4f4f5;--kb-warning:#fbbf24;--kb-danger:#f87171}
+main{font-size:14px}
+main h1{font-size:30px!important;line-height:1.25}
+main h2{font-size:20px}
+main h3{font-size:16px}
+@media(max-width:767px){main h1{font-size:26px!important}.workbench-sidebar.expanded .navigation-group{padding-top:8px}}
+.candidate-detail .candidate{height:auto!important;min-height:0!important;overflow:visible!important}
+.candidate-detail .candidate>.mac-terminal{flex-shrink:0!important;min-height:390px!important}
+.source-comparison>.mac-terminal{min-height:370px;flex-shrink:0}
