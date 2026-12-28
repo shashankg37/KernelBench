@@ -12,8 +12,15 @@ Work was performed in E:/Hackathon/KernelBench__ because the supplied working di
 - GPU requests and authentication used simulated responses during browser tests. Live GPU execution and identity provider sign-in were not exercised.
 - Backend source and API contracts remain unchanged.
 
-## Remaining verification
-- Confirm branding accessibility after the final sign-in label correction.
-- Verify evaluation and approval request payloads and failure recovery.
-- Inspect final screenshots and finish any layout defects.
-- Complete requirement-by-requirement review against the requested high-priority audit.
+## Additional verification
+- Evaluation POST payload remains an empty JSON object at the existing candidate endpoint.
+- A simulated 503 response displays the server message, clears the busy state and permits a successful retry.
+- Approval POST includes candidate ID, decision, reviewer and note. Successful responses refresh the run and close the dialog.
+- Mobile workspace file selection updates the active editor.
+- Baseline comparison opens and benchmark export produces a downloadable JSON file.
+- The final sign-in branding accessibility check passes.
+- Ten routes at desktop, tablet and mobile widths show no document overflow in the tested fixture.
+- No backend, database or server source appears in the change set.
+
+## Remaining work
+- Finish navigation grouping and the final shared visual consistency review against the original high-priority recommendations.
