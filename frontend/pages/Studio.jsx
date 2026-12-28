@@ -176,7 +176,7 @@ export default function Studio({ initial }) {
           <h2>{"Candidates"}</h2>
           <div id={"agent-candidates"} className={"agent-candidates"}>
              {candidates.length ? candidates.map(candidate => <div className="agent-candidate" key={candidate.candidate_id}>
-              <strong>{candidate.candidate_id}</strong><span>{approvals.findLast(item => item.candidate_id === candidate.candidate_id)?.decision === 'approve'
+              <strong title={candidate.candidate_id}>Round {candidate.round_index + 1} · Candidate {candidates.filter(c=>c.round_index===candidate.round_index).indexOf(candidate)+1}</strong><span>{approvals.findLast(item => item.candidate_id === candidate.candidate_id)?.decision === 'approve'
                 ? 'Approved for promotion' : candidate.evaluations?.length ? 'Evaluated , ' + candidate.evaluations.at(-1).status
                 : candidate.gate?.passed ? 'Gate passed , ready to evaluate' : 'Gate rejected'}</span>
             </div>) : <p>No candidates to show.</p>}

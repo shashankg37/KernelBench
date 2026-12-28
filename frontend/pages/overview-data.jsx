@@ -58,8 +58,8 @@ export function RunTable({ data }) {
       return <tr key={run.run_id}>
         <td><NavButton href={runUrl('candidates', run.run_id)}>{run.operator_id}</NavButton><span className="run-id">{run.run_id.slice(0, 14)}</span></td>
         <td><span className={'badge ' + (run.approved || run.verified_kernels ? 'success' : attention(run) ? 'warning' : 'purple')}>{label}</span></td>
-        <td>{run.candidate_count}</td><td className={run.best_speedup ? 'speedup' : undefined}>{speed(run.best_speedup)}</td>
-        <td>{date(run.updated_at)}</td><td><OpenRun run={run} /></td>
+        <td data-label="Candidates">{run.candidate_count}</td><td data-label="Peak speedup" className={run.best_speedup ? 'speedup' : undefined}>{speed(run.best_speedup)}</td>
+        <td data-label="Last activity">{date(run.updated_at)}</td><td><OpenRun run={run} /></td>
       </tr>;
     }) : <tr><td colSpan={6} className={"empty" + (!loading && !overview ? " unavailable" : "")}>{empty}</td></tr>}</tbody>
   </table></div>;

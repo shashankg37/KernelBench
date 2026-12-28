@@ -70,7 +70,7 @@ export default function DropdownSelect({ children, value, defaultValue, onChange
 
   return <DropdownMenu open={open && !disabled} onOpenChange={setOpen}>
     {name && <input type="hidden" name={name} value={currentValue} disabled={disabled} />}
-    <DropdownMenuTrigger {...props} id={triggerId} ref={trigger} disabled={disabled}
+    <DropdownMenuTrigger {...props} id={triggerId} aria-label={props["aria-label"] ? textContent(selected?.label) + " — " + props["aria-label"] : undefined} ref={trigger} disabled={disabled}
       className={`kb-dropdown-trigger ${className}`} aria-haspopup="menu" aria-expanded={open && !disabled} aria-controls={open ? menuId : undefined}
       onKeyDown={event => {
         props.onKeyDown?.(event);

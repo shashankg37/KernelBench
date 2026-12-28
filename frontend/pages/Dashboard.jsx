@@ -78,6 +78,7 @@ export default function Dashboard({ initial }) {
 
         </button>
       </section>
+      {overview?.runs.length > 0 && <section className="performance-history" aria-labelledby="history-title"><div className="section-heading"><h2 id="history-title">Verified performance by run</h2><NavButton href={ '/workbench/candidates?run=' + encodeURIComponent(overview.runs[0].run_id)}>Continue latest run</NavButton></div><p>Peak measured speedup for each verified run. A value above 1× exceeds the PyTorch baseline.</p>{overview.runs.filter(r=>r.best_speedup>0).slice(0,8).map(r=><a className="performance-row" key={r.run_id} href={'/workbench/evaluation?run='+encodeURIComponent(r.run_id)}><span>{r.operator_id}</span><meter min={0} max={Math.max(1,...overview.runs.map(x=>x.best_speedup ?? 0))} value={r.best_speedup}>{r.best_speedup}×</meter><strong>{speed(r.best_speedup)}</strong></a>)}</section>}
       <div className={"overview-grid"}>
         <section className={"panel activity-panel"} id="activity" ref={activity}>
           <div className={"panel-heading"}>
@@ -116,9 +117,7 @@ export default function Dashboard({ initial }) {
         </section>
         <aside className={"support-column"}>
           <section className={"panel gpu-panel"} id={"gpu"}>
-            <figure className="gpu-visual">
-              <img src="/media/nvidia-t4.png" alt="NVIDIA T4 GPU" />
-            </figure>
+
             <div className={"panel-heading"}>
               <h2>
                 <svg aria-hidden={"true"}>

@@ -71,7 +71,7 @@ export default function SignIn() {
 
   return <>
     <header>
-      <NavButton aria-label="KernelBench home" className="brand" href="/">
+      <NavButton className="brand" href="/">
         <span><img alt="" src={mark} />KernelBench</span>
         <small>Kernel optimization workbench</small>
       </NavButton>
@@ -142,7 +142,7 @@ export default function SignIn() {
               </div>
             )}
             <p className="status" id="auth-status" role="status">{status}</p>
-            <p className="home"><NavButton href="/agnes/">Sign in to Layer B</NavButton></p>
+            <p className="home"><NavButton href="/agnes/">Open Agnes analytics</NavButton></p>
             <p className="home"><NavButton href="/workbench/">Open the local dashboard</NavButton></p>
           </div>
         </section>

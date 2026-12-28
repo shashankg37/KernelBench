@@ -7,6 +7,16 @@ import { api, runPath, runUrl } from '../workbench-api';
 
 export default function Setup({ initial }) {
   const action = useAction();
+  const [example,setExample] = useState('relu');
+  const [reference,setReference] = useState('import torch\n\ndef reference(x):\n    return torch.relu(x)');
+  const [shapes,setShapes] = useState('[[1024], [4096]]');
+  const [advanced,setAdvanced] = useState(false);
+  const [operator,setOperator] = useState('elementwise-relu');
+  const examples = {relu:['elementwise-relu','torch.relu(x)'],softmax:['softmax','torch.softmax(x, dim=-1)'],layernorm:['layernorm','torch.nn.functional.layer_norm(x, x.shape[-1:])']};
+  function loadExample(key) {
+    setExample(key);setOperator(examples[key][0]);setReference('import torch\n\ndef reference(x):\n    return '+examples[key][1]);
+  }
+
   const [runId, setRunId] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
   const recentRuns = [...(initial.recentRuns ?? [])].sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? '')).slice(0, 12);
@@ -49,7 +59,7 @@ export default function Setup({ initial }) {
       <p id="status" role="status" className={initial.error || action.error ? "error" : undefined}>{initial.error || action.message}</p>
       <section id="setup" className="setup setup-redesigned">
         <div className="setup-topbar">
-          <h2>Start with PyTorch</h2>
+          <div><h2>Start with PyTorch</h2><label>Example operator<select value={example} onChange={e=>loadExample(e.target.value)}><option value="relu">ReLU</option><option value="softmax">Softmax</option><option value="layernorm">LayerNorm</option></select></label></div>
           <form id="open-form" onSubmit={openRun}>
             <label htmlFor="run-id">Open an existing run</label>
             <div className="open-run-controls">
@@ -81,13 +91,13 @@ export default function Setup({ initial }) {
         </div>
         <form id="create-form" className="editor-form setup-create-form" onSubmit={createRun}>
           <div className="setup-code-column">
-            <CodeEditor id="reference" name="reference_code" label="PyTorch reference" required compactControls height={430} defaultValue={"import torch\n\ndef reference(x):\n    return torch.relu(x)"} />
+            <CodeEditor id="reference" name="reference_code" label="PyTorch reference" required compactControls height={430} value={reference} onChange={e=>setReference(e.target.value)} />
           </div>
           <section className="setup-options" aria-labelledby="setup-options-title">
             <h2 id="setup-options-title">Run configuration</h2>
             <div className="fields">
               <label>Operator ID
-                <input name="operator_id" required maxLength="128" defaultValue="elementwise-relu" />
+                <input name="operator_id" required maxLength="128" value={operator} onChange={e=>setOperator(e.target.value)} />
               </label>
               <label>Data type
                 <DropdownSelect name="dtype">
@@ -96,14 +106,12 @@ export default function Setup({ initial }) {
                   <option value="bf16">BFloat16</option>
                 </DropdownSelect>
               </label>
-              <label>Shapes (JSON)
-                <input name="shapes" required defaultValue="[[1024], [4096]]" />
-              </label>
+              <div className="shape-builder"><label><input type="checkbox" checked={advanced} onChange={e=>setAdvanced(e.target.checked)}/> Advanced JSON shapes</label>{advanced ? <label>Shapes (JSON)<input name="shapes" required value={shapes} onChange={e=>setShapes(e.target.value)}/></label> : <><input type="hidden" name="shapes" value={shapes}/><label>Input shapes<select value={shapes} onChange={e=>setShapes(e.target.value)}><option value="[[1024], [4096]]">1,024 and 4,096 elements</option><option value="[[1024], [65536], [1048576]]">Small, medium and large vectors</option><option value="[[32, 64], [128, 256]]">32 × 64 and 128 × 256 matrices</option></select></label></>}<small>Use advanced mode for custom dimensions.</small></div>
               <label>Iteration budget
                 <input name="iteration_budget" type="number" min="1" max="50" required defaultValue="3" />
               </label>
             </div>
-            <div className="form-footer">
+            <p className="field-hint">Each iteration can generate three candidates. GPU evaluation records correctness and execution time before human review.</p><div className="form-footer">
               <button className="primary" disabled={disabled}>Create run</button>
             </div>
           </section>

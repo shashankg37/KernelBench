@@ -40,3 +40,20 @@ h1{font-size:26px!important;overflow-wrap:anywhere}
 .verdict-banner,.verdict-actions{flex-wrap:wrap}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.performance-history{margin:24px 0;padding:20px;border:1px solid #2a2a2e;border-radius:8px;background:#121214}
+.performance-history p{color:#a1a1aa;font-size:13px}
+.performance-row{display:grid;grid-template-columns:minmax(150px,1fr) 2fr 70px;gap:16px;align-items:center;text-decoration:none;color:inherit;padding:12px 0}
+.performance-row meter{width:100%;accent-color:#75e66b}
+.shape-builder{display:grid;gap:12px}.shape-builder small{color:#a1a1aa}
+.workbench-sidebar.expanded .sidebar-logo-mark{display:none!important}
+@media(min-width:1100px){.workbench-sidebar.expanded~main{margin-left:265px!important;width:calc(100% - 290px)!important}.workbench-sidebar.expanded~.run-progress{margin-left:265px}}
+@media(max-width:767px){
+.workbench-sidebar{width:48px!important}.workbench-sidebar .navigation-toggle{font-size:10px}
+.table-scroll{overflow:visible!important}.table-scroll table,.table-scroll tbody{display:block;min-width:0!important}
+.table-scroll thead{display:none}.table-scroll tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px 10px;border:1px solid #2a2a2e;margin:12px 0;border-radius:8px}
+.table-scroll tbody td{display:block;padding:0!important;white-space:normal!important;min-width:0}
+.table-scroll tbody td:first-child{grid-column:1/-1}.table-scroll td[data-label]:before{content:attr(data-label);display:block;font-size:11px;color:#a1a1aa;margin-bottom:4px}
+.performance-row{grid-template-columns:1fr 70px}.performance-row meter{grid-column:1/-1;grid-row:2}
+.ide-shell .ide-assistant,.ide-assistant{display:none!important}
+}
