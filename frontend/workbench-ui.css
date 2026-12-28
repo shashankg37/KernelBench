@@ -124,3 +124,17 @@ main h3{font-size:16px}
 .run-view-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 24px;padding-bottom:16px;border-bottom:1px solid #2a2a2e}
 .run-view-tabs a{display:block;text-decoration:none;padding:10px 16px;border:1px solid #2a2a2e;border-radius:6px;color:#a1a1aa}
 .run-view-tabs a[aria-current=page]{color:#86efac;background:#18301d;border-color:#75e66b}
+.candidates-page #status:empty{display:none}
+.candidate-round-group{margin:24px 0}
+.candidate-round-group>h2{margin-bottom:16px}
+.candidate-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:stretch}
+.candidate-grid-item{min-width:0;display:flex;flex-direction:column;gap:12px}
+.candidate-grid-item>h3{margin:0}
+.candidate-grid-item>.candidate{display:flex;flex:1;flex-direction:column;height:auto!important;min-width:0;overflow:hidden;padding:18px}
+.candidate-grid .candidate-intro{min-height:76px}
+.candidate-grid .candidate>.mac-terminal{flex-shrink:0!important;height:390px!important;min-height:390px}
+.candidate-grid .candidate-evidence{display:flex;flex-direction:column;gap:10px;flex:1;padding-top:16px}
+.candidate-grid .candidate-evidence>button{margin-top:auto;align-self:flex-start}
+.manual-candidate{margin-top:32px}
+.manual-candidate h2{margin-bottom:20px}
+@media(max-width:1050px){.candidate-grid{grid-template-columns:1fr}.candidate-grid .candidate-intro{min-height:0}}

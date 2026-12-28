@@ -1,5 +1,4 @@
 import CodePanel from '../CodePanel';
-import NavButton from '../NavButton';
 import BenchmarkCharts from '../BenchmarkCharts';
 import CodeEditor from '../CodeEditor';
 import { useRef, useState } from 'react';
@@ -184,16 +183,18 @@ export default function RunReview({ initial, evaluation = false }) {
     });
   }
   return <>
-    <main id="main">
+    <main id="main" className={evaluation ? "evaluation-page" : "candidates-page"}>
       <nav className="run-view-tabs" aria-label="Candidates and evaluation views">{[['candidates','Candidates & Review'],['evaluation','Evaluation & Benchmarks']].map(([view,label])=><a key={view} href={initial.runId ? runUrl(view,initial.runId) : '/workbench/'+view} aria-current={(view==='evaluation')===evaluation ? 'page' : undefined}>{label}</a>)}</nav>
       <div className="heading"><div><h1>{evaluation ? 'Evaluation & benchmarks' : 'Candidates & review'}</h1>
         </div></div>
       <p id="status" role="status" className={error ? 'error' : undefined}>{message}</p>
       <section id="workspace">
+        {evaluation && <>
         <div className="section-heading"><p id="run-summary">{run ? `${run.spec.operator_id} , ${run.run_id} , ${run.status.replaceAll('_', ' ')}` : initial.loading ? 'Loading run…' : ''}</p>
           <button id="refresh-run" disabled={!initial.runId || initial.loading || action.busy} onClick={() => action.perform('Refreshing run…', refresh)}>Refresh run</button></div>
+        </>}
         {run && <div id="run-content">
-          <details className="baseline-details"><summary>PyTorch baseline source</summary><CodeEditor value={run.spec.reference_code} readOnly label="PyTorch baseline source" metadata={`${run.spec.dtype.toUpperCase()} · ${run.spec.shapes.map(item => item.shape.join(' × ')).join(', ')}`} /></details>
+          {evaluation && <details className="baseline-details"><summary>PyTorch baseline source</summary><CodeEditor value={run.spec.reference_code} readOnly label="PyTorch baseline source" metadata={`${run.spec.dtype.toUpperCase()} · ${run.spec.shapes.map(item => item.shape.join(' × ')).join(', ')}`} /></details>}
           {evaluation ? <>
             <div className="benchmark-summary"><div><span>Best verified</span><strong>{best ? name(best) : "Awaiting verification"}</strong>{best && <small>{best.evaluations.at(-1).results.filter(r=>r.passed).length}/{best.evaluations.at(-1).results.length} shapes passed correctness</small>}</div><div><span>Median speedup</span><strong>{best ? medianSpeedup(best).toFixed(2)+"×" : "—"}</strong></div><div><span>Peak speedup</span><strong>{best ? Math.max(...best.evaluations.at(-1).results.map(r=>r.speedup).filter(Number.isFinite)).toFixed(2)+"×" : "—"}</strong></div></div><div className="section-heading"><h2>GPU comparison</h2><button id="evaluate-all" disabled={action.busy || !eligible.length} onClick={evaluateAll}>Evaluate eligible candidates</button></div>
             <p id="recommendation">{best ? `Best verified candidate so far: ${best.candidate_id} , ${medianSpeedup(best).toFixed(2)}× median speedup.` : 'No verified candidate has exceeded the baseline yet.'}</p>
@@ -206,17 +207,19 @@ export default function RunReview({ initial, evaluation = false }) {
             <h2>Triton candidates</h2><p id="candidate-count">{candidates.length} {candidates.length === 1 ? 'candidate' : 'candidates'} across all rounds</p>
           </>}
           {evaluation && <div className="table-wrap"><table><caption>Candidate leaderboard · ranked by median speedup</caption><thead><tr><th>Candidate</th><th>Status</th><th>Median speedup</th><th>Inspect</th></tr></thead><tbody>{[...candidates].sort((a,b)=>(medianSpeedup(b) ?? -1)-(medianSpeedup(a) ?? -1)).map(c=><tr key={c.candidate_id}><td>{name(c)}</td><td>{c.evaluations?.at(-1)?.status.replaceAll('_',' ') ?? 'Awaiting verification'}</td><td>{medianSpeedup(c)?.toFixed(2) ?? '—'}{medianSpeedup(c)!=null && '×'}</td><td><button onClick={()=>selectCandidate(c.candidate_id)}>Inspect</button></td></tr>)}</tbody></table></div>}
-          <div className="candidate-browser"><nav className="candidate-selector" aria-label="Candidate selection">{candidates.map(c=><button key={c.candidate_id} aria-pressed={selected===c} onClick={()=>selectCandidate(c.candidate_id)}>{name(c)}<small>{medianSpeedup(c)!=null ? medianSpeedup(c).toFixed(2)+'× median' : c.gate?.passed ? 'Awaiting GPU evaluation' : 'Gate rejected'}</small></button>)}</nav><div id="candidates" className="candidate-detail">{selected && <button aria-pressed={compare} onClick={()=>setCompare(!compare)}>{compare ? "Close comparison" : "Compare with PyTorch baseline"}</button>}{compare && selected && <div className="source-comparison"><CodeEditor value={run.spec.reference_code} readOnly label="Comparison PyTorch baseline"/><CodeEditor value={selected.code} readOnly label="Comparison Triton candidate"/></div>}{selected ? <><h3>{name(selected)}</h3><CandidateCard key={selected.candidate_id} candidate={selected} evaluation={evaluation} best={selected===best} approval={run.approvals.findLast(a=>a.candidate_id===selected.candidate_id)} busy={action.busy} evaluate={evaluate} review={openReview}/></> : <p>No candidates yet. Generate candidates to begin.</p>}</div></div>
+          {evaluation ? (<div className="candidate-browser"><nav className="candidate-selector" aria-label="Candidate selection">{candidates.map(c=><button key={c.candidate_id} aria-pressed={selected===c} onClick={()=>selectCandidate(c.candidate_id)}>{name(c)}<small>{medianSpeedup(c)!=null ? medianSpeedup(c).toFixed(2)+'× median' : c.gate?.passed ? 'Awaiting GPU evaluation' : 'Gate rejected'}</small></button>)}</nav><div id="candidates" className="candidate-detail">{selected && <button aria-pressed={compare} onClick={()=>setCompare(!compare)}>{compare ? "Close comparison" : "Compare with PyTorch baseline"}</button>}{compare && selected && <div className="source-comparison"><CodeEditor value={run.spec.reference_code} readOnly label="Comparison PyTorch baseline"/><CodeEditor value={selected.code} readOnly label="Comparison Triton candidate"/></div>}{selected ? <><h3>{name(selected)}</h3><CandidateCard key={selected.candidate_id} candidate={selected} evaluation={evaluation} best={selected===best} approval={run.approvals.findLast(a=>a.candidate_id===selected.candidate_id)} busy={action.busy} evaluate={evaluate} review={openReview}/></> : <p>No candidates yet. Generate candidates to begin.</p>}</div></div>) : <div id="candidates" className="candidate-rounds">
+            {Array.from(groups,([index,group])=><section className="candidate-round-group" key={index} aria-labelledby={'round-'+index}><h2 id={'round-'+index}>Round {index+1}</h2><div className="candidate-grid">{group.map(c=><section className="candidate-grid-item" key={c.candidate_id} aria-label={name(c)}><h3>{name(c)}</h3><CandidateCard candidate={c} evaluation={false} best={c===best} approval={run.approvals.findLast(a=>a.candidate_id===c.candidate_id)} busy={action.busy} evaluate={evaluate} review={openReview}/></section>)}</div></section>)}
+            {!candidates.length && <p>No candidates yet. Generate candidates to begin.</p>}
+          </div>}
           {!evaluation && <>
-            <details className="flow-card"><summary>Submit a candidate manually</summary>
+            <section className="flow-card manual-candidate"><h2>Submit a candidate manually</h2>
               <form id="candidate-form" onSubmit={submitCandidate}>
                 <div className="code-label">Candidate Python / Triton code</div><CodeEditor name="code" label="Candidate Python / Triton code" required />
                 <label>Strategy note<input name="strategy_note" maxLength={2000} /></label>
                 <label>Round index<input name="round_index" type="number" min={0} max={49} required defaultValue={0} /></label>
                 <button disabled={action.busy}>Submit candidate</button>
               </form>
-            </details>
-            <div className="next-step"><NavButton id="evaluation-link" className="flow-primary" href={runUrl('evaluation', run.run_id)}>Evaluation &amp; benchmarks </NavButton></div>
+            </section>
           </>}
         </div>}
       </section>

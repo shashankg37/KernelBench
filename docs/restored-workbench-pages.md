@@ -12,3 +12,13 @@ The hover icon rail, branding visibility, custom dropdowns and recent setup impr
 Verification includes frontend build, API tests, restored workflow browser checks for creation, generation retry, GPU retry, approval, comparison, evaluation tabs, selected-run navigation, restored dashboard sections, and three viewport sizes. Workspace file selection and benchmark export checks also pass. Browser tests use simulated API responses and saved evidence.
 
 This restoration supersedes the four-destination and unified-run descriptions in the earlier beginner workflow report. Backend source, server configuration and database were not changed.
+
+## Candidate page layout update
+
+Candidates & Review displays every candidate grouped by generation round, with three cards side by side on desktop and stacked cards on narrower screens. Each card retains its own GPU evaluation action and gate eligibility.
+
+The candidate view no longer contains the run summary/refresh row, the baseline source block, or the redundant bottom evaluation link. The top view tabs remain available. Manual submission is always expanded.
+
+The Evaluation & Benchmarks view retains its summary, refresh control, baseline source, candidate selector and comparison tools.
+
+The candidate-grid browser test verifies all requested removals, three-column alignment, editor visibility, individual evaluation endpoint payloads, manual submission payload, mobile overflow and unchanged evaluation controls using simulated responses. No live GPU job is launched.
