@@ -41,8 +41,8 @@ class StrategyRequest(Strict):
 
 
 class AcceptanceCriterion(Strict):
-    metric: Literal["faithfulness", "context_precision", "context_recall", "factual_correctness",
-                    "avg_latency", "execution_success_rate", "avg_cost", "scored_case_coverage",
+    metric: Literal["exact_match", "string_presence", "faithfulness", "context_precision", "context_recall", "factual_correctness",
+                    "avg_latency", "max_step_latency", "execution_success_rate", "avg_cost", "max_step_cost", "scored_case_coverage",
                     "trace_coverage", "internal_trace_coverage", "retrieval_nonempty_rate", "repeated_call_count"]
     operator: Literal["gte", "lte"]
     target: float = Field(ge=0, allow_inf_nan=False)

@@ -52,7 +52,7 @@ class StrategyAgent:
                 proposed = config.model_copy(deep=True)
                 proposed.system_prompt += "\nGround factual claims in the retrieved context. If evidence is insufficient, state that explicitly."
                 scope = "configuration"
-                metric = next((i["metric"] for i in items if i["metric"] in ("faithfulness", "factual_correctness")), "faithfulness")
+                metric = next((i["metric"] for i in items if i["metric"] in ("exact_match", "string_presence", "faithfulness", "factual_correctness")), "faithfulness")
                 actions = ["Review failing answers against their retrieved evidence.", "Test the proposed grounding instruction against the pinned dataset."]
                 criteria = [(metric, "gte", payload["thresholds"]["quality_threshold"])]
             elif category == "retrieval_quality":
@@ -77,11 +77,20 @@ class StrategyAgent:
                            "Test caching, batching or bounded parallelism only for independent operations; measure the candidate on the same cases."]
                 current = payload["baseline_summary"]["avg_latency"]
                 criteria = [("avg_latency", "lte", min(current * .8, payload["thresholds"]["latency_budget_seconds"]))]
+                step_values = [i["value"] for i in items if i["metric"] == "max_step_latency"]
+                if step_values:
+                    criteria.append(("max_step_latency", "lte", min(max(step_values) * .8, payload["thresholds"]["step_latency_budget_seconds"])))
             elif category == "cost":
                 actions = ["Inspect model usage and redundant context in the cited expensive executions.",
                            "Test a smaller context or lower-cost model while keeping quality regression checks enabled."]
                 values = [case["cost"] for case in payload["case_usage"] if case["cost"] is not None]
-                criteria = [("avg_cost", "lte", mean(values) * .8)]
+                if values:
+                    criteria = [("avg_cost", "lte", mean(values) * .8)]
+                else:
+                    # Some endpoints omit total usage while Langfuse still has span costs.
+                    values = [i["value"] for i in items if i["metric"] in ("avg_cost", "max_step_cost")]
+                    metric = "max_step_cost" if any(i["metric"] == "max_step_cost" for i in items) else "avg_cost"
+                    criteria = [(metric, "lte", max(values) * .8)]
             elif category == "reliability":
                 actions = ["Reproduce the cited error using the pinned inputs and validate tool argument schemas.",
                            "Correct the failing integration; apply bounded retries only to transient, retry-safe operations."]

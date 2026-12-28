@@ -5,7 +5,6 @@ Only a separate, explicit confirmation endpoint can spend GPU time.
 """
 from __future__ import annotations
 
-import ast
 import asyncio
 import json
 import math
@@ -25,6 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .generation import NoRedirect
 from .models import DType, RunCreated, RunSpec, ShapeCase
 from .harness import HarnessError, HarnessRunner
+from .operators import inspect_operator
 
 
 RMSNORM = "import torch\n\ndef reference(x):\n    return x * torch.rsqrt(x.square().mean(dim=-1, keepdim=True) + 1e-6)\n"
@@ -59,21 +59,9 @@ class PlanDecision(BaseModel):
 def parse_operator(code: str) -> dict:
     """Inspect syntax only. Comments, strings and code never become instructions."""
     try:
-        tree = ast.parse(code)
-    except (SyntaxError, ValueError, RecursionError) as error:
-        raise HTTPException(422, "The editor must contain valid Python defining reference(x).") from error
-    functions = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "reference"]
-    if len(functions) != 1 or len(functions[0].args.args) != 1 or functions[0].decorator_list:
-        raise HTTPException(422, "Define one undecorated reference(x) function in the editor.")
-    metadata = {}
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
-            if node.targets[0].id in {"SHAPES", "DTYPE"}:
-                try:
-                    metadata[node.targets[0].id] = ast.literal_eval(node.value)
-                except (ValueError, TypeError, RecursionError):
-                    pass
-    return {"entrypoint": "reference", "operator": "rmsnorm" if "rsqrt" in code and "mean" in code else "editor-operator", **metadata}
+        return inspect_operator(code)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
 
 
 def propose_settings(settings, request: PlanRequest, parsed: dict) -> tuple[PlanSettings, dict | None]:

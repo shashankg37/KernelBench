@@ -34,6 +34,7 @@ export default function Setup({ initial }) {
       }
       const run = await api('/runs', {
         ...fields, shapes: shapes.map(shape => ({ shape })),
+        rtol: Number(fields.rtol), atol: Number(fields.atol),
         iteration_budget: Number(fields.iteration_budget),
       });
       location.assign(runUrl('candidates', run.run_id));
@@ -82,6 +83,16 @@ export default function Setup({ initial }) {
         <form id="create-form" className="editor-form setup-create-form" onSubmit={createRun}>
           <div className="setup-code-column">
             <CodeEditor id="reference" name="reference_code" label="PyTorch reference" required compactControls height={430} defaultValue={"import torch\n\ndef reference(x):\n    return torch.relu(x)"} />
+            <p>Define <code>reference(*args)</code> or a <code>Model</code> class with <code>forward</code>. Candidates define <code>kernel(*args)</code> with matching arguments and outputs.</p>
+            <p>For multiple inputs, indices, or constrained values, add <code>make_inputs(shape, dtype, device)</code> returning a list of arguments or a dictionary of keyword arguments. KernelBench-style <code>get_inputs()</code> and <code>get_init_inputs()</code> are also supported. Outputs may contain tensors, tuples, lists, and dictionaries.</p>
+            <details><summary>Example: matrix multiplication with two inputs</summary><pre>{`import torch
+
+def reference(x, weight):
+    return torch.relu(x @ weight)
+
+def make_inputs(shape, dtype, device):
+    return [torch.randn(shape, dtype=dtype, device=device),
+            torch.randn((shape[-1], 32), dtype=dtype, device=device)]`}</pre><p>Try shapes <code>[[3, 17], [8, 64]]</code>. Use valid integer indices or positive values in your factory when the operator requires them.</p></details>
           </div>
           <section className="setup-options" aria-labelledby="setup-options-title">
             <h2 id="setup-options-title">Run configuration</h2>
@@ -102,6 +113,10 @@ export default function Setup({ initial }) {
               <label>Iteration budget
                 <input name="iteration_budget" type="number" min="1" max="50" required defaultValue="3" />
               </label>
+            </div>
+            <div className="fields">
+              <label>Relative tolerance<input name="rtol" type="number" min="0" max="1" step="any" required defaultValue="0.00001" /></label>
+              <label>Absolute tolerance<input name="atol" type="number" min="0" max="1" step="any" required defaultValue="0.00001" /></label>
             </div>
             <div className="form-footer">
               <button className="primary" disabled={disabled}>Create run</button>

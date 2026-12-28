@@ -14,7 +14,7 @@ from pydantic import Field, model_validator
 from .models import Strict, Step, uid
 from .integrations import IntegrationError
 
-MetricName = Literal["faithfulness", "context_precision", "context_recall", "factual_correctness"]
+MetricName = Literal["exact_match", "string_presence", "faithfulness", "context_precision", "context_recall", "factual_correctness"]
 
 
 class RagConfig(Strict):
@@ -75,9 +75,10 @@ class AgentAdapter(Protocol):
 class HttpRagAdapter:
     """Endpoint credentials are operator-configured, never accepted in API payloads."""
 
-    def __init__(self, url: str, api_key: str = "", timeout: float = 60, transport=None):
+    def __init__(self, url: str, api_key: str = "", timeout: float = 60, transport=None, patch_url=None):
         self.url, self.api_key, self.timeout = url, api_key, timeout
         self.transport = transport
+        self.patch_url = patch_url
 
     @classmethod
     def from_key(cls, key):
@@ -91,7 +92,12 @@ class HttpRagAdapter:
             timeout = float(settings.get("timeout", 60))
             if not math.isfinite(timeout) or not 0 < timeout <= 300:
                 raise ValueError()
-            return cls(str(url), api_key, timeout)
+            patch_url = settings.get("patch_url")
+            if patch_url:
+                parsed = httpx.URL(patch_url)
+                if parsed.scheme not in ("http", "https") or not parsed.host or parsed.userinfo or parsed.query or parsed.fragment:
+                    raise ValueError()
+            return cls(str(url), api_key, timeout, patch_url=patch_url)
         except (KeyError, ValueError, TypeError):
             raise ValueError("RAG adapter is not configured by the operator") from None
 
@@ -113,6 +119,24 @@ class HttpRagAdapter:
         except (httpx.HTTPError, ValueError, TypeError):
             raise IntegrationError("RAG endpoint failed or returned invalid output") from None
 
+    def apply_strategy(self, *, strategy, base_version, candidate_version, config):
+        if not self.patch_url:
+            raise ValueError("Configure an isolated patch endpoint for this strategy scope")
+        headers = {"Authorization": "Bearer " + self.api_key} if self.api_key else {}
+        try:
+            with httpx.Client(timeout=self.timeout, transport=self.transport, follow_redirects=False) as client:
+                response = client.post(self.patch_url, headers=headers, json={
+                    "strategy": strategy, "base_version": base_version,
+                    "candidate_version": candidate_version, "config": config.model_dump(),
+                    "activate": False})
+                response.raise_for_status()
+                result = response.json()
+            if result.get("candidate_version") != candidate_version or result.get("applied") is not True or result.get("activated") is not False:
+                raise ValueError("Invalid isolated patch receipt")
+            return {"candidate_version": candidate_version, "applied": True, "activated": False}
+        except (httpx.HTTPError, ValueError, TypeError, AttributeError):
+            raise IntegrationError("Isolated agent patch failed") from None
+
 
 class RagasScorer:
     """Explicit evaluator model; no fallback to local/demo scores or implicit models."""
@@ -122,11 +146,18 @@ class RagasScorer:
         self.model = None
 
     def describe(self):
+        if getattr(self, "model_free", False):
+            return {"model": None, "api": "collections.ascore", "mode": "model_free"}
         return {"model": self.model, "api": "collections.ascore", "temperature": 0,
                 "metric_timeout": 90, "max_retries": 1}
 
     def prepare(self, metrics):
         os.environ.setdefault("RAGAS_DO_NOT_TRACK", "true")
+        self.model_free = all(m in ("exact_match", "string_presence") for m in metrics)
+        if self.model_free:
+            from ragas.metrics.collections import ExactMatch, StringPresence
+            self.metrics = {"exact_match": ExactMatch, "string_presence": StringPresence}
+            return
         from ragas.metrics.collections import Faithfulness, ContextPrecisionWithReference, ContextRecall, FactualCorrectness
         self.metrics = {"faithfulness": Faithfulness,
                         "context_precision": ContextPrecisionWithReference,
@@ -138,17 +169,23 @@ class RagasScorer:
             "context_recall": ("user_input", "reference", "retrieved_contexts"),
             "factual_correctness": ("response", "reference")}
         if self.llm is None:
-            key = os.getenv("LAYER_B_RAGAS_API_KEY") or os.getenv("AGNES_API_KEY")
-            self.model = os.getenv("LAYER_B_RAGAS_MODEL")
+            key = os.getenv("RAGAS_API_KEY") or os.getenv("AGNES_API_KEY")
+            self.model = os.getenv("RAGAS_MODEL") or os.getenv("AGNES_EVALUATOR_MODEL") or os.getenv("AGNES_PLANNER_MODEL")
             if not key or not self.model:
-                raise ValueError("Configure LAYER_B_RAGAS_MODEL and evaluator API credentials")
+                raise ValueError("Configure AGNES_API_KEY and AGNES_EVALUATOR_MODEL (or RAGAS_MODEL and evaluator credentials)")
             self.client_settings = {"api_key": key, "timeout": 60, "max_retries": 1,
-                "base_url": os.getenv("LAYER_B_RAGAS_BASE_URL") or os.getenv("AGNES_API_BASE_URL", "https://apihub.agnes-ai.com/v1")}
+                "base_url": os.getenv("RAGAS_BASE_URL") or os.getenv("AGNES_API_BASE_URL", "https://apihub.agnes-ai.com/v1")}
 
     def score(self, sample: dict, metrics: list[str]):
         return asyncio.run(self._score(sample, metrics))
 
     async def _score(self, sample, metrics):
+        if self.model_free:
+            scores = {}
+            for name in metrics:
+                result = await self.metrics[name]().ascore(response=sample["response"], reference=sample["reference"])
+                scores[name] = float(result.value)
+            return scores
         client = None
         llm = self.llm
         try:

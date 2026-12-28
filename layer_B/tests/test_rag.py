@@ -86,7 +86,7 @@ def test_reference_preflight_and_demo_guard(service):
     from layer_B.models import Config
     service.register("demo", Config())
     with pytest.raises(ValueError, match="RAG agent"):
-        service.baseline("demo", BaselineRequest(dataset_id=ds))
+        service.baseline("demo", BaselineRequest(metrics=["faithfulness"], dataset_id=ds))
 
 
 @pytest.mark.parametrize("failure", ["execution", "scoring", "nan"])
@@ -104,7 +104,7 @@ def test_failed_execution_or_scoring_is_persisted_without_fake_scores(service, f
                     raise RuntimeError("password=private-secret")
                 return {m: float("nan") for m in metrics}
         service.rag_scorer_factory = BrokenScorer
-    report = service.baseline("real-rag", BaselineRequest(dataset_id=ds))
+    report = service.baseline("real-rag", BaselineRequest(metrics=["faithfulness"], dataset_id=ds))
     assert report["status"] == "failed"
     assert report["summary"]["metrics"]["faithfulness"] == {
         "mean": None, "scored_cases": 0, "total_cases": 1}
@@ -142,7 +142,7 @@ def test_trace_export_retry_and_real_recorded_timings(service):
             if not self.available:
                 raise RuntimeError("unavailable")
     service.lf = remote = Remote()
-    report = service.baseline("real-rag", BaselineRequest(dataset_id=dataset(service)))
+    report = service.baseline("real-rag", BaselineRequest(metrics=["faithfulness"], dataset_id=dataset(service)))
     trace = Trace.model_validate(service.store.get("Trace", report["cases"][0]["trace_id"]))
     start = trace.steps[0].started_at
     trace.steps.append(Step(step_type="retrieval", step_name="retrieve", latency=.001,
@@ -184,17 +184,19 @@ def test_ragas_real_metric_runs_with_local_test_llm(monkeypatch):
 
 
 def test_ragas_requires_explicit_evaluator_model(monkeypatch):
-    monkeypatch.delenv("LAYER_B_RAGAS_MODEL", raising=False)
-    with pytest.raises(ValueError, match="LAYER_B_RAGAS_MODEL"):
+    monkeypatch.delenv("AGNES_EVALUATOR_MODEL", raising=False)
+    monkeypatch.delenv("AGNES_PLANNER_MODEL", raising=False)
+    monkeypatch.delenv("RAGAS_MODEL", raising=False)
+    with pytest.raises(ValueError, match="RAGAS_MODEL"):
         RagasScorer().prepare(["faithfulness"])
 
 
 def test_ragas_evaluator_provider_contract_without_network(monkeypatch):
     import openai
     monkeypatch.setenv("RAGAS_DO_NOT_TRACK", "true")
-    monkeypatch.setenv("LAYER_B_RAGAS_API_KEY", "test-evaluator-key")
-    monkeypatch.setenv("LAYER_B_RAGAS_MODEL", "test-evaluator")
-    monkeypatch.setenv("LAYER_B_RAGAS_BASE_URL", "https://evaluator.test/v1")
+    monkeypatch.setenv("RAGAS_API_KEY", "test-evaluator-key")
+    monkeypatch.setenv("RAGAS_MODEL", "test-evaluator")
+    monkeypatch.setenv("RAGAS_BASE_URL", "https://evaluator.test/v1")
     requests = []
     def respond(request):
         body = json.loads(request.content)
@@ -232,7 +234,7 @@ def test_mixed_case_coverage_and_unknown_usage(service):
     service.rag_scorer_factory = PartialScorer
     ds = service.create_dataset(BenchmarkDataset(name="mixed", cases=[
         {"question": "First"}, {"question": "Second"}]))["id"]
-    report = service.baseline("real-rag", BaselineRequest(dataset_id=ds))
+    report = service.baseline("real-rag", BaselineRequest(metrics=["faithfulness"], dataset_id=ds))
     assert report["status"] == "completed_with_errors"
     assert report["summary"]["metrics"]["faithfulness"] == {
         "mean": .8, "scored_cases": 1, "total_cases": 2}
@@ -254,7 +256,7 @@ def test_langfuse_otlp_failure_is_queued_by_existing_ingestion(service, monkeypa
             pass
     monkeypatch.setattr(rag_tracing, "OTLPSpanExporter", Exporter)
     service.lf = Langfuse("https://langfuse.test", "public", "secret")
-    report = service.baseline("real-rag", BaselineRequest(dataset_id=dataset(service)))
+    report = service.baseline("real-rag", BaselineRequest(metrics=["faithfulness"], dataset_id=dataset(service)))
     assert report["status"] == "completed"
     assert len(exported) == 1
     assert service.store.list("SyncEvent")[0]["status"] == "pending"
@@ -282,3 +284,27 @@ def test_parent_execution_does_not_double_count_child_duration_and_cost(service)
     assert not service.traces(slow=3)
     assert service.traces(slow=1)
     assert cluster([trace])[0]["cost"] == .1
+
+def test_model_free_ragas_never_constructs_evaluator(monkeypatch):
+    import openai
+    monkeypatch.setattr(openai, 'AsyncOpenAI', lambda **kwargs: pytest.fail('No evaluator model allowed'))
+    scorer = RagasScorer()
+    scorer.prepare(['exact_match', 'string_presence'])
+    assert scorer.score({'response':'hello world','reference':'hello'}, ['exact_match','string_presence']) == {'exact_match':0.0,'string_presence':1.0}
+    assert scorer.describe()['mode'] == 'model_free'
+    from layer_B.rag import BaselineRequest
+    assert BaselineRequest(dataset_id='dataset').metrics == ['faithfulness']
+
+
+def test_ragas_uses_agnes_evaluator_configuration(monkeypatch):
+    for name in ("RAGAS_MODEL", "RAGAS_API_KEY", "RAGAS_BASE_URL"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("AGNES_API_KEY", "test-agnes-key")
+    monkeypatch.setenv("AGNES_EVALUATOR_MODEL", "configured-agnes-route")
+    monkeypatch.setenv("AGNES_API_BASE_URL", "https://agnes.test/v1")
+    scorer = RagasScorer()
+    scorer.prepare(["faithfulness", "context_recall"])
+    assert scorer.model == "configured-agnes-route"
+    assert scorer.client_settings["api_key"] == "test-agnes-key"
+    assert scorer.client_settings["base_url"] == "https://agnes.test/v1"
+    assert not scorer.model_free

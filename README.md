@@ -6,8 +6,8 @@ Run `npm ci` and `npm run build:agnes`, then `python server.py --port 4174`.
 Open `http://127.0.0.1:4174/agnes/` for the nine-screen agent observability
 prototype. The existing KernelBench workbench remains at `/workbench/`.
 
-The interface reads persisted Layer B records. Follow Failure Analysis â†’ Generate
-diagnosis â†’ Propose patch â†’ Run replay â†’ human review. A reviewer name and an
+The interface reads persisted Layer B records. Follow Failure Analysis → Generate
+diagnosis → Propose patch → Run replay → human review. A reviewer name and an
 explicit confirmation are required for approval. Approved versions, reviewer
 decisions, and Playbook entries are stored by the service and survive a reload.
 Unmeasured timing, unmetered cost, and unavailable model judge scores are labeled
@@ -85,6 +85,11 @@ The project setup script replaces the manual Harness checkout/build/link steps. 
 
 Open an Agnes Harness session with the planner route set to Agnes 3.0 Flash. The plugin exposes tools to create/read/replay runs, submit an Agnes 3.0 Flash candidate, and evaluate it through the configured GPU backend. It exposes no kernel approval tool. Harness uses a workflow credential obtained from `POST /auth/workflow-token`; the separate kernel review endpoint requires a signed-in human and records that session's reviewer identity in the ledger. The workbench copilot hands confirmed plans to this same Harness loop; see [the backend copilot API](backend/COPILOT.md).
 
+## Operator support
+
+Workbench supports multiple inputs, custom input factories, KernelBench `Model`
+classes, and nested outputs. See [the operator contract and examples](backend/OPERATORS.md).
+
 ## CLI
 
 ### Frontend model generation
@@ -150,7 +155,7 @@ Refresh the installed optimization plugin when updating this source: Harness loa
 
 Checks: `python -m pytest backend/tests -q` and `python -m unittest discover -s tests -q`. Set `KERNELBENCH_SOURCE` to this checkout's absolute path to include the real backend bridge contract check. These automated checks do not call model APIs or start GPU jobs.
 
-The full frontend flow was also verified live with Agnes 3.0 Flash and a Tesla T4: an unmodified model-generated affine ReLU candidate passed nine correctness checks and achieved 1.950Ã—, 1.770Ã—, and 2.891Ã— speedups across three shapes. Test approval, replay, and persistence after reload were verified. See [the results and evidence](artifacts/model-flow-results.md).
+The full frontend flow was also verified live with Agnes 3.0 Flash and a Tesla T4: an unmodified model-generated affine ReLU candidate passed nine correctness checks and achieved 1.950×, 1.770×, and 2.891× speedups across three shapes. Test approval, replay, and persistence after reload were verified. See [the results and evidence](artifacts/model-flow-results.md).
 
 The platform-style dashboard is at `/workbench/dashboard.html`. It shows recent runs saved in this browser and refreshed from the backend. Open a run to see its source, candidate evidence, and event stream in `/workbench/studio.html?run=<id>`. The existing `/workbench/` run console handles creation, generation, evaluation, and approval. Use `python server.py --port 4174` with the backend running for connected data.
 ## Authentication

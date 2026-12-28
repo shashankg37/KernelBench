@@ -62,6 +62,16 @@ class RunSpec(BaseModel):
     playbook_rule_ids: list[str] = Field(default_factory=list, max_length=50)
 
     @model_validator(mode="after")
+    def valid_operator(self) -> "RunSpec":
+        from .operators import inspect_operator
+        import keyword
+
+        inspect_operator(self.reference_code, self.reference_entrypoint)
+        if not self.candidate_entrypoint.isidentifier() or keyword.iskeyword(self.candidate_entrypoint):
+            raise ValueError("Candidate entrypoint must be a Python identifier.")
+        return self
+
+    @model_validator(mode="after")
     def fixed_model_roles(self) -> "RunSpec":
         expected = {"generator": "agnes-3.0-flash", "planner": "agnes-3.0-flash"}
         if self.model_roles != expected:

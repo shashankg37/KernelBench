@@ -8,10 +8,13 @@ from .agent import FAULTS
 from .evaluation import evaluate
 from .rag_workflow import RagWorkflow
 from .rag import HttpRagAdapter, RagasScorer
+from .analysis_workflow import AnalysisWorkflow
+from .langfuse_mcp import LangfuseMCP
+from .patch_agent import CandidateWorkflow
 
-class Service(RagWorkflow):
+class Service(RagWorkflow, AnalysisWorkflow, CandidateWorkflow):
     def __init__(self, path=None, ai=None, langfuse=None, sensitive_fields=(), offline=False,
-                 rag_adapter_factory=None, rag_scorer_factory=None):
+                 rag_adapter_factory=None, rag_scorer_factory=None, langfuse_mcp_factory=None):
         import os
         self.store = Store(path or os.getenv("LAYER_B_DB", str(Path(__file__).parent / "data" / "layer_b.sqlite3")))
         default_ai, default_lf = integrations()
@@ -21,6 +24,7 @@ class Service(RagWorkflow):
         self.redactor = Redactor(fields)
         self.rag_adapter_factory = rag_adapter_factory or HttpRagAdapter.from_key
         self.rag_scorer_factory = rag_scorer_factory or RagasScorer
+        self.langfuse_mcp_factory = langfuse_mcp_factory or LangfuseMCP.from_env
 
     def register(self, agent_id, config):
         config.validate_tools()

@@ -24,10 +24,11 @@ const format = (value, digits = 6) => Number.isFinite(value) ? value.toFixed(dig
 function Benchmarks({ results }) {
   return <div className="table-wrap"><table>
     <caption>Per-shape GPU benchmark</caption>
-    <thead><tr>{['Shape', 'Correct', 'Baseline ms', 'Candidate ms', 'Speedup'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+    <thead><tr>{['Shape', 'Correct', 'Baseline ms', 'Candidate ms', 'Speedup', 'Details'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
     <tbody>{results.map((result, index) => <tr key={index}>
       <td>{result.shape?.join(' Ã— ')}</td><td>{result.passed ? 'Passed' : 'Failed'}</td>
       <td>{format(result.baseline?.median_ms)}</td><td>{format(result.candidate?.median_ms)}</td><td><span className={`speedup-pill${result.speedup >= 1.05 ? ' speedup-gain' : ''}`}>{format(result.speedup, 2)}{Number.isFinite(result.speedup) && 'Ã—'}</span></td>
+      <td>{result.checks?.filter(check => !check.passed).map((check, i) => <p key={i}>{check.input_case}{check.stage && ` / ${check.stage}`}: {check.reason || 'Output differs from the reference.'}</p>)}{result.baseline?.input_reset_included && <span>Input restoration included in both timings.</span>}</td>
     </tr>)}</tbody>
   </table></div>;
 }
@@ -67,7 +68,8 @@ function VerdictBanner({ candidate, approval, best, busy, review }) {
 function CandidateCard({ candidate, evaluation, best, approval, busy, evaluate, review, rank }) {
   const id = candidate.candidate_id;
   const latest = candidate.evaluations?.at(-1);
-  const reason = latest?.reason?.replace(/\x1b\[[0-9;]*m/g, '');
+  const failedCase = latest?.results?.flatMap(result => result.checks ?? []).find(check => !check.passed && check.reason);
+  const reason = (latest?.reason || (failedCase && `${failedCase.stage || failedCase.input_case}: ${failedCase.reason}`))?.replace(/\x1b\[[0-9;]*m/g, '');
   const diagnostic = reason?.split('\n').reverse().find(line => /^\s*\w+(Error|Exception):/.test(line));
   const passed = candidate.gate?.passed;
   const intro = <div className="candidate-intro">{candidate.strategy_note && <p>{candidate.strategy_note}</p>}</div>;
@@ -83,9 +85,9 @@ function CandidateCard({ candidate, evaluation, best, approval, busy, evaluate, 
   const ranking = candidate.sys1 && latest?.status === 'passed' ? candidate.sys1 : null;
   return <article className="candidate" data-candidate-id={id}>
     {rank && <div className="candidate-evidence" aria-label={`Candidate rank ${rank}`}>
-      <strong>Rank #{rank} · {ranking?.model === 'agnes-sys1-1.0' ? 'Sys1' : 'Measured speedup'}</strong>
-      <p>{id} · Round {candidate.round_index + 1}</p>
-      {ranking && <><p>Ranking score: {format(ranking.rank_score, 2)} · Risk score: {format(ranking.risk_score, 2)}</p><p>{ranking.reason}</p></>}
+      <strong>Rank #{rank} Â· {ranking?.model === 'agnes-sys1-1.0' ? 'Sys1' : 'Measured speedup'}</strong>
+      <p>{id} Â· Round {candidate.round_index + 1}</p>
+      {ranking && <><p>Ranking score: {format(ranking.rank_score, 2)} Â· Risk score: {format(ranking.risk_score, 2)}</p><p>{ranking.reason}</p></>}
       <p>Ranking is advisory. Approval requires a separate human decision.</p>
     </div>}
     {evaluation ? <>

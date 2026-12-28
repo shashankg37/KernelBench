@@ -35,11 +35,16 @@ class RagWorkflow:
         return {"id": dataset_id, **data}
 
     def baseline(self, agent_id, request):
+        return self.run_rag_evaluation(agent_id, request)
+
+    def run_rag_evaluation(self, agent_id, request, version_id=None, kind="baseline"):
         agent = self.store.get("Agent", agent_id)
         if agent.get("kind") != "rag":
             raise ValueError("Baseline benchmarks require a registered RAG agent")
-        version_id = agent["active_version"]
+        version_id = version_id or agent["active_version"]
         version = self.store.get("ConfigVersion", version_id)
+        if version.get("agent_id") != agent_id or version.get("kind") != "rag":
+            raise ValueError("Configuration does not belong to this RAG agent")
         dataset = BenchmarkDataset.model_validate(self.store.get("BenchmarkDataset", request.dataset_id))
         if any(m != "faithfulness" for m in request.metrics) and any(c.reference is None for c in dataset.cases):
             raise ValueError("Selected metrics require a reference for every case")
@@ -48,7 +53,7 @@ class RagWorkflow:
         scorer.prepare(request.metrics)
         config = RagConfig.model_validate(version["config"])
         from importlib.metadata import version as package_version
-        record = {"kind": "baseline", "agent_id": agent_id, "config_version_id": version_id,
+        record = {"kind": kind, "agent_id": agent_id, "config_version_id": version_id,
                   "dataset_id": request.dataset_id, "metrics": request.metrics,
                   "status": "running", "started_at": now().isoformat(),
                   "scorer": {"provider": "ragas", "version": package_version("ragas"),
