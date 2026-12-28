@@ -60,7 +60,7 @@ export default function Dashboard({ initial }) {
             <svg aria-hidden={"true"}>
               <use href={"/workbench/dashboard-icons.svg#bolt"} />
             </svg>
-            {"Average speedup"}
+            {"Mean speedup"}
           </span>
           <strong id="stat-speedup">{speed(overview?.average_speedup)}</strong>
           <span className={"metric-note"}>{"Across verified shape benchmarks"}</span>
@@ -96,7 +96,7 @@ export default function Dashboard({ initial }) {
               <button data-filter="verified" aria-pressed={filter === "verified"} onClick={() => { setFilter("verified"); setSort("recent"); }}>{"Verified"}</button>
               <button data-filter="attention" aria-pressed={filter === "attention"} onClick={() => { setFilter("attention"); setSort("recent"); }}>{"Needs attention"}</button>
             </div>
-            <span id={"sort-label"}>{sort === 'speedup' ? 'Best speedup first' : 'Latest activity first'}</span>
+            <span id={"sort-label"}>{sort === 'speedup' ? 'Peak speedup first' : 'Latest activity first'}</span>
           </div>
           <RunTable data={data} />
           <div id={"latest-run"} className="latest-run" hidden={!latest}>
@@ -107,7 +107,7 @@ export default function Dashboard({ initial }) {
               {" Latest verified run"}
             </div>
             <ol id="workflow-track" className="workflow-track">{steps.map(([label, done]) => <li key={label} className={done ? undefined : "pending"}>{icon(done ? "check" : "clock")}<span>{label}</span></li>)}</ol>
-            <p id="latest-detail">{latest && `${latest.operator_id} , ${speed(latest.best_speedup)} best measured speedup , ${latest.verified_kernels} verified kernels`}</p>
+            <p id="latest-detail">{latest && `${latest.operator_id} , ${speed(latest.best_speedup)} peak measured speedup , ${latest.verified_kernels} verified kernels`}</p>
           </div>
           <div className={"panel-footer"}>
             <span id="activity-count" role="status">{overview && `Showing ${rows.length} of ${overview.total_runs} runs`}</span>

@@ -93,7 +93,7 @@ export default function Studio({ initial }) {
           <NavButton href={"/workbench/setup"}>{"＋ New run"}</NavButton>
         </div>
       </aside>
-      <main className={"ide-main"}>
+      <main className={"ide-main"}><h1 className="sr-only">Optimization workspace</h1>
         <div className={"editor-toolbar"}>
           <div className={"editor-tab"}>
             <span className={"python-icon"}>{"🐍"}</span>
@@ -126,7 +126,7 @@ export default function Studio({ initial }) {
               <span>{"＋   ▣"}</span>
             </span>
           </div>
-          <div id={"terminal-content"} className={"terminal-content"} role={"log"} aria-live={"polite"}>
+          <div id={"terminal-content"} tabIndex={0} className={"terminal-content"} role={"log"} aria-live={"polite"}>
             {output}
           </div>
         </section>

@@ -44,7 +44,7 @@ export default function Runs({ initial }) {
             <span className={"sr-only"}>{"Sort runs"}</span>
             <DropdownSelect id="run-sort" value={sort} onChange={event => setSort(event.target.value)}>
               <option value={"recent"}>{"Latest activity"}</option>
-              <option value={"speedup"}>{"Best speedup"}</option>
+              <option value={"speedup"}>{"Peak speedup"}</option>
               <option value={"oldest"}>{"Oldest first"}</option>
             </DropdownSelect>
           </label>

@@ -1,12 +1,20 @@
 import CodePanel from '../CodePanel';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import useAction from '../useAction';
 import { api, pretty, runPath, runUrl } from '../workbench-api';
 
 export default function Replay({ initial }) {
   const [refreshed, setRefreshed] = useState();
   const action = useAction();
+  const [selected, setSelected] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [filter, setFilter] = useState("");
+  const [speed, setSpeed] = useState(1);
   const events = refreshed ?? initial.events;
+  const visible = (events ?? []).filter(e=>e.event_type.toLowerCase().includes(filter.toLowerCase()));
+  const index = Math.min(selected, Math.max(0,visible.length-1));
+  const current = visible[index];
+  useEffect(()=>{ if (!playing) return; const timer=setInterval(()=>setSelected(i=>{if(i>=visible.length-1){setPlaying(false);return i;}return i+1;}),1500/speed);return ()=>clearInterval(timer);},[playing,speed,visible.length]);
   const load = () => action.perform('Loading recorded evidence…', async () => {
     setRefreshed((await api(runPath(initial.runId) + '/replay')).events);
     return 'Replay loaded.';
@@ -25,10 +33,16 @@ export default function Replay({ initial }) {
       <div className="section-heading"><div><h2>Run ledger</h2></div>
         <button id="load-replay" disabled={!initial.runId || initial.loading || action.busy} onClick={load}>Load replay</button>
       </div>
-      <div id="events">{events?.length ? events.map(event => <section className="event" key={event.event_id}>
-        <h3><span>{event.event_type}</span><time dateTime={event.created_at}>{new Date(event.created_at).toLocaleString()}</time></h3>
-        <CodePanel>{pretty(event.data)}</CodePanel>
-      </section>) : <p className="empty">{initial.runId ? 'No events to display.' : 'Open a run to inspect its ledger.'}</p>}</div>
+      <div className="replay-controls">
+        <button onClick={()=>setSelected(Math.max(0,index-1))} disabled={!current || index===0}>Previous</button>
+        <button onClick={()=>{if(index===visible.length-1)setSelected(0);setPlaying(!playing);}} disabled={!current}>{playing ? 'Pause' : 'Play'}</button>
+        <button onClick={()=>setSelected(Math.min(visible.length-1,index+1))} disabled={!current || index===visible.length-1}>Next</button>
+        <label>Speed<select value={speed} onChange={e=>setSpeed(Number(e.target.value))}><option value={1}>1Ã—</option><option value={2}>2Ã—</option><option value={4}>4Ã—</option></select></label>
+        <label>Filter events<input value={filter} onChange={e=>{setFilter(e.target.value);setSelected(0);setPlaying(false);}} placeholder="Search event types"/></label>
+        <span aria-live="polite">{visible.length ? index+1 : 0} / {visible.length}</span>
+      </div>
+      <div className="replay-layout"><nav className="event-timeline" aria-label="Recorded events">{visible.map((event,i)=><button key={event.event_id ?? i} aria-current={i===index ? 'step' : undefined} onClick={()=>{setSelected(i);setPlaying(false);}}><strong>{event.event_type.replaceAll('.',' ').replaceAll('_',' ')}</strong><small>{new Date(event.created_at).toLocaleTimeString()}</small></button>)}</nav>
+      <div id="events">{current ? <section className="event"><h2>{current.event_type.replaceAll('.',' ').replaceAll('_',' ')}</h2><time dateTime={current.created_at}>{new Date(current.created_at).toLocaleString()}</time><p>Recorded event {index+1} of {visible.length}. Inspect the evidence below.</p><CodePanel label="Selected event evidence">{pretty(current.data)}</CodePanel></section> : <p className="empty">{initial.loading ? 'Loading evidenceâ€¦' : initial.runId ? 'No matching events to display.' : 'Open a run to inspect its ledger.'}</p>}</div></div>
     </section>
   </main>;
 }

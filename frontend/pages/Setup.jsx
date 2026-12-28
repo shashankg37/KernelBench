@@ -43,7 +43,7 @@ export default function Setup({ initial }) {
     <main id={"main"}>
       <div className={"heading"}>
         <div>
-          <h1>{"From operator to evidence."}</h1>
+          <h1>{"New optimization"}</h1>
         </div>
       </div>
       <p id="status" role="status" className={initial.error || action.error ? "error" : undefined}>{initial.error || action.message}</p>

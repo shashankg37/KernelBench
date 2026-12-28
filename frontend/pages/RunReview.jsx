@@ -76,7 +76,7 @@ function CandidateCard({ candidate, evaluation, best, approval, busy, evaluate, 
     <p>{latest ? 'Latest evaluation: ' + latest.status.replaceAll('_', ' ') : passed ? 'Awaiting GPU evaluation.' : 'Excluded from GPU evaluation by the pre-compile gate.'}</p>
     {reason && <p className="gate-fail">{diagnostic?.trim() || reason.split('\n')[0].slice(0, 230)}</p>}
     {evaluation && !!latest?.results?.length && <Benchmarks results={latest.results} />}
-    {evaluation && <section><h3>Candidate code &amp; evidence</h3><CodeEditor value={candidate.code} readOnly label={`Source for ${id}`} /><CodePanel>{pretty(latest ?? {})}</CodePanel></section>}
+    {evaluation && <details><summary>Candidate code &amp; evidence</summary><CodeEditor value={candidate.code} readOnly label={`Source for ${id}`} /><CodePanel>{pretty(latest ?? {})}</CodePanel></details>}
     <button type="button" aria-label={`Evaluate on GPU: ${id}`} disabled={busy || !passed} onClick={() => evaluate(candidate)}>Evaluate on GPU</button>
   </div>;
   return <article className="candidate" data-candidate-id={id}>
@@ -91,7 +91,7 @@ function CandidateCard({ candidate, evaluation, best, approval, busy, evaluate, 
       {approval?.note && <p className="recorded-review-note">Review note: {approval.note}</p>}
       {!canApprove(candidate) && <p className="approval-requirement">Approval requires a passed GPU evaluation and median speedup above 1×.</p>}
       <div className="evaluation-footer">
-        <section><h3>Candidate code &amp; evidence</h3><CodeEditor value={candidate.code} readOnly label={`Source for ${id}`} /><CodePanel>{pretty(latest ?? {})}</CodePanel></section>
+        <details><summary>Candidate code &amp; evidence</summary><CodeEditor value={candidate.code} readOnly label={`Source for ${id}`} /><CodePanel>{pretty(latest ?? {})}</CodePanel></details>
         <button type="button" aria-label={`Evaluate on GPU: ${id}`} disabled={busy || !passed} onClick={() => evaluate(candidate)}>Evaluate on GPU</button>
       </div>
     </> : <>{intro}<CodeEditor value={candidate.code} readOnly label={`Source for ${id}`} height={320} />{evidence}</>}
@@ -100,6 +100,7 @@ function CandidateCard({ candidate, evaluation, best, approval, busy, evaluate, 
 
 export default function RunReview({ initial, evaluation = false }) {
   const [updated, setRun] = useState();
+  const [selectedId, selectCandidate] = useState(null);
   const [review, setReview] = useState();
   const [reviewError, setReviewError] = useState('');
   const dialog = useRef(null);
@@ -110,6 +111,8 @@ export default function RunReview({ initial, evaluation = false }) {
   const refresh = async () => setRun(await api(path));
   const evaluateOne = candidate => api(path + '/candidates/' + encodeURIComponent(candidate.candidate_id) + '/evaluate', {});
   const candidates = run?.candidates ?? [];
+  const selected = candidates.find(c => c.candidate_id === selectedId) ?? candidates[0];
+  const name = c => "R" + (c.round_index + 1) + " Â· Candidate " + (candidates.filter(x=>x.round_index===c.round_index).indexOf(c)+1);
   const round = Math.max(-1, ...candidates.map(candidate => candidate.round_index)) + 1;
   const exhausted = run && round >= run.spec.iteration_budget;
   const ready = initial.readiness?.checks?.http_generation?.configured;
@@ -188,32 +191,29 @@ export default function RunReview({ initial, evaluation = false }) {
         <div className="section-heading"><p id="run-summary">{run ? `${run.spec.operator_id} , ${run.run_id} , ${run.status.replaceAll('_', ' ')}` : initial.loading ? 'Loading run…' : ''}</p>
           <button id="refresh-run" disabled={!initial.runId || initial.loading || action.busy} onClick={() => action.perform('Refreshing run…', refresh)}>Refresh run</button></div>
         {run && <div id="run-content">
-          <CodeEditor value={run.spec.reference_code} readOnly label="PyTorch baseline source" metadata={`${run.spec.dtype.toUpperCase()} · ${run.spec.shapes.map(item => item.shape.join(' × ')).join(', ')}`} />
+          <details className="baseline-details"><summary>PyTorch baseline source</summary><CodeEditor value={run.spec.reference_code} readOnly label="PyTorch baseline source" metadata={`${run.spec.dtype.toUpperCase()} · ${run.spec.shapes.map(item => item.shape.join(' × ')).join(', ')}`} /></details>
           {evaluation ? <>
-            <div className="section-heading"><h2>GPU comparison</h2><button id="evaluate-all" disabled={action.busy || !eligible.length} onClick={evaluateAll}>Evaluate eligible candidates</button></div>
+            <div className="benchmark-summary"><div><span>Best verified</span><strong>{best ? name(best) : "Awaiting verification"}</strong></div><div><span>Median speedup</span><strong>{best ? medianSpeedup(best).toFixed(2)+"Ã—" : "â€”"}</strong></div><div><span>Peak speedup</span><strong>{best ? Math.max(...best.evaluations.at(-1).results.map(r=>r.speedup).filter(Number.isFinite)).toFixed(2)+"Ã—" : "â€”"}</strong></div></div><div className="section-heading"><h2>GPU comparison</h2><button id="evaluate-all" disabled={action.busy || !eligible.length} onClick={evaluateAll}>Evaluate eligible candidates</button></div>
             <p id="recommendation">{best ? `Best verified candidate so far: ${best.candidate_id} , ${medianSpeedup(best).toFixed(2)}× median speedup.` : 'No verified candidate has exceeded the baseline yet.'}</p>
             <BenchmarkCharts candidates={candidates} />
           </> : <>
-            <div className="generation"><div><h3>Generate with Agnes 3.0 Flash</h3>
+            <div className="generation"><div><h2>Generate with Agnes 3.0 Flash</h2>
               <p>{exhausted ? 'The iteration budget is used. You can still evaluate recorded candidates.' : `Generate three distinct candidates for round ${round + 1} of ${run.spec.iteration_budget}.`}</p>
               {!ready && <p id="generation-connection" className="unavailable" role="status">Model generation is unavailable. You can submit a candidate manually.</p>}
             </div><button id="generate-candidates" className="primary" disabled={action.busy || !ready || exhausted} onClick={generate}>Generate 3 candidates</button></div>
             <h2>Triton candidates</h2><p id="candidate-count">{candidates.length} {candidates.length === 1 ? 'candidate' : 'candidates'} across all rounds</p>
           </>}
-          <div id="candidates" className="candidate-list">
-            {Array.from(groups, ([index, group]) => <Round key={index} index={index} group={group} run={run} best={best}
-              evaluation={evaluation} busy={action.busy} evaluate={evaluate} review={openReview} />)}
-            {!candidates.length && <p className="empty">No candidates yet. Generate candidates to start the comparison.</p>}
-          </div>
+          {evaluation && <div className="table-wrap"><table><caption>Candidate leaderboard Â· ranked by median speedup</caption><thead><tr><th>Candidate</th><th>Status</th><th>Median speedup</th><th>Inspect</th></tr></thead><tbody>{[...candidates].sort((a,b)=>(medianSpeedup(b) ?? -1)-(medianSpeedup(a) ?? -1)).map(c=><tr key={c.candidate_id}><td>{name(c)}</td><td>{c.evaluations?.at(-1)?.status.replaceAll('_',' ') ?? 'Awaiting verification'}</td><td>{medianSpeedup(c)?.toFixed(2) ?? 'â€”'}{medianSpeedup(c)!=null && 'Ã—'}</td><td><button onClick={()=>selectCandidate(c.candidate_id)}>Inspect</button></td></tr>)}</tbody></table></div>}
+          <div className="candidate-browser"><nav className="candidate-selector" aria-label="Candidate selection">{candidates.map(c=><button key={c.candidate_id} aria-pressed={selected===c} onClick={()=>selectCandidate(c.candidate_id)}>{name(c)}<small>{medianSpeedup(c)!=null ? medianSpeedup(c).toFixed(2)+'Ã— median' : c.gate?.passed ? 'Awaiting GPU evaluation' : 'Gate rejected'}</small></button>)}</nav><div id="candidates" className="candidate-detail">{selected ? <><h3>{name(selected)}</h3><CandidateCard key={selected.candidate_id} candidate={selected} evaluation={evaluation} best={selected===best} approval={run.approvals.findLast(a=>a.candidate_id===selected.candidate_id)} busy={action.busy} evaluate={evaluate} review={openReview}/></> : <p>No candidates yet. Generate candidates to begin.</p>}</div></div>
           {!evaluation && <>
-            <section className="flow-card"><h3>Submit a candidate manually</h3>
+            <details className="flow-card"><summary>Submit a candidate manually</summary>
               <form id="candidate-form" onSubmit={submitCandidate}>
                 <div className="code-label">Candidate Python / Triton code</div><CodeEditor name="code" label="Candidate Python / Triton code" required />
                 <label>Strategy note<input name="strategy_note" maxLength={2000} /></label>
                 <label>Round index<input name="round_index" type="number" min={0} max={49} required defaultValue={0} /></label>
                 <button disabled={action.busy}>Submit candidate</button>
               </form>
-            </section>
+            </details>
             <div className="next-step"><NavButton id="evaluation-link" className="flow-primary" href={runUrl('evaluation', run.run_id)}>Evaluation &amp; benchmarks </NavButton></div>
           </>}
         </div>}

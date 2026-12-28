@@ -51,7 +51,7 @@ export function RunTable({ data }) {
     : overview.runs.length ? 'No runs match these filters. Try another search or status.' : 'No optimization runs yet. Start a new optimization to see activity here.';
   return <div className="table-scroll"><table>
     <caption className="sr-only">Optimization runs</caption>
-    <thead><tr>{['Operator / Run', 'Status', 'Candidates', 'Best speedup', 'Last activity'].map(label => <th key={label} scope="col">{label}</th>)}<th scope="col"><span className="sr-only">Open</span></th></tr></thead>
+    <thead><tr>{['Operator / Run', 'Status', 'Candidates', 'Peak speedup', 'Last activity'].map(label => <th key={label} scope="col">{label}</th>)}<th scope="col"><span className="sr-only">Open</span></th></tr></thead>
     <tbody id="run-rows">{rows.length ? rows.map(run => {
       const label = run.approved ? 'Approved' : run.verified_kernels ? 'Verified' : attention(run) ? 'Needs attention'
         : {created: 'Created', candidate_submitted: 'Candidates ready'}[run.status] || run.status.replaceAll('_', ' ');

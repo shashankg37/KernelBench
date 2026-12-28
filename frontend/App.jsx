@@ -1,3 +1,4 @@
+import './workbench-ui.css';
 import NavButton from './NavButton';
 import { motion } from 'motion/react';
 import { useEffect, useState } from 'react';
@@ -75,6 +76,7 @@ function SignOut({ className }) {
 
 function Sidebar({ page, activeRun }) {
   const [runId, setRunId] = useState(null);
+  const [expanded, setExpanded] = useState(false);
   useEffect(() => {
     function remember(id) {
       setRunId(id);
@@ -87,7 +89,7 @@ function Sidebar({ page, activeRun }) {
   }, [activeRun]);
 
   return (
-    <aside className="workbench-sidebar">
+    <aside className={"workbench-sidebar" + (expanded ? " expanded" : "")} aria-label="Application navigation"><button className="navigation-toggle" aria-expanded={expanded} aria-controls="workbench-navigation" onClick={()=>setExpanded(!expanded)}>{expanded ? "Close" : "Menu"}</button>
       <div className="sidebar-header">
         <NavButton className="workbench-brand" href="/workbench/" aria-label="KernelBench home" title="KernelBench home">
           <img className="sidebar-logo-full" src="/kernelbench-logo.svg?v=transparent-mark" alt="" />
@@ -145,6 +147,6 @@ export default function App({ page }) {
   return <>
     {page !== 'signin' && <Sidebar page={page} activeRun={initial.runId} />}
     {page !== 'signin' && <PageSkeleton page={page} visible={showSkeleton} />}
-    <View initial={initial} />
+    {initial.runId && pages[page].run && <nav className="run-progress" aria-label="Optimization progress">{[["setup","Input"],["candidates","Generate"],["evaluation","Verify & review"],["replay","Evidence"],["playbook","Learn"]].map(([id,label]) => <a key={id} aria-current={page === id ? "step" : undefined} href={runUrl(id,initial.runId)}>{label}</a>)}</nav>}<View initial={initial} />
   </>;
 }
