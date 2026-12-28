@@ -111,3 +111,11 @@ main h3{font-size:16px}
 .workbench-sidebar.persistent-navigation~main{margin-left:12px!important;width:calc(100% - 24px)!important}
 .workbench-sidebar.persistent-navigation~.run-progress{margin-left:12px}
 }
+.guided-progress{display:grid;grid-template-columns:repeat(4,1fr);list-style:none;padding:0;margin:24px 0;border-block:1px solid #2a2a2e}
+.guided-progress li{padding:16px;color:#a1a1aa;font-size:13px}.guided-progress li[aria-current]{color:#86efac;background:#142117}
+.guided-progress span{display:inline-block;margin-right:8px}
+.next-action{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:24px;background:#161618;border:1px solid #2a2a2e;border-radius:10px;margin:20px 0}.next-action p{margin-top:8px;color:#a1a1aa}
+.run-tabs{display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid #2a2a2e;padding:20px 0;margin-bottom:24px}
+.run-tabs button[aria-pressed=true]{background:#18301d;color:#86efac;border-color:#75e66b}
+#run-details .candidate{height:auto;overflow:visible}
+@media(max-width:767px){.guided-progress{grid-template-columns:1fr 1fr}.guided-progress li{padding:10px}.next-action{flex-direction:column;align-items:stretch}}

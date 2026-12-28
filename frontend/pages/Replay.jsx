@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import useAction from '../useAction';
 import { api, pretty, runPath, runUrl } from '../workbench-api';
 
-export default function Replay({ initial }) {
+export default function Replay({ initial, embedded = false }) {
   const [refreshed, setRefreshed] = useState();
   const action = useAction();
   const [selected, setSelected] = useState(0);
@@ -20,8 +20,9 @@ export default function Replay({ initial }) {
     setRefreshed((await api(runPath(initial.runId) + '/replay')).events);
     return 'Replay loaded.';
   });
-  return <main id="main">
-    <div className="heading"><div><h1>Replay the evidence</h1></div></div>
+  const Container = embedded ? "section" : "main";
+  return <Container id={embedded ? "run-activity" : "main"}>
+    <div className="heading"><div>{embedded ? <h2>Activity &amp; evidence</h2> : <h1>Replay the evidence</h1>}</div></div>
     <p id="status" role="status" className={initial.error || action.error ? 'error' : undefined}>{action.message || initial.error}</p>
     <form id="open-form" className="flow-card" onSubmit={event => {
       event.preventDefault();
@@ -45,5 +46,5 @@ export default function Replay({ initial }) {
       <div className="replay-layout"><nav className="event-timeline" aria-label="Recorded events">{visible.map((event,i)=><button key={event.event_id ?? i} aria-current={i===index ? 'step' : undefined} onClick={()=>{setSelected(i);setPlaying(false);}}><strong>{event.event_type.replaceAll('.',' ').replaceAll('_',' ')}</strong><small>{new Date(event.created_at).toLocaleTimeString()}</small></button>)}</nav>
       <div id="events">{current ? <section className="event"><h2>{current.event_type.replaceAll('.',' ').replaceAll('_',' ')}</h2><time dateTime={current.created_at}>{new Date(current.created_at).toLocaleString()}</time><p>Recorded event {index+1} of {visible.length}. Inspect the evidence below.</p><CodePanel label="Selected event evidence">{pretty(current.data)}</CodePanel></section> : <p className="empty">{initial.loading ? 'Loading evidence…' : initial.runId ? 'No matching events to display.' : 'Open a run to inspect its ledger.'}</p>}</div></div>
     </section>
-  </main>;
+  </Container>;
 }

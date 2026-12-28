@@ -19,24 +19,15 @@ export const pages = {
   overview: { url: 'workbench/dashboard.html', View: Dashboard, label: 'Overview', icon: '▥' },
   runs: { url: 'workbench/runs.html', View: Runs, label: 'My runs', icon: '▤' },
   workspace: { url: 'workbench/studio.html', View: Studio, label: 'Workspace', icon: '▦', run: true },
-  candidates: { url: 'workbench/candidates.html', View: Candidates, label: 'Candidates & review', icon: '◇', run: true },
-  evaluation: { url: 'workbench/evaluation.html', View: Evaluation, label: 'Evaluation & benchmarks', icon: '▥', run: true },
+  candidates: { url: 'workbench/candidates.html', View: Candidates, label: 'Optimization run', icon: '◇', run: true },
+  evaluation: { url: 'workbench/evaluation.html', View: Evaluation, label: 'Optimization run', icon: '▥', run: true },
   replay: { url: 'workbench/replay.html', View: Replay, label: 'Replay the evidence', icon: '↺', run: true },
   playbook: { url: 'workbench/playbook.html', View: Playbook, label: 'Playbook', icon: '▧' },
   signin: { url: 'sign-in/index.html', View: SignIn },
 };
 
 const activeRunKey = 'kernelbench-active-run';
-const navigationOrder = [
-  'overview',
-  'runs',
-  'setup',
-  'candidates',
-  'evaluation',
-  'workspace',
-  'replay',
-  'playbook',
-];
+const navigationOrder = ['overview', 'setup', 'runs', 'playbook'];
 const skeletonDelay = 400;
 
 function PageSkeleton({ page, visible }) {
@@ -146,6 +137,6 @@ export default function App({ page }) {
   return <>
     {page !== 'signin' && <Sidebar page={page} activeRun={initial.runId} />}
     {page !== 'signin' && <PageSkeleton page={page} visible={showSkeleton} />}
-    {initial.runId && pages[page].run && <nav className="run-progress" aria-label="Optimization progress">{[["setup","Input"],["candidates","Generate"],["evaluation","Verify & review"],["replay","Evidence"],["playbook","Learn"]].map(([id,label]) => <a key={id} aria-current={page === id ? "step" : undefined} href={runUrl(id,initial.runId)}>{label}</a>)}</nav>}<View initial={initial} />
+<View initial={initial} />
   </>;
 }

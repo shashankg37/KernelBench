@@ -44,7 +44,7 @@ export async function loadPage(page, runId) {
   if (runId && ['candidates', 'evaluation', 'workspace'].includes(page)) {
     const [run, readiness] = await Promise.all([
       api(runPath(runId)),
-      page === 'candidates' ? api('/ready').catch(() => null) : null,
+      ['candidates', 'evaluation'].includes(page) ? api('/ready').catch(() => null) : null,
     ]);
     return { run, readiness };
   }
