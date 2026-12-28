@@ -7,6 +7,7 @@ export default function Playbook({ initial }) {
   const action = useAction();
   const [query,setQuery] = useState("");
   const rules = refreshed ?? initial.rules ?? [];
+  const matching = rules.filter(rule=>[rule.pattern,rule.applies_when].join(" ").toLowerCase().includes(query.toLowerCase()));
   return <main id="main">
     <div className="heading"><div><h1>Playbook</h1></div></div>
     <p id="status" role="status" className={action.error || initial.error ? 'error' : undefined}>{action.message || initial.error}</p>
@@ -17,7 +18,7 @@ export default function Playbook({ initial }) {
           return 'Playbook refreshed.';
         })}>Refresh Playbook</button>
       </div>
-      <div id="rules">{rules.length ? rules.filter(rule=>[rule.pattern,rule.applies_when].join(" ").toLowerCase().includes(query.toLowerCase())).map(rule => <article className="rule" key={rule.rule_id}>
+      {rules.length>0 && !matching.length && <p>No learned strategies match your search.</p>}<div id="rules">{rules.length ? matching.map(rule => <article className="rule" key={rule.rule_id}>
         <h3>{rule.pattern}</h3><p>{rule.applies_when}</p><code>{rule.rule_id} , {rule.status}</code>
       </article>) : <p className="empty">{initial.loading ? 'Loading rules…' : 'Your Playbook is ready to learn. Complete and approve a verified optimization to build your library of optimization strategies.'}</p>}</div>{!rules.length && !initial.loading && !initial.error && <a className="flow-primary" href="/workbench/setup">Start an optimization</a>}
     </section>
