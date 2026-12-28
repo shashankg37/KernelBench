@@ -20,6 +20,13 @@ export default function Replay({ initial, embedded = false }) {
     setRefreshed((await api(runPath(initial.runId) + '/replay')).events);
     return 'Replay loaded.';
   });
+  useEffect(()=>{
+    if (!embedded || !initial.runId) return;
+    action.perform('Loading recorded activity…',async()=>{
+      setRefreshed((await api(runPath(initial.runId)+'/replay')).events);
+      return 'Activity loaded.';
+    });
+  },[embedded,initial.runId]);
   const Container = embedded ? "section" : "main";
   return <Container id={embedded ? "run-activity" : "main"}>
     <div className="heading"><div>{embedded ? <h2>Activity &amp; evidence</h2> : <h1>Replay the evidence</h1>}</div></div>
