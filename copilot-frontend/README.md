@@ -9,11 +9,6 @@ npm run dev
 
 Open http://127.0.0.1:5180. Build with `npm run build`.
 
-The repository's root `vercel.json` installs and builds this directory and
-publishes `copilot-frontend/dist`. The production root and legacy `/workbench/`
-links open this app. Requests under `/api` proxy to the AWS backend before the
-SPA fallback, and `?run=...` links restore the saved run after sign-in.
-
 Run `node scripts/verify.mjs` with the dev server running and Microsoft Edge installed to exercise the frontend against isolated API fixtures. This covers desktop and 390px mobile rendering, account sign-in, generation, evaluation, source persistence and invalid input validation. It does not execute a GPU workload or create live backend records.
 
 ## Backend connection

@@ -1,17 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "vite",
-  "installCommand": "npm ci --prefix copilot-frontend",
-  "buildCommand": "npm run build --prefix copilot-frontend",
-  "outputDirectory": "copilot-frontend/dist",
+  "cleanUrls": true,
   "rewrites": [
     {
       "source": "/api/:path*",
       "destination": "https://c3spwj7lj2.execute-api.ap-south-1.amazonaws.com/:path*"
-    },
-    {
-      "source": "/(.*)",
-      "destination": "/index.html"
     }
   ]
 }

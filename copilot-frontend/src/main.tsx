@@ -67,7 +67,6 @@ function App() {
     "Open model.py to edit your reference operator.",
   ]);
   const abort = useRef<AbortController | null>(null);
-  const pendingRun = useRef(new URLSearchParams(window.location.search).get("run"));
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     localStorage.setItem("kb-code", code);
@@ -85,15 +84,8 @@ function App() {
       const overview = await request<{ runs: RunSummary[] }>("/overview");
       setRuns(overview.runs);
       setError("");
-      if (pendingRun.current) {
-        const id = pendingRun.current;
-        pendingRun.current = null;
-        await openRun(id);
-      }
     } catch (e) {
-      if ((e as Error & { status?: number }).status === 401)
-        setSettings(true);
-      else
+      if ((e as Error & { status?: number }).status !== 401)
         setConnected("offline");
       setError((e as Error).message);
     }
@@ -158,14 +150,11 @@ function App() {
     );
     try {
       const next = await request<Run>(
-        `/runs/${encodeURIComponent(id)}`,
+        `/runs/${id}`,
         undefined,
         abort.current.signal,
       );
       setRun(next);
-      const url = new URL(window.location.href);
-      url.searchParams.set("run", next.run_id);
-      window.history.replaceState(null, "", url);
       setEvidenceOpen(true);
       setCode(next.spec.reference_code);
       setDtype(next.spec.dtype);
@@ -260,9 +249,6 @@ function App() {
       setEvidenceOpen(false);
       setSelectedRound(0);
       log(`Run created: ${next.run_id}`);
-      const url = new URL(window.location.href);
-      url.searchParams.set("run", next.run_id);
-      window.history.replaceState(null, "", url);
       setMessages((items) => [
         ...items,
         {
@@ -392,10 +378,6 @@ function App() {
   }
   function newSession() {
     if (busy) return;
-    pendingRun.current = null;
-    const url = new URL(window.location.href);
-    url.searchParams.delete("run");
-    window.history.replaceState(null, "", url);
     setRun(null);
     setEvidenceOpen(false);
     setMessages([]);
@@ -1087,10 +1069,7 @@ function App() {
                 <X size={18} />
               </button>
             </div>
-            <Account onSuccess={() => {
-              setSettings(false);
-              void refresh();
-            }} />
+            <Account onSuccess={() => void refresh()} />
             <p>Configure the reference inputs before generating a kernel.</p>
             <label>
               Input shapes <span>one shape per line</span>

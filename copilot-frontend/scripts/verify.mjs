@@ -11,7 +11,6 @@ const failures = [];
 page.on("pageerror", (error) => failures.push(error.message));
 const calls = [];
 let run;
-let signedInEmail = "";
 await page.route("**/api/**", async (route) => {
   const url = new URL(route.request().url());
   const path = url.pathname.slice(4);
@@ -56,11 +55,7 @@ await page.route("**/api/**", async (route) => {
     ];
     result = { status: "passed" };
   } else if (path === "/runs/ui-test-run") result = run;
-  else if (path === "/auth/login") {
-    signedInEmail = body.email;
-    result = { user: { email: signedInEmail } };
-  } else if (path === "/auth/me" && signedInEmail)
-    result = { user: { email: signedInEmail } };
+  else if (path === "/auth/login") result = { user: { email: body.email } };
   else return route.fulfill({ status: 404, json: { detail: "Not found" } });
   await route.fulfill({ json: result });
 });
@@ -77,8 +72,6 @@ await page
   .getByLabel("Password", { exact: true })
   .fill("ui-test-password-only");
 await page.getByRole("button", { name: "Sign in", exact: true }).click();
-await page.getByLabel("Email", { exact: true }).waitFor({ state: "hidden" });
-await page.getByRole("button", { name: "Run settings", exact: true }).click();
 await page.getByText("Signed in as ui@example.com").waitFor();
 await page.getByRole("button", { name: "Close settings", exact: true }).click();
 await page
