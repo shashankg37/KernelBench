@@ -1,7 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { updateCodeContext, removeCodeContext, focusCodeContext } from './copilot-context';
 
-export default function CodeEditor({ name, id, label = 'Python code', value, defaultValue = '', readOnly = false, language = 'python', height = 300, required = false, chrome = true, compactControls = true, metadata, onChange }) {
+export default function CodeEditor({ name, id, label = 'Python code', value, defaultValue = '', readOnly = false, language = 'python', height = 300, required = false, chrome = true, compactControls = true, metadata, onChange, contextEnabled = true }) {
   const [text, setText] = useState(value ?? defaultValue);
+  const contextId = useId();
+  useEffect(() => { if (contextEnabled) updateCodeContext(contextId, { label, source: text, language, readOnly }); else removeCodeContext(contextId); }, [contextId, label, text, language, readOnly, contextEnabled]);
+  useEffect(() => () => removeCodeContext(contextId), [contextId]);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -28,7 +32,10 @@ export default function CodeEditor({ name, id, label = 'Python code', value, def
       if (instance.current && instance.current.getValue() !== value) instance.current.setValue(value);
     }
   }, [value]);
-  useEffect(() => { instance.current?.updateOptions({ readOnly, ariaLabel: label }); }, [readOnly, label, ready]);
+  useEffect(() => {
+    instance.current?.updateOptions({ readOnly, ariaLabel: label, fontSize: expanded ? 17 : 12, lineHeight: expanded ? 27 : 20 });
+    instance.current?.layout();
+  }, [readOnly, label, ready, expanded]);
   useEffect(() => {
     if (!expanded) return;
     const escape = event => { if (event.key === 'Escape') setExpanded(false); };
@@ -42,7 +49,7 @@ export default function CodeEditor({ name, id, label = 'Python code', value, def
     {name && <input type="hidden" name={name} value={text} />}
     {!ready && !failed && <span className="editor-loading" role="status">Loading code editor…</span>}
   </div>;
-  return <section className={`mac-terminal${expanded ? ' terminal-expanded' : ''}`} aria-label={label}>
+  return <section className={`mac-terminal${expanded ? ' terminal-expanded' : ''}`} aria-label={label} onFocusCapture={() => focusCodeContext(contextId)}>
     <header className="terminal-toolbar">
       <span className="terminal-lights">
         <i aria-hidden="true" />

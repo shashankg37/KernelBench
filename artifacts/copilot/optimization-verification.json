@@ -1,0 +1,596 @@
+{
+  "run_id": "run-2b1e482b8385",
+  "port": 4174,
+  "done": true,
+  "status": "finished_with_candidate",
+  "harness_claimed": true,
+  "candidates": 3,
+  "evaluations": [
+    {
+      "candidate_id": "run-2b1e482b8385-candidate-feaa5881",
+      "results": [
+        {
+          "candidate_id": "run-2b1e482b8385-candidate-feaa5881",
+          "status": "passed",
+          "gpu_name": "Tesla T4",
+          "gpu_driver": "620.70.10",
+          "torch_version": "2.6.0+cu124",
+          "triton_version": "3.2.0",
+          "cuda_version": "12.4",
+          "results": [
+            {
+              "shape": [
+                128
+              ],
+              "seed": 0,
+              "passed": true,
+              "checks": [
+                {
+                  "input_case": "random",
+                  "passed": true,
+                  "reference_finite": true,
+                  "candidate_finite": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0
+                },
+                {
+                  "input_case": "zeros",
+                  "passed": true,
+                  "reference_finite": true,
+                  "candidate_finite": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0
+                },
+                {
+                  "input_case": "large_magnitudes",
+                  "passed": true,
+                  "reference_finite": true,
+                  "candidate_finite": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0
+                }
+              ],
+              "baseline": {
+                "median_ms": 0.00406511640176177,
+                "iqr_ms": 0.0014954416546970606,
+                "samples_ms": [
+                  0.0059154825285077095,
+                  0.005252093076705933,
+                  0.00406511640176177,
+                  0.003756651422008872,
+                  0.003473287681117654
+                ],
+                "input_reset_included": false,
+                "cold_start_discarded": true
+              },
+              "candidate": {
+                "median_ms": 0.0035034483298659325,
+                "iqr_ms": 1.6184058040380478e-05,
+                "samples_ms": [
+                  0.003498298581689596,
+                  0.00352294254116714,
+                  0.0035144826397299767,
+                  0.0033695632591843605,
+                  0.0035034483298659325
+                ],
+                "input_reset_included": false,
+                "cold_start_discarded": true
+              },
+              "speedup": 1.160318640097464
+            },
+            {
+              "shape": [
+                1024
+              ],
+              "seed": 0,
+              "passed": true,
+              "checks": [
+                {
+                  "input_case": "random",
+                  "passed": true,
+                  "reference_finite": true,
+                  "candidate_finite": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0
+                },
+                {
+                  "input_case": "zeros",
+                  "passed": true,
+                  "reference_finite": true,
+                  "candidate_finite": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0
+                },
+                {
+                  "input_case": "large_magnitudes",
+                  "passed": true,
+                  "reference_finite": true,
+                  "candidate_finite": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0
+                }
+              ],
+              "baseline": {
+                "median_ms": 0.003642851021140814,
+                "iqr_ms": 6.485171616077423e-05,
+                "samples_ms": [
+                  0.003670804901048541,
+                  0.003605953184887767,
+                  0.003642851021140814,
+                  0.0037197244819253683,
+                  0.0035394944716244936
+                ],
+                "input_reset_included": false,
+                "cold_start_discarded": true
+              },
+              "candidate": {
+                "median_ms": 0.0036057010293006897,
+                "iqr_ms": 7.547950372099876e-05,
+                "samples_ms": [
+                  0.003622697899118066,
+                  0.0034843217581510544,
+                  0.003547218395397067,
+                  0.003723402041941881,
+                  0.0036057010293006897
+                ],
+                "input_reset_included": false,
+                "cold_start_discarded": true
+              },
+              "speedup": 1.010303125949222
+            },
+            {
+              "shape": [
+                513
+              ],
+              "seed": 0,
+              "passed": true,
+              "checks": [
+                {
+                  "input_case": "random",
+                  "passed": true,
+                  "reference_finite": true,
+                  "candidate_finite": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0
+                },
+                {
+                  "input_case": "zeros",
+                  "passed": true,
+                  "reference_finite": true,
+                  "candidate_finite": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0
+                },
+                {
+                  "input_case": "large_magnitudes",
+                  "passed": true,
+                  "reference_finite": true,
+                  "candidate_finite": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0
+                }
+              ],
+              "baseline": {
+                "median_ms": 0.0034508509561419487,
+                "iqr_ms": 3.3471500501036644e-05,
+                "samples_ms": [
+                  0.0034464364871382713,
+                  0.003443862544372678,
+                  0.0034953567665070295,
+                  0.0034508509561419487,
+                  0.003479907987639308
+                ],
+                "input_reset_included": false,
+                "cold_start_discarded": true
+              },
+              "candidate": {
+                "median_ms": 0.0035479541402310133,
+                "iqr_ms": 5.885260179638863e-06,
+                "samples_ms": [
+                  0.003545379266142845,
+                  0.0035244133323431015,
+                  0.003551264526322484,
+                  0.003562790807336569,
+                  0.0035479541402310133
+                ],
+                "input_reset_included": false,
+                "cold_start_discarded": true
+              },
+              "speedup": 0.9726312178085983
+            }
+          ],
+          "run_id": "run-2b1e482b8385",
+          "sandbox_id": "sb-Le0ArtPqkPefh4InMoJH5M",
+          "modal_gpu_requested": "T4",
+          "modal_image": "kernelbench-gpu",
+          "execution_backend": "modal",
+          "gpu_target": "T4",
+          "elapsed_seconds": 22.76920930000051
+        }
+      ]
+    },
+    {
+      "candidate_id": "run-2b1e482b8385-candidate-7735fda4",
+      "results": [
+        {
+          "candidate_id": "run-2b1e482b8385-candidate-7735fda4",
+          "status": "passed",
+          "gpu_name": "Tesla T4",
+          "gpu_driver": "620.70.10",
+          "torch_version": "2.6.0+cu124",
+          "triton_version": "3.2.0",
+          "cuda_version": "12.4",
+          "results": [
+            {
+              "shape": [
+                128
+              ],
+              "seed": 0,
+              "passed": true,
+              "checks": [
+                {
+                  "input_case": "random",
+                  "passed": true,
+                  "reference_finite": true,
+                  "candidate_finite": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0
+                },
+                {
+                  "input_case": "zeros",
+                  "passed": true,
+                  "reference_finite": true,
+                  "candidate_finite": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0
+                },
+                {
+                  "input_case": "large_magnitudes",
+                  "passed": true,
+                  "reference_finite": true,
+                  "candidate_finite": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0
+                }
+              ],
+              "baseline": {
+                "median_ms": 0.003717208979651332,
+                "iqr_ms": 0.0023827983532100916,
+                "samples_ms": [
+                  0.006679717916995287,
+                  0.005927442107349634,
+                  0.003717208979651332,
+                  0.0035446437541395426,
+                  0.0035170577466487885
+                ],
+                "input_reset_included": false,
+                "cold_start_discarded": true
+              },
+              "candidate": {
+                "median_ms": 0.0034288372844457626,
+                "iqr_ms": 0.000114022521302104,
+                "samples_ms": [
+                  0.0034949881955981255,
+                  0.0033798622898757458,
+                  0.0034288372844457626,
+                  0.0035516321659088135,
+                  0.0033809656742960215
+                ],
+                "input_reset_included": false,
+                "cold_start_discarded": true
+              },
+              "speedup": 1.0841018897320411
+            },
+            {
+              "shape": [
+                1024
+              ],
+              "seed": 0,
+              "passed": true,
+              "checks": [
+                {
+                  "input_case": "random",
+                  "passed": true,
+                  "reference_finite": true,
+                  "candidate_finite": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0
+                },
+                {
+                  "input_case": "zeros",
+                  "passed": true,
+                  "reference_finite": true,
+                  "candidate_finite": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0
+                },
+                {
+                  "input_case": "large_magnitudes",
+                  "passed": true,
+                  "reference_finite": true,
+                  "candidate_finite": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0
+                }
+              ],
+              "baseline": {
+                "median_ms": 0.003614528803154826,
+                "iqr_ms": 8.086394518613815e-05,
+                "samples_ms": [
+                  0.003549057524651289,
+                  0.0036751627922058105,
+                  0.003809103276580572,
+                  0.0035942988470196724,
+                  0.003614528803154826
+                ],
+                "input_reset_included": false,
+                "cold_start_discarded": true
+              },
+              "candidate": {
+                "median_ms": 0.003500423626974225,
+                "iqr_ms": 7.245992310345173e-05,
+                "samples_ms": [
+                  0.0034865285269916058,
+                  0.0035589884500950575,
+                  0.003500423626974225,
+                  0.003438712563365698,
+                  0.003564651357010007
+                ],
+                "input_reset_included": false,
+                "cold_start_discarded": true
+              },
+              "speedup": 1.032597533424614
+            },
+            {
+              "shape": [
+                513
+              ],
+              "seed": 0,
+              "passed": true,
+              "checks": [
+                {
+                  "input_case": "random",
+                  "passed": true,
+                  "reference_finite": true,
+                  "candidate_finite": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0
+                },
+                {
+                  "input_case": "zeros",
+                  "passed": true,
+                  "reference_finite": true,
+                  "candidate_finite": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0
+                },
+                {
+                  "input_case": "large_magnitudes",
+                  "passed": true,
+                  "reference_finite": true,
+                  "candidate_finite": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0
+                }
+              ],
+              "baseline": {
+                "median_ms": 0.003479540115222335,
+                "iqr_ms": 6.192130967974663e-05,
+                "samples_ms": [
+                  0.003479540115222335,
+                  0.0035067584831267595,
+                  0.0035608280450105667,
+                  0.0034372415393590927,
+                  0.003444837173447013
+                ],
+                "input_reset_included": false,
+                "cold_start_discarded": true
+              },
+              "candidate": {
+                "median_ms": 0.003503815969452262,
+                "iqr_ms": 4.2790547013282776e-05,
+                "samples_ms": [
+                  0.003528186120092869,
+                  0.0034846896305680275,
+                  0.003503815969452262,
+                  0.0035556780640035868,
+                  0.003485395573079586
+                ],
+                "input_reset_included": false,
+                "cold_start_discarded": true
+              },
+              "speedup": 0.9930715955285397
+            }
+          ],
+          "run_id": "run-2b1e482b8385",
+          "sandbox_id": "sb-aKwSKH52fa8dCx6aP5AR3a",
+          "modal_gpu_requested": "T4",
+          "modal_image": "kernelbench-gpu",
+          "execution_backend": "modal",
+          "gpu_target": "T4",
+          "elapsed_seconds": 20.180844200003776
+        }
+      ]
+    },
+    {
+      "candidate_id": "run-2b1e482b8385-candidate-dab4b31d",
+      "results": [
+        {
+          "candidate_id": "run-2b1e482b8385-candidate-dab4b31d",
+          "status": "failed_verification",
+          "gpu_name": "Tesla T4",
+          "gpu_driver": "620.70.10",
+          "torch_version": "2.6.0+cu124",
+          "triton_version": "3.2.0",
+          "cuda_version": "12.4",
+          "results": [
+            {
+              "shape": [
+                128
+              ],
+              "seed": 0,
+              "passed": true,
+              "checks": [
+                {
+                  "input_case": "random",
+                  "passed": true,
+                  "reference_finite": true,
+                  "candidate_finite": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0
+                },
+                {
+                  "input_case": "zeros",
+                  "passed": true,
+                  "reference_finite": true,
+                  "candidate_finite": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0
+                },
+                {
+                  "input_case": "large_magnitudes",
+                  "passed": true,
+                  "reference_finite": true,
+                  "candidate_finite": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0
+                }
+              ],
+              "baseline": {
+                "median_ms": 0.004266046453267336,
+                "iqr_ms": 0.0012290230952203274,
+                "samples_ms": [
+                  0.005822870414704084,
+                  0.00510623212903738,
+                  0.004266046453267336,
+                  0.003877209033817053,
+                  0.003487264271825552
+                ],
+                "input_reset_included": false,
+                "cold_start_discarded": true
+              },
+              "candidate": {
+                "median_ms": 0.003468137700110674,
+                "iqr_ms": 6.032153032720089e-05,
+                "samples_ms": [
+                  0.003529930952936411,
+                  0.003468137700110674,
+                  0.0034486439544707537,
+                  0.0035089654847979546,
+                  0.0034056089352816343
+                ],
+                "input_reset_included": false,
+                "cold_start_discarded": true
+              },
+              "speedup": 1.2300683600686326
+            },
+            {
+              "shape": [
+                1024
+              ],
+              "seed": 0,
+              "passed": false,
+              "checks": [
+                {
+                  "input_case": "random",
+                  "passed": false,
+                  "reference_finite": true,
+                  "candidate_finite": true,
+                  "max_abs_error": 2.856943130493164,
+                  "max_rel_error": 1.0
+                },
+                {
+                  "input_case": "zeros",
+                  "passed": true,
+                  "reference_finite": true,
+                  "candidate_finite": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0
+                },
+                {
+                  "input_case": "large_magnitudes",
+                  "passed": false,
+                  "reference_finite": true,
+                  "candidate_finite": true,
+                  "max_abs_error": 2856.943115234375,
+                  "max_rel_error": 1.0
+                }
+              ],
+              "baseline": null,
+              "candidate": null,
+              "speedup": null
+            },
+            {
+              "shape": [
+                513
+              ],
+              "seed": 0,
+              "passed": true,
+              "checks": [
+                {
+                  "input_case": "random",
+                  "passed": true,
+                  "reference_finite": true,
+                  "candidate_finite": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0
+                },
+                {
+                  "input_case": "zeros",
+                  "passed": true,
+                  "reference_finite": true,
+                  "candidate_finite": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0
+                },
+                {
+                  "input_case": "large_magnitudes",
+                  "passed": true,
+                  "reference_finite": true,
+                  "candidate_finite": true,
+                  "max_abs_error": 0.0,
+                  "max_rel_error": 0.0
+                }
+              ],
+              "baseline": {
+                "median_ms": 0.003489103866741061,
+                "iqr_ms": 4.413793794810772e-05,
+                "samples_ms": [
+                  0.003489103866741061,
+                  0.0034777012187987566,
+                  0.0035218391567468643,
+                  0.003647632198408246,
+                  0.0034541613422334194
+                ],
+                "input_reset_included": false,
+                "cold_start_discarded": true
+              },
+              "candidate": {
+                "median_ms": 0.003463356290012598,
+                "iqr_ms": 3.314204514026642e-05,
+                "samples_ms": [
+                  0.003463356290012598,
+                  0.003485793014988303,
+                  0.003432930214330554,
+                  0.0035248370841145515,
+                  0.0034526509698480368
+                ],
+                "input_reset_included": false,
+                "cold_start_discarded": true
+              },
+              "speedup": 1.007434284714718
+            }
+          ],
+          "run_id": "run-2b1e482b8385",
+          "sandbox_id": "sb-0itpFCNBG9SHaFMHuBwxtx",
+          "modal_gpu_requested": "T4",
+          "modal_image": "kernelbench-gpu",
+          "execution_backend": "modal",
+          "gpu_target": "T4",
+          "elapsed_seconds": 19.07046850000188
+        }
+      ]
+    }
+  ],
+  "explanation": "The best verified improvement is queued for human review. Open the diff before deciding."
+}

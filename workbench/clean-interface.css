@@ -59,11 +59,12 @@ h1,h2,h3,h4,h1 em,h2 em,h1 i,h2 i{font-family:Inter,Arial,sans-serif!important;f
 .mac-terminal .terminal-actions button:hover,.mac-terminal .terminal-actions button[aria-pressed=true]{background:#36363d;border-color:#4b4b54;color:#fff}
 .mac-terminal .code-editor{border:0;border-radius:0;margin:0;box-shadow:none;min-width:0}
 .mac-terminal .terminal-footer{display:flex;justify-content:space-between;gap:12px;margin:0;padding:6px 12px;border-top:1px solid #23262a;color:#848b88;background:#111311;font:10px ui-monospace,SFMono-Regular,Consolas,monospace}
-.mac-terminal.terminal-expanded{position:fixed;inset:24px;z-index:1000;width:auto;height:auto;margin:0;display:flex;flex-direction:column;box-shadow:0 0 0 100vmax #000b}
+.mac-terminal.terminal-expanded{position:fixed;z-index:1000;top:50%;left:50%;width:min(1100px,92vw);height:min(820px,88vh);margin:0;display:flex;flex-direction:column;transform:translate(-50%,-50%);box-shadow:0 24px 80px #000b;border:1px solid #55555f}
+.mac-terminal.terminal-expanded::before{content:"";position:fixed;z-index:-1;inset:-100vw;background:#000c;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .terminal-expanded>.code-editor{flex:1;min-height:0}.terminal-expanded>.terminal-toolbar,.terminal-expanded>.terminal-footer{flex-shrink:0}
 .evaluation-footer{display:flex;flex-direction:column;align-items:stretch}.evaluation-footer>section{width:100%;min-width:0}.evaluation-footer>button{align-self:flex-end}
 #events>.event{padding:18px 0;border-bottom:1px solid #303036}#events>.event>h3{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px}
-@media(max-width:600px){#create-form .fields{grid-template-columns:1fr}.mac-terminal .terminal-toolbar{flex-wrap:wrap}.terminal-actions{width:100%;justify-content:flex-start}.mac-terminal.terminal-expanded{inset:8px}.terminal-title{max-width:calc(100% - 64px)}}
+@media(max-width:600px){#create-form .fields{grid-template-columns:1fr}.mac-terminal .terminal-toolbar{flex-wrap:wrap}.terminal-actions{width:100%;justify-content:flex-start}.mac-terminal.terminal-expanded{width:calc(100vw - 16px);height:calc(100vh - 16px)}.terminal-title{max-width:calc(100% - 64px)}}
 
 /* Overview GPU and the operator setup workspace. */
 .page-heading + .metrics{margin-top:24px}
@@ -111,3 +112,5 @@ body[data-page] #setup.setup-redesigned{display:block;padding-top:0}
 .studio-monaco>.mac-terminal>.code-editor{flex:1;min-height:0}
 .studio-monaco>.mac-terminal.terminal-expanded{height:auto}
 body .unavailable,body .warning,body .error,body .offline,#status.error,#generation-connection{color:#ff7777!important}
+/* Show the entire accelerator in a compact slot above the runner facts. */
+#gpu>img.gpu-card-image{display:block;width:calc(100% - 36px);max-width:100%;height:120px;max-height:120px;aspect-ratio:auto;object-fit:contain;object-position:center;margin:0 18px 12px;border-radius:0;background:#000}

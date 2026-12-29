@@ -34,8 +34,13 @@ export async function api(path, body) {
 
 export async function loadPage(page, runId) {
   if (page === 'setup') {
-    try { return { recentRuns: (await api('/overview')).runs ?? [] }; }
-    catch { return { recentRuns: [], recentRunsUnavailable: true }; }
+    const [overview, playbook] = await Promise.allSettled([api('/overview'), api('/playbook?include_inactive=false')]);
+    return {
+      recentRuns: overview.status === 'fulfilled' ? overview.value.runs ?? [] : [],
+      recentRunsUnavailable: overview.status !== 'fulfilled',
+      activeRules: playbook.status === 'fulfilled' ? playbook.value.rules ?? [] : [],
+      playbookUnavailable: playbook.status !== 'fulfilled',
+    };
   }
   if (page === 'playbook') return { rules: (await api('/playbook')).rules };
   if (page === 'home' || page === 'overview' || page === 'runs') {

@@ -29,7 +29,7 @@ base_serve=serve
 def serve(r):
  global fail_generate,fail_evaluate,current
  u=urlsplit(r.request.url).path
- if u=='/api/ready':return r.fulfill(json={'checks':{'http_generation':{'configured':True}}})
+ if u=='/api/ready':return r.fulfill(json={'checks':{'harness_generation':{'configured':True}}})
  if u=='/api/runs/'+current['run_id'] and r.request.method=='GET':return r.fulfill(json=current)
  if r.request.method=='POST':
   body=r.request.post_data_json

@@ -6,7 +6,7 @@ function duration(entry, now) {
   const seconds=Math.max(0,Math.floor(((entry.finishedAt ?? now)-entry.startedAt)/1000));
   return seconds<60 ? seconds+'s' : Math.floor(seconds/60)+'m '+seconds%60+'s';
 }
-export default function WorkingStatus({ message, startedAt }) {
+export default function WorkingStatus({ message, startedAt, compact = false }) {
   const [entries,setEntries]=useState(getApiActivity);
   const [now,setNow]=useState(Date.now);
   useEffect(()=> {
@@ -15,10 +15,10 @@ export default function WorkingStatus({ message, startedAt }) {
     const timer=setInterval(()=>setNow(Date.now()),1000);
     return ()=>{unsubscribe();clearInterval(timer);};
   },[]);
-  const visible=entries.filter(entry=>!startedAt || entry.startedAt>=startedAt);
+  const visible=compact ? [] : entries.filter(entry=>!startedAt || entry.startedAt>=startedAt);
   const gpuRequest=visible.findLast(entry=>/^\/runs\/[^/]+\/candidates\/[^/]+\/evaluate$/.test(entry.path));
   const running=visible.filter(entry=>entry.state==='running').length;
-  return <div className="working-status" aria-busy="true">
+  return <div className={`working-status${compact ? ' working-status-compact' : ''}`} aria-busy="true">
     <details open><summary><span className="working-orb" aria-hidden="true"/><span className="working-label">Working</span>{visible.length>0 && <span className="working-count">{running ? running+' request'+(running===1 ? '' : 's')+' running' : visible.length+' request'+(visible.length===1 ? '' : 's')+' finished'}</span>}</summary>
       <p role="status" aria-live="polite">{message}</p>
       {visible.length>0 && <ol className="working-activity" aria-label="Background requests">{visible.map(entry=><li key={entry.id} data-state={entry.state}>

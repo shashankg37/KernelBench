@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "port": 4174,
+  "mocked_workflow": true,
+  "checks": [
+    "collapsed by default",
+    "editor context attached",
+    "plan preview",
+    "editable plan revision",
+    "explicit GPU confirmation",
+    "run event stream",
+    "Escape and focus",
+    "390px widget fits viewport",
+    "conversation restored across existing pages"
+  ],
+  "browser_errors": []
+}

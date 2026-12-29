@@ -100,4 +100,10 @@ class HarnessRunner:
             if process.returncode:
                 # CLI output can contain provider or credential diagnostics. It
                 # stays private; model calls and GPU evidence are already logged.
+                diagnostic_root = Path(__file__).resolve().parents[2] / '.run-logs'
+                diagnostic_root.mkdir(exist_ok=True)
+                diagnostic_path = diagnostic_root / f'harness-{process.pid}.log'
+                output.seek(0)
+                errors.seek(0)
+                diagnostic_path.write_bytes(output.read()[-65536:] + b'\n--- stderr ---\n' + errors.read()[-65536:])
                 raise HarnessError(f"Harness stopped with exit code {process.returncode}. Inspect the run ledger and Harness configuration; no automatic retry was made.")

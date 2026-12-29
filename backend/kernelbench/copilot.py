@@ -71,10 +71,7 @@ def propose_settings(settings, request: PlanRequest, parsed: dict) -> tuple[Plan
     if "DTYPE" in parsed:
         defaults.dtype = DType(parsed["DTYPE"])
     if not settings.generator_api_key:
-        # The offline path deliberately supports the documented preset request only.
-        if not re.search(r"optimi[sz]e|plan", request.message, re.I):
-            raise HTTPException(422, "Ask to optimize the operator, or configure Agnes for other planning requests.")
-        return PlanSettings.model_validate(defaults.model_dump()), None
+        raise HTTPException(503, "Agnes 3.0 Flash requires AGNES_API_KEY. No offline plan was created.")
     base = urlsplit(settings.generator_api_base_url)
     if base.scheme != "https" or not base.netloc or base.username or base.query or base.fragment:
         raise HTTPException(503, "Configure an HTTPS Agnes API base URL.")
@@ -123,11 +120,11 @@ def install_copilot(app, settings, ledger):
 
     @app.get("/copilot/capabilities")
     def capabilities():
-        return {"model": "agnes-3.0-flash", "planning_mode": "model" if settings.generator_api_key else "offline_preset",
+        return {"model": "agnes-3.0-flash", "planning_mode": "model" if settings.generator_api_key else "unavailable",
                 "gpu": gpu, "max_gpu_seconds": 300, "max_rounds": 3,
                 "executor": "kernelbench.optimization@0.1.0",
                 "tools": ["parse_operator", "build_plan", "start_run", "get_run_status", "get_ledger_entry", "show_diff", "queue_for_review"],
-                "requires_gpu_confirmation": True}
+                "requires_gpu_confirmation": True, "chat": True, "chat_configured": bool(settings.generator_api_key)}
 
     @app.post("/copilot/plans", status_code=201)
     def build_plan(request: PlanRequest):
@@ -330,3 +327,6 @@ def install_copilot(app, settings, ledger):
                     break
                 await asyncio.sleep(1)
         return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+    from .copilot_chat import install_chat
+    install_chat(app, settings, ledger, lambda message, code: build_plan(PlanRequest(message=message, reference_code=code)))

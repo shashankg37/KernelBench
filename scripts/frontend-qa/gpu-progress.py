@@ -46,7 +46,7 @@ async def main():
     if u=='/api/runs/'+x['run_id']:
      if redirecting:await results_gate.wait()
      return await r.fulfill(json=x)
-    if u=='/api/ready':return await r.fulfill(json={'checks':{'http_generation':{'configured':True}}})
+    if u=='/api/ready':return await r.fulfill(json={'checks':{'harness_generation':{'configured':True}}})
     return await r.fulfill(json={})
    f=Path(u.lstrip('/'))
    if f.is_dir():f=f/'index.html'

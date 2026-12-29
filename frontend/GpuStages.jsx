@@ -39,14 +39,15 @@ export default function GpuStages({ request }) {
   const previous=stages.get(key);
   stages.set(key,{...event.data,startedAt:previous?.startedAt ?? Date.parse(event.created_at)});
  }
+ const current=[...stages.values()].filter(stage=>stage.state==='running').at(-1) ?? [...stages.values()].at(-1);
  function elapsed(stage){
   const seconds=Number.isFinite(stage.elapsed_seconds) ? stage.elapsed_seconds : stage.state==='running' ? Math.max(0,(now-stage.startedAt)/1000) : null;
   if(seconds===null)return '—';
   return seconds<60 ? seconds.toFixed(1)+'s' : Math.floor(seconds/60)+'m '+Math.floor(seconds%60)+'s';
  }
- return <section className="gpu-stage-log" aria-label="Live GPU stages"><h3>Live GPU stages</h3>
+ return <section className="gpu-stage-log" aria-label="Current GPU stage"><h3>Current GPU stage</h3>
   {!stages.size && <p>{unavailable ? 'Live stage updates are temporarily unavailable. Evaluation continues.' : 'Waiting for runner stage updates…'}</p>}
-  {!!stages.size && <ol>{[...stages].map(([key,stage])=><li key={key} data-state={stage.state}><span className="activity-mark" aria-hidden="true">{stage.state==='completed' ? '✓' : stage.state==='failed' ? '!' : stage.state==='skipped' ? '−' : '›_'}</span><div><strong>{labels[stage.stage]}</strong>{stage.shape && <small>Shape {stage.shape.join(' × ')}</small>}<span className="activity-state">{({running:'Running',completed:'Finished',failed:'Failed',skipped:'Skipped'})[stage.state]}</span></div><span className="stage-duration" aria-hidden="true">{elapsed(stage)}</span></li>)}</ol>}
+  {!!stages.size && <ol>{(current ? [[current.key,current]] : []).map(([key,stage])=><li key={key} data-state={stage.state}><span className="activity-mark" aria-hidden="true">{stage.state==='completed' ? '✓' : stage.state==='failed' ? '!' : stage.state==='skipped' ? '−' : '›_'}</span><div><strong>{labels[stage.stage]}</strong>{stage.shape && <small>Shape {stage.shape.join(' × ')}</small>}<span className="activity-state">{({running:'Running',completed:'Finished',failed:'Failed',skipped:'Skipped'})[stage.state]}</span></div><span className="stage-duration" aria-hidden="true">{elapsed(stage)}</span></li>)}</ol>}
   {unavailable && !!stages.size && <p>Reconnecting to stage updates…</p>}
  </section>;
 }

@@ -11,7 +11,7 @@ const common = {
   absWorkingDir: repo,
   bundle: true,
   jsx: 'automatic',
-  define: { 'process.env.NODE_ENV': '"production"' },
+  define: { 'process.env.NODE_ENV': '"production"', 'process.env.KERNELBENCH_LAYER_B_ENABLED': JSON.stringify(process.env.KERNELBENCH_LAYER_B_ENABLED || 'false') },
 };
 
 execFileSync(process.execPath, [fileURLToPath(new URL('../node_modules/@tailwindcss/cli/dist/index.mjs', import.meta.url)),
@@ -79,7 +79,10 @@ for (const { page, path, html } of renderedPages) {
   }
   head = head.replace(/<link[^>]+href="\/workbench\/clean-interface\.css(?:\?[^"]*)?"[^>]*>\s*/g, '');
   if (page !== 'signin') head = head.replace('</head>', `<link rel="stylesheet" href="/workbench/clean-interface.css?v=${version}">\n</head>`);
-  const root = `<div id="kernelbench-app" data-react-page="${page}">${html}</div>`;
+  const routeHtml = ['candidates', 'evaluation'].includes(page)
+    ? html.replace(/href="\/workbench\/(candidates|evaluation)"/g, 'href="/workbench/$1?run=__KERNELBENCH_RUN__"')
+    : html;
+  const root = `<div id="kernelbench-app" data-react-page="${page}">${routeHtml}</div>`;
   const entry = `<script type="module" src="/workbench/react-app.js?v=${version}"></script>`;
   await writeFile(file, `${head}${body}\n${root}\n${entry}\n</body>${tail}`);
 }

@@ -258,3 +258,6 @@ body[data-page] #kernelbench-app > main { max-width: none; width: 100%; margin-i
 @media (max-width: 540px) {
   body[data-page] #kernelbench-app > main { padding: 24px 16px 36px; }
 }
+
+.range-chart { aspect-ratio: 3 / 1; min-width: 0; }
+.range-values { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 7px; color: #d6d6df; font-size: 10px; font-variant-numeric: tabular-nums; }

@@ -1,6 +1,7 @@
 import DropdownSelect from '../DropdownSelect';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel } from '../../src/components/lightswind/dropdown-menu';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { getReferenceDraft, saveReferenceDraft, starterReference } from '../copilot-context';
 import CodeEditor from '../CodeEditor';
 import useAction from '../useAction';
 import { api, runPath, runUrl } from '../workbench-api';
@@ -8,7 +9,10 @@ import { api, runPath, runUrl } from '../workbench-api';
 export default function Setup({ initial }) {
   const action = useAction();
   const [example,setExample] = useState('relu');
-  const [reference,setReference] = useState('import torch\n\ndef reference(x):\n    return torch.relu(x)');
+  const [reference,setReference] = useState(starterReference);
+  const [draftLoaded, setDraftLoaded] = useState(false);
+  useEffect(() => { setReference(getReferenceDraft().source); setDraftLoaded(true); }, []);
+  useEffect(() => { if (draftLoaded) saveReferenceDraft(reference); }, [reference, draftLoaded]);
   const [shapes,setShapes] = useState('[[1024], [4096]]');
   const [advanced,setAdvanced] = useState(false);
   const [operator,setOperator] = useState('elementwise-relu');
@@ -18,6 +22,7 @@ export default function Setup({ initial }) {
   }
 
   const [runId, setRunId] = useState('');
+  const [selectedRuleIds, setSelectedRuleIds] = useState([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const recentRuns = [...(initial.recentRuns ?? [])].sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? '')).slice(0, 12);
   const disabled = initial.loading || !!initial.error || action.busy;
@@ -44,6 +49,7 @@ export default function Setup({ initial }) {
       }
       const run = await api('/runs', {
         ...fields, shapes: shapes.map(shape => ({ shape })),
+        playbook_rule_ids: selectedRuleIds,
         rtol: Number(fields.rtol), atol: Number(fields.atol),
         iteration_budget: Number(fields.iteration_budget),
       });
@@ -126,6 +132,11 @@ def make_inputs(shape, dtype, device):
               <label>Relative tolerance<input name="rtol" type="number" min="0" max="1" step="any" required defaultValue="0.00001" /></label>
               <label>Absolute tolerance<input name="atol" type="number" min="0" max="1" step="any" required defaultValue="0.00001" /></label>
             </div>
+            <fieldset className="fields"><legend>Active Playbook strategies</legend>
+              {(initial.activeRules ?? []).length ? initial.activeRules.map(rule =>
+                <label key={rule.rule_id}><input type="checkbox" checked={selectedRuleIds.includes(rule.rule_id)} onChange={event => setSelectedRuleIds(current => event.target.checked ? [...current, rule.rule_id] : current.filter(id => id !== rule.rule_id))} /> {rule.pattern}<small> {rule.applies_when}</small></label>
+              ) : <p className="field-hint">{initial.playbookUnavailable ? 'Playbook is unavailable. You can still create a run.' : 'No validated strategies are active yet.'}</p>}
+            </fieldset>
             <p className="field-hint">Each iteration can generate three candidates. GPU evaluation records correctness and execution time before human review.</p><div className="form-footer">
               <button className="primary" disabled={disabled}>Create optimization</button>
             </div>

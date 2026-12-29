@@ -47,6 +47,20 @@ class FrontendHandler(SimpleHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
+        if path in {"/workbench/candidates", "/workbench/evaluation"} and url.query:
+            from html import escape
+            from urllib.parse import parse_qs
+            run_id = parse_qs(url.query).get("run", [""])[0]
+            if run_id and len(run_id) <= 128:
+                template = (ROOT / "workbench" / (path.rsplit("/", 1)[-1] + ".html")).read_text(encoding="utf-8")
+                body = template.replace("__KERNELBENCH_RUN__", escape(run_id, quote=True)).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+                return
         if path in WORKBENCH_PAGES:
             self.path = path + ".html"
         allowed = {"/", "/index.html", "/site.js", "/styles.css", "/kernelbench-logo.svg",
@@ -92,12 +106,31 @@ class FrontendHandler(SimpleHTTPRequestHandler):
                                    "X-KernelBench-Origin": "http://" + self.headers.get("Host", "")})
         try:
             with urlopen(request, timeout=3700) as response:
+                if response.headers.get("Content-Type", "").startswith("text/event-stream"):
+                    return self.relay_events(response)
                 self.reply(response.status, response.read(), response.headers.get("Content-Type", "application/json"),
                            response.headers.get_all("Set-Cookie", []))
         except HTTPError as error:
             self.reply(error.code, error.read(), error.headers.get("Content-Type", "application/json"))
         except (URLError, OSError):
             self.reply(502, json.dumps({"detail": "KernelBench is unreachable. Start the backend and check KERNELBENCH_API_URL."}).encode())
+
+    def relay_events(self, response):
+        """Flush SSE as it arrives instead of buffering until a run finishes."""
+        self.send_response(response.status)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Accel-Buffering", "no")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.close_connection = True
+        try:
+            while line := response.readline():
+                self.wfile.write(line)
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            # Minimizing or navigating away closes the upstream stream too.
+            return
 
     def reply(self, status, body, content_type="application/json", cookies=()):
         self.send_response(status)

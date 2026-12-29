@@ -2,11 +2,17 @@ import DropdownSelect from './DropdownSelect';
 import { useMemo, useState } from 'react';
 import { curveLinear } from 'd3-shape';
 import { LineChart, Line } from './components/charts/line-chart';
+import { BarChart } from './components/charts/bar-chart';
+import { Bar } from './components/charts/bar';
+import { BarXAxis } from './components/charts/bar-x-axis';
 import { Grid } from './components/charts/grid';
 import { XAxis } from './components/charts/x-axis';
 import { ChartTooltip } from './components/charts/tooltip/chart-tooltip';
 import { useChartStable } from './components/charts/chart-context';
 import { benchmarkSeries, comparisonPoints, shapeLabel } from './benchmark-data';
+
+// Shared semantic colors for every run and generation round.
+const barColors = Object.freeze({ highest: '#38bdf8', lowest: '#991b1b', other: '#eab308' });
 
 function YAxis({ unit }) {
   const { yScale } = useChartStable();
@@ -16,9 +22,18 @@ function YAxis({ unit }) {
 }
 YAxis.displayName = 'YAxis';
 
+function BarBaseline() {
+  const { yScale, innerWidth } = useChartStable();
+  return <line x1={0} x2={innerWidth} y1={yScale(0)} y2={yScale(0)} stroke="#777984" strokeWidth={1.5} />;
+}
+BarBaseline.displayName = 'BarBaseline';
+
 function Plot({ data, series, unit }) {
   const labels = data.map(row => row.label);
-  return <LineChart data={data} aspectRatio="" style={{ height: 260 }} margin={{ top: 20, right: 18, bottom: 40, left: 60 }} animationDuration={550}>
+  const values = data.flatMap(row => series.map(item => row[item.key])).filter(Number.isFinite);
+  const min = Math.min(...values), max = Math.max(...values);
+  const padding = Math.max((max - min) * 0.15, 0.02);
+  return <LineChart data={data} yDomainOverrides={unit === '×' ? { left: [Math.max(0, min - padding), max + padding] } : undefined} aspectRatio="" style={{ height: 300 }} margin={{ top: 20, right: 18, bottom: 40, left: 60 }} animationDuration={550}>
     <Grid stroke="#6b6b77" strokeOpacity={0.65} numTicksRows={3} />
     <YAxis unit={unit} />
     {series.map(item => <Line key={item.key} dataKey={item.key} stroke={item.color} strokeWidth={item.key === 'baseline' ? 1.25 : 1.75}
@@ -35,29 +50,44 @@ function Plot({ data, series, unit }) {
 
 export default function BenchmarkCharts({ candidates }) {
   const series = useMemo(() => benchmarkSeries(candidates), [candidates]);
-  const [selection, setSelection] = useState('');
   const [roundSelection, setRoundSelection] = useState(null);
   const [hiddenSeries, setHiddenSeries] = useState([]);
   const rounds = [...new Set(series.map(item => item.round))].sort((a, b) => a - b);
   const currentRound = rounds.includes(roundSelection) ? roundSelection : rounds.at(-1);
   const roundSeries = series.filter(item => item.round === currentRound);
   const visibleSeries = roundSeries.filter(item => !hiddenSeries.includes(item.id));
-  const selected = series.find(item => item.id === selection) ?? series[0];
   const speedups = useMemo(() => comparisonPoints(roundSeries), [series, currentRound]);
-  const latency = useMemo(() => selected?.results.map((row, index) => ({ date: new Date(Date.UTC(2000, 0, index + 1)),
-    label: shapeLabel(row), baseline: row.baseline.median_ms, candidate: row.candidate.median_ms })) ?? [], [selected]);
+  const barData = roundSeries.flatMap(item => {
+    const values = item.results.map(row => row.speedup);
+    const lowest = Math.min(...values);
+    const highest = Math.max(...values);
+    return item.results.map(row => ({ name: `${item.shortLabel.replace('Candidate ', '')} · ${shapeLabel(row)}`,
+      speedup: row.speedup, color: row.speedup === highest ? barColors.highest : row.speedup === lowest ? barColors.lowest : barColors.other }));
+  });
+  const groupedBars = roundSeries.map(item => {
+    const rows = barData.filter(row => row.name.startsWith(item.shortLabel.replace('Candidate ', '') + ' · '));
+    return Object.assign({ name: item.shortLabel }, ...rows.map((row, index) => ({ [`shape${index}`]: row.speedup, [`color${index}`]: row.color })));
+  });
+  const shapeCount = Math.max(0, ...roundSeries.map(item => item.results.length));
   if (!series.length) return <section className="benchmark-empty" aria-label="Benchmark charts"><h3>Measured performance</h3>
     <p>Evaluate a candidate to see latency and speedup graphs. Charts show verified GPU measurements.</p></section>;
   return <section className="benchmark-charts" aria-label="Measured benchmark graphs">
-    <article className="benchmark-chart" aria-labelledby="latency-heading">
-      <div className="chart-heading"><div><p className="chart-kicker">EXECUTION TIME , MS</p><h3 id="latency-heading">PyTorch vs. Triton</h3></div>
-        <label className="chart-select">Candidate<DropdownSelect aria-label="Candidate for latency comparison" value={selected.id} onChange={event => setSelection(event.target.value)}>
-          {series.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+    <article className="benchmark-chart" aria-labelledby="range-heading">
+      <div className="chart-heading"><div><p className="chart-kicker">RELATIVE PERFORMANCE , ×</p><h3 id="range-heading">Speedup by candidate and shape</h3></div>
+        <label className="chart-select">Round<DropdownSelect aria-label="Round for speedup range" value={currentRound} onChange={event => setRoundSelection(Number(event.target.value))}>
+          {rounds.map(round => <option key={round} value={round}>Round {round + 1}</option>)}
         </DropdownSelect></label></div>
-      <div className="chart-legend"><span style={{ '--series-color': '#aeb4c2' }}>PyTorch baseline</span><span style={{ '--series-color': '#62de61' }}>Triton candidate</span></div>
-      <div role="img" aria-label={`Median GPU latency across ${latency.length} shapes for ${selected.label}; exact values appear in the benchmark table below.`}>
-        <Plot key={selected.id} data={latency} series={[{ key: 'baseline', label: 'PyTorch', color: '#aeb4c2' }, { key: 'candidate', label: 'Triton', color: '#62de61' }]} unit="ms" />
+      <div className="chart-legend"><span style={{ '--series-color': barColors.highest }}>Highest per candidate</span><span style={{ '--series-color': barColors.lowest }}>Lowest per candidate</span><span style={{ '--series-color': barColors.other }}>Other shapes</span></div>
+      <div className="range-chart" role="img" aria-label={`Verified speedup by candidate and input shape in round ${currentRound + 1}; sky blue marks each candidate's highest, dark red its lowest, and yellow the other shapes.`}>
+        <BarChart data={groupedBars} barWidth={Math.min(120, shapeCount * 32)} barGap={0.55} xDataKey="name" aspectRatio="3 / 1" valueDomain={[0, 'auto']} margin={{ top: 16, right: 18, bottom: 60, left: 45 }} animationDuration={550}>
+          <Grid stroke="#6b6b77" strokeOpacity={0.4} numTicksRows={3} />
+          <BarBaseline />
+          <YAxis unit="×" />
+          {Array.from({ length: shapeCount }, (_, index) => <Bar key={index} dataKey={`shape${index}`} colorKey={`color${index}`} groupGap={0} fill={barColors.other} lineCap={10} roundTopOnly fadedOpacity={1} />)}
+          <BarXAxis showAllLabels />
+        </BarChart>
       </div>
+      <div className="range-values">{barData.map(item => <span key={item.name}>{item.name}: {item.speedup.toFixed(2)}×</span>)}</div>
     </article>
     <article className="benchmark-chart" aria-labelledby="speedup-heading">
       <div className="chart-heading"><div><p className="chart-kicker">RELATIVE PERFORMANCE , ×</p><h3 id="speedup-heading">Candidate speedup</h3></div><label className="chart-select">Round<DropdownSelect aria-label="Round for speedup comparison" value={currentRound} onChange={event => setRoundSelection(Number(event.target.value))}>
@@ -72,3 +102,4 @@ export default function BenchmarkCharts({ candidates }) {
     </article>
   </section>;
 }
+

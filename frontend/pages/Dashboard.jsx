@@ -78,7 +78,6 @@ export default function Dashboard({ initial }) {
 
         </button>
       </section>
-      {overview?.runs.length > 0 && <section className="performance-history" aria-labelledby="history-title"><div className="section-heading"><h2 id="history-title">Verified performance by run</h2><NavButton href={ '/workbench/candidates?run=' + encodeURIComponent(overview.runs[0].run_id)}>Continue latest run</NavButton></div><p>Peak measured speedup for each verified run. A value above 1× exceeds the PyTorch baseline.</p>{overview.runs.filter(r=>r.best_speedup>0).slice(0,8).map(r=><a className="performance-row" key={r.run_id} href={'/workbench/evaluation?run='+encodeURIComponent(r.run_id)}><span>{r.operator_id}</span><meter min={0} max={Math.max(1,...overview.runs.map(x=>x.best_speedup ?? 0))} value={r.best_speedup}>{r.best_speedup}×</meter><strong>{speed(r.best_speedup)}</strong></a>)}</section>}
       <div className={"overview-grid"}>
         <section className={"panel activity-panel"} id="activity" ref={activity}>
           <div className={"panel-heading"}>
@@ -100,16 +99,6 @@ export default function Dashboard({ initial }) {
             <span id={"sort-label"}>{sort === 'speedup' ? 'Peak speedup first' : 'Latest activity first'}</span>
           </div>
           <RunTable data={data} />
-          <div id={"latest-run"} className="latest-run" hidden={!latest}>
-            <div className={"latest-title"}>
-              <svg aria-hidden={"true"}>
-                <use href={"/workbench/dashboard-icons.svg#check"} />
-              </svg>
-              {" Latest verified run"}
-            </div>
-            <ol id="workflow-track" className="workflow-track">{steps.map(([label, done]) => <li key={label} className={done ? undefined : "pending"}>{icon(done ? "check" : "clock")}<span>{label}</span></li>)}</ol>
-            <p id="latest-detail">{latest && `${latest.operator_id} , ${speed(latest.best_speedup)} peak measured speedup , ${latest.verified_kernels} verified kernels`}</p>
-          </div>
           <div className={"panel-footer"}>
             <span id="activity-count" role="status">{overview && `Showing ${rows.length} of ${overview.total_runs} runs`}</span>
             <NavButton href={"/workbench/runs"}>{"View all optimization runs "}</NavButton>
@@ -117,6 +106,7 @@ export default function Dashboard({ initial }) {
         </section>
         <aside className={"support-column"}>
           <section className={"panel gpu-panel"} id={"gpu"}>
+            <img className="gpu-card-image" src="/workbench/gpu-card.png" alt="GPU accelerator card" />
 
             <div className={"panel-heading"}>
               <h2>

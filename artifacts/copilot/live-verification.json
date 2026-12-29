@@ -1,0 +1,32 @@
+{
+  "port": 4174,
+  "real_model_chat": true,
+  "followup_history": true,
+  "real_model_plan": true,
+  "no_gpu_execution": true,
+  "plan_shapes": [
+    {
+      "shape": [
+        1,
+        128
+      ],
+      "seed": 0
+    },
+    {
+      "shape": [
+        8,
+        1024
+      ],
+      "seed": 0
+    },
+    {
+      "shape": [
+        3,
+        513
+      ],
+      "seed": 0
+    }
+  ],
+  "first_reply": "The `reference(x)` function applies the ReLU (Rectified Linear Unit) activation element-wise to the input tensor `x`, returning a new tensor where every negative value is clamped to 0 and every non-negative value is kept unchanged. It\u2019s a thin PyTorch wrapper around `torch.relu`, preserving the input shape and dtype.",
+  "browser_errors": []
+}

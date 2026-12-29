@@ -1,0 +1,56 @@
+/* Neutral chat surface; keep the welcome orb and its purple accent. */
+.kb-copilot { --cp-bg:#121212; --cp-border:#343434; --cp-text:#f5f5f5; --cp-muted:#aaa; --cp-accent:#fff; }
+.kb-chat-window { width:350px; height:470px; border-radius:20px; border-color:#383838; background:#121212; box-shadow:0 20px 65px #0009; backdrop-filter:none; }
+.kb-chat-header { height:60px; padding:0 22px; background:#121212; border-bottom:1px solid #2f2f2f; }
+.kb-chat-header h2 { font:600 19px/1.3 Inter,Arial,sans-serif; letter-spacing:-.3px; color:#f5f5f5; }
+.kb-chat-avatar { background:#303030; color:#f5f5f5; }
+.kb-chat-messages { padding:13px 22px 18px; scrollbar-color:#666 transparent; background:#121212; }
+.kb-chat-empty .kb-chat-messages { display:flex; align-items:center; justify-content:center; padding-bottom:27px; }
+.kb-chat-welcome { width:100%; text-align:center; }
+.kb-chat-welcome h3 { font:450 24px/1.55 Inter,Arial,sans-serif; letter-spacing:-.6px; margin:12px 0 0; color:#f5f5f5; }
+.kb-chat-welcome h3 span { color:#c696ff; }
+.kb-orb-stage { position:relative; width:100px; height:102px; margin:0 auto 13px; display:grid; place-items:center; }
+.kb-orb-stage::before { content:''; position:absolute; inset:-20px; background:radial-gradient(ellipse, #a060ef48, transparent 66%); }
+.kb-purple-orb { position:relative; width:78px; height:78px; border-radius:50%; background:radial-gradient(ellipse 40% 38% at 72% 22%, #f6eafff0 0%, #e1bcff8a 42%, transparent 100%), radial-gradient(ellipse 90% 78% at 18% 24%, #bf8bff 0%, #a768ee 34%, transparent 74%), radial-gradient(ellipse 80% 60% at 60% 106%, #873bff 8%, #6722ed 50%, transparent 94%), linear-gradient(145deg, #a87cf5 0%, #8547e0 48%, #4d1ec2 100%); box-shadow:inset -5px -8px 14px #42108945, inset 2px 2px 6px #e4cbff45, 0 13px 29px #6d28d94d; }
+.kb-chat-message + .kb-chat-message { border-top-color:#353535; }
+.kb-chat-author { color:#bdbdbd; }
+.kb-chat-author small { color:#999; }
+.kb-chat-prose { color:#e6e6e6; }
+.kb-chat-plan { border-color:#444; border-radius:12px; padding:13px; background:#1d1d1d; }
+.kb-chat-plan p { color:#bdbdbd; }
+.kb-chat-compose-area { padding:0 18px 18px; }
+.kb-chat-context { min-height:27px; padding:0 3px; color:#aaa; }
+.kb-chat-context.is-empty { display:none; }
+.kb-chat-compose-area form { border:1px solid #505050; background:#202020; border-radius:18px; padding:14px; box-shadow:inset 0 1px 0 #ffffff08; }
+.kb-chat-compose-area form:focus-within { border-color:#a0a0a0; }
+.kb-chat-compose-area textarea { height:52px; min-height:52px; max-height:85px; resize:none; font-size:12px; color:#f5f5f5; caret-color:#fff; }
+.kb-chat-compose-area textarea:focus-visible { outline:none!important; }
+.kb-chat-compose-area textarea::placeholder { color:#999; }
+.kb-chat-compose-tools > button { height:32px; width:auto; padding:0 12px; font-size:11px; border-radius:20px; }
+.kb-copilot .kb-chat-attach { background:#292929; border:1px solid #454545; color:#e3e3e3; }
+.kb-copilot .kb-chat-attach:hover { background:#383838; }
+.kb-copilot .kb-chat-send { background:#f5f5f5; color:#111; border:1px solid #f5f5f5; padding:0 14px; }
+.kb-copilot .kb-chat-send:hover { background:#d7d7d7; }
+.kb-copilot .kb-chat-send:disabled { opacity:.6; }
+.kb-chat-launcher { background:#202020!important; border-color:#555!important; }
+.kb-chat-launcher:hover { background:#333!important; }
+@media(max-width:600px) {
+  .kb-chat-window { width:320px; height:450px; border-radius:20px; }
+  .kb-chat-messages { padding:12px 18px 16px; }
+  .kb-chat-welcome h3 { font-size:22px; }
+  .kb-chat-compose-area { padding:0 15px 15px; }
+}
+@media(max-height:650px) { .kb-chat-welcome h3 { font-size:20px; margin-top:0; } .kb-orb-stage { transform:scale(.72); height:78px; margin-bottom:0; } }
+
+.kb-copilot { --cp-accent:#f5f5f5; }
+.kb-copilot ::selection { background:#555; color:#fff; }
+.kb-copilot input[type=checkbox] { accent-color:#f5f5f5; }
+.kb-chat-message pre,.kb-chat-edit textarea { background:#1e1e1e; border-color:#444; color:#eee; }
+.kb-chat-plan h3,.kb-chat-plan dd,.kb-chat-confirm,.kb-chat-plan a,.kb-copilot .kb-chat-text-button,.kb-chat-edit label,.kb-chat-working { color:#ddd; }
+.kb-chat-plan dt,.kb-chat-context>span { color:#999; }
+.kb-copilot .kb-chat-run { background:#f5f5f5; color:#111; }
+.kb-copilot .kb-chat-run:hover { background:#d7d7d7; }
+.kb-chat-edit>button { border-color:#555; }
+.kb-chat-working>span { background:#ddd; }
+.kb-chat-error { background:#292929; border-color:#555; color:#f2f2f2; }
+.kb-chat-launcher { color:#f5f5f5!important; }

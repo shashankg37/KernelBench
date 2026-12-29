@@ -1,19 +1,25 @@
 import DropdownSelect from '../DropdownSelect';
 import NavButton from '../NavButton';
 import CodeEditor from '../CodeEditor';
+import WorkingStatus from '../WorkingStatus';
+import useCopilotRun from '../useCopilotRun';
+import { getReferenceDraft, starterReference } from '../copilot-context';
 import { useEffect, useRef, useState } from 'react';
 import useAction from '../useAction';
 import { api, pretty, runPath, runUrl } from '../workbench-api';
 
 export default function Studio({ initial }) {
   const [updated, setRun] = useState();
+  const copilot = useCopilotRun(initial.run);
+  const [draftReference, setDraftReference] = useState(starterReference);
+  useEffect(() => { setDraftReference(getReferenceDraft().source); }, []);
   const [file, setFile] = useState('reference');
   const [terminal, setTerminal] = useState('events');
   const [expanded, setExpanded] = useState(true);
   const [findFile, setFindFile] = useState(false);
   const firstFile = useRef(null);
   const action = useAction();
-  const run = updated ?? initial.run;
+  const run = copilot.working ? copilot.run : updated ?? copilot.run ?? initial.run;
   const id = run?.run_id ?? initial.runId;
   const consoleUrl = id ? runUrl('candidates', id) : '/workbench/';
   const candidates = run?.candidates ?? [];
@@ -21,7 +27,7 @@ export default function Studio({ initial }) {
   const approvals = run?.approvals ?? [];
   const evaluations = candidates.flatMap(candidate => candidate.evaluations ?? []);
   const files = {
-    reference: ['reference.py', run?.spec.reference_code ?? 'Open a run from My runs to inspect its source.'],
+    reference: ['reference.py', run?.spec.reference_code ?? draftReference],
     candidate: ['candidate.py', candidates.at(-1)?.code ?? '# No candidate has been submitted yet.'],
     evidence: ['evidence.json', pretty(run ? { run_id: id, status: run.status,
       candidates: candidates.map(({ candidate_id, gate, evaluations }) => ({ candidate_id, gate, evaluations })), approvals }
@@ -39,30 +45,7 @@ export default function Studio({ initial }) {
     }
   }, [findFile, expanded]);
   return <>
-    <header className={"studio-top"}>
-      <NavButton className={"studio-logo"} href={"/workbench/"}>
-        <img src={"/kernelbench-logo.svg?v=transparent-mark"} alt={"KernelBench"} />
-      </NavButton>
-      <span className={"slash"}>{"/"}</span>
-      <NavButton href={"/workbench/"}>{"Personal"}</NavButton>
-      <span className={"slash"}>{"/"}</span>
-      <strong id={"top-run-name"}>{run?.spec.operator_id ?? "Workspace"}</strong>
-      <div className={"studio-top-actions"}>
-        <span id={"studio-connection"} className={"machine-pill" + (action.error || (!updated && initial.error) ? " unavailable" : "")}>{action.busy || initial.loading ? "Loading run…" : action.error || (!updated && initial.error) ? "Run unavailable" : run ? "Run connected" : "Local preview"}</span>
-        <NavButton href={"/workbench/"}>{"Dashboard"}</NavButton>
-        <NavButton id="console-link" className="console-link" href={consoleUrl}>{"Run console "}</NavButton>
-        <span className={"avatar"}>{"K"}</span>
-      </div>
-    </header>
     <div className={"studio-layout"}>
-      <nav className={"activity-rail"} aria-label={"Workspace tools"}>
-        <button className={"active"} title={"Explorer"} aria-label={"Explorer"}>{"▣"}</button>
-        <button id="rail-search" onClick={() => { setExpanded(true); setFindFile(true); }} title={"Find files"} aria-label={"Find files"}>{"⌕"}</button>
-        <NavButton href={"/workbench/setup"} title={"Run setup"} aria-label={"Run setup"}>{"⌘"}</NavButton>
-        <NavButton href={"/workbench/"} title={"Dashboard"} aria-label={"Dashboard"}>{"⌂"}</NavButton>
-        <span className={"rail-spacer"} />
-        <NavButton href={"/workbench/"} title={"Run console"} aria-label={"Run console"}>{"⚙"}</NavButton>
-      </nav>
       <aside className={"explorer"} aria-label={"Run explorer"}>
         <div className={"explorer-heading"}>
           {"EXPLORER "}
@@ -94,7 +77,8 @@ export default function Studio({ initial }) {
           <NavButton href={"/workbench/setup"}>{"＋ New run"}</NavButton>
         </div>
       </aside>
-      <main className={"ide-main"}><h1 className="kb-visually-hidden">Optimization workspace</h1><label className="mobile-file-picker">Open file<DropdownSelect value={file} onChange={e=>setFile(e.target.value)}>{Object.entries(files).map(([key,value])=><option key={key} value={key}>{value[0]}</option>)}</DropdownSelect></label>
+      <main className={"ide-main"} aria-busy={initial.loading || copilot.working}><h1 className="kb-visually-hidden">Optimization workspace</h1><label className="mobile-file-picker">Open file<DropdownSelect value={file} onChange={e=>setFile(e.target.value)}>{Object.entries(files).map(([key,value])=><option key={key} value={key}>{value[0]}</option>)}</DropdownSelect></label>
+        {(initial.loading || copilot.working) && <WorkingStatus compact={true} message={initial.loading ? "Loading optimization workspace…" : copilot.message}/>}
         <div className={"editor-toolbar"}>
           <div className={"editor-tab"}>
             <span className={"python-icon"}>{"🐍"}</span>
@@ -115,7 +99,7 @@ export default function Studio({ initial }) {
           <span id="breadcrumb-file">{name}</span>
         </div>
         <div className="editor-surface studio-monaco">
-          <CodeEditor key={file} value={source} label={name} language={name.endsWith('.json') ? 'json' : name.endsWith('.log') ? 'plaintext' : 'python'} readOnly height="100%" />
+          <CodeEditor contextEnabled={!!run && ['reference', 'candidate'].includes(file)} key={file} value={source} label={name} language={name.endsWith('.json') ? 'json' : name.endsWith('.log') ? 'plaintext' : 'python'} readOnly height="100%" />
         </div>
         <section className={"terminal"} aria-label={"Run terminal"}>
           <div className={"terminal-tabs"}>
@@ -147,32 +131,9 @@ export default function Studio({ initial }) {
           <button id="agent-refresh" disabled={!id || initial.loading || action.busy} onClick={() => action.perform("Loading run…", async () => setRun(await api(runPath(id))))} type="button" title={"Refresh run"} aria-label={"Refresh run"}>{"↻"}</button>
         </div>
         <div className={"agent-body"}>
-          <p className={"agent-intro"}>{"From PyTorch reference to a measured Triton kernel. Every step stays in the run ledger."}</p>
           <div className={"agent-status"}>
             <span className={"status-dot"} />
-            <span id="agent-run-status">{action.message || (!updated && initial.error) || run?.status.replaceAll("_", " ") || "No run selected"}</span>
-          </div>
-          <div className={"agent-steps"}>
-            <div>
-
-              <strong>{"Operator input"}</strong>
-              <small id={"step-operator"}>{run ? `${run.spec.operator_id} , ${run.spec.dtype}` : "Select a run"}</small>
-            </div>
-            <div>
-
-              <strong>{"Candidate generation"}</strong>
-              <small id={"step-candidates"}>{candidates.length ? candidates.length + " candidate(s)" : "Awaiting candidates"}</small>
-            </div>
-            <div>
-
-              <strong>{"GPU verification"}</strong>
-              <small id={"step-evaluation"}>{evaluations.length ? evaluations.length + " evaluation(s)" : "Awaiting evaluation"}</small>
-            </div>
-            <div>
-
-              <strong>{"Human review"}</strong>
-              <small id={"step-approval"}>{approvals.length ? approvals.length + " decision(s)" : "Awaiting decision"}</small>
-            </div>
+            <span id="agent-run-status">{(copilot.working ? copilot.message : action.message) || (!updated && initial.error) || run?.status.replaceAll("_", " ") || "No run selected"}</span>
           </div>
           <h2>{"Candidates"}</h2>
           <div id={"agent-candidates"} className={"agent-candidates"}>
@@ -180,7 +141,7 @@ export default function Studio({ initial }) {
               <strong title={candidate.candidate_id}>Round {candidate.round_index + 1} · Candidate {candidates.filter(c=>c.round_index===candidate.round_index).indexOf(candidate)+1}</strong><span>{approvals.findLast(item => item.candidate_id === candidate.candidate_id)?.decision === 'approve'
                 ? 'Approved for promotion' : candidate.evaluations?.length ? 'Evaluated , ' + candidate.evaluations.at(-1).status
                 : candidate.gate?.passed ? 'Gate passed , ready to evaluate' : 'Gate rejected'}</span>
-            </div>) : <p>No candidates to show.</p>}
+            </div>) : <p>{copilot.working ? "Copilot is working. Candidate kernels will appear here." : "No candidates to show."}</p>}
           </div>
         </div>
         <div className={"agent-compose"}>

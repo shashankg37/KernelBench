@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "frontend_port": 4174,
+  "real_widget_click": true,
+  "real_model_chat_and_plan": true,
+  "run_id": "run-90e893f0cce3",
+  "run_status": "finished_with_candidate",
+  "candidates": 3,
+  "verified_candidates": 3,
+  "shapes_per_verified_candidate": 3,
+  "sse_updates": 1,
+  "progress_before_completion": false,
+  "resumed_observation": true,
+  "approvals": 0,
+  "explanation": "The best verified improvement is queued for human review. Open the diff before deciding.",
+  "browser_errors": [],
+  "results_url": "http://127.0.0.1:4174/workbench/candidates?run=run-90e893f0cce3"
+}

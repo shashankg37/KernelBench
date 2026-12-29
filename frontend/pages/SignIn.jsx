@@ -73,7 +73,6 @@ export default function SignIn() {
     <header>
       <NavButton className="brand" href="/">
         <span><img alt="" src={mark} />KernelBench</span>
-        <small>Kernel optimization workbench</small>
       </NavButton>
     </header>
     <main>
@@ -142,8 +141,6 @@ export default function SignIn() {
               </div>
             )}
             <p className="status" id="auth-status" role="status">{status}</p>
-            <p className="home"><NavButton href="/agnes/">Open Agnes analytics</NavButton></p>
-            <p className="home"><NavButton href="/workbench/">Open the local dashboard</NavButton></p>
           </div>
         </section>
       </div>

@@ -7,6 +7,7 @@ from time import monotonic
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 
 from .progress import EvaluationProgress
 from .config import Settings
@@ -64,7 +65,7 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
     @app.middleware("http")
     async def lazy_ledger(request: Request, call_next):
         if request.url.path != "/health":
-            resolve_ledger()
+            await run_in_threadpool(resolve_ledger)
         return await call_next(request)
 
     @app.get("/health")
@@ -348,8 +349,13 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
         except ValueError as error:
             raise HTTPException(status_code=409, detail=str(error)) from error
 
-    install_rsi(app, active_ledger, active_settings)
-    install_copilot(app, active_settings, active_ledger)
+    class LazyLedger:
+        def __getattr__(self, name):
+            return getattr(resolve_ledger(), name)
+
+    extension_ledger = LazyLedger()
+    install_rsi(app, extension_ledger, active_settings)
+    install_copilot(app, active_settings, extension_ledger)
     return app
 
 

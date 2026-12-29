@@ -11,6 +11,7 @@ import Runs from './pages/Runs';
 import Setup from './pages/Setup';
 import SignIn from './pages/SignIn';
 import Studio from './pages/Studio';
+import Copilot from './Copilot';
 import { api, loadPage, runUrl } from './workbench-api';
 
 export const pages = {
@@ -66,7 +67,7 @@ function SignOut({ className }) {
 }
 
 function Sidebar({ page, activeRun }) {
-  const [runId, setRunId] = useState(null);
+  const [runId, setRunId] = useState(() => activeRun || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('run')) || null);
   useEffect(() => {
     function remember(id) {
       setRunId(id);
@@ -143,5 +144,6 @@ export default function App({ page }) {
     {page !== 'signin' && <Sidebar page={page} activeRun={initial.runId} />}
     {!['signin','candidates','evaluation'].includes(page) && <PageSkeleton page={page} visible={showSkeleton} />}
 <View initial={initial} />
+    {page !== 'signin' && <Copilot page={page} initial={initial} />}
   </>;
 }

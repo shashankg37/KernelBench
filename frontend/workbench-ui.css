@@ -131,7 +131,7 @@ main h3{font-size:16px}
 .candidate-grid-item{min-width:0;display:flex;flex-direction:column;gap:12px}
 .candidate-grid-item>h3{margin:0}
 .candidate-grid-item>.candidate-code-column{display:flex;flex:1;flex-direction:column;min-width:0;gap:14px}
-.candidate-grid .candidate-code-column>.mac-terminal{flex-shrink:0!important;height:390px!important;min-height:390px;margin:0}
+.candidate-grid .candidate-code-column>.mac-terminal:not(.terminal-expanded){flex-shrink:0!important;height:390px!important;min-height:390px;margin:0}
 .candidate-grid .candidate-intro{min-height:0;color:#a1a1aa;font-size:13px}
 .candidate-grid .candidate-intro p{margin:0}
 .candidate-grid .candidate-evidence{display:flex;flex-direction:column;gap:10px;flex:1}
@@ -165,10 +165,10 @@ main h3{font-size:16px}
 .evaluation-review-pane .verdict-actions{justify-content:flex-start}
 .evaluation-review-pane .candidate-intro p{margin:0;font-size:14px;line-height:1.6}
 .evaluation-review-pane .table-wrap{margin:0}
-.evaluation-review-pane table{width:100%!important;min-width:0!important;font-size:14px;border-collapse:collapse}
+.evaluation-review-pane table{width:100%!important;min-width:460px!important;font-size:14px;border-collapse:collapse}
 .evaluation-review-pane table caption{padding:10px 12px;text-align:left;font-size:14px}
 .evaluation-review-pane th,.evaluation-review-pane td{padding:12px 14px!important;height:auto!important;white-space:nowrap;line-height:1.5}
-.evaluation-review-pane th:first-child,.evaluation-review-pane td:first-child{white-space:normal;overflow-wrap:anywhere}
+.evaluation-review-pane th:first-child,.evaluation-review-pane td:first-child{white-space:nowrap;overflow-wrap:normal;min-width:80px}
 .evaluation-review-pane .recorded-review-note,.evaluation-review-pane .approval-requirement{margin:0;font-size:13px;line-height:1.5}
 .evaluation-review-pane .evaluation-footer{margin-top:auto;display:flex;justify-content:flex-end;padding-top:8px}
 @media(max-width:1050px){
@@ -186,12 +186,24 @@ main h3{font-size:16px}
 .mac-terminal .terminal-lights{display:inline-flex!important;flex-direction:row!important;align-items:center!important;gap:6px;height:10px;line-height:0;flex-shrink:0}
 .mac-terminal .terminal-lights>*{position:static!important;transform:none!important;align-self:center!important;flex:0 0 10px!important;width:10px!important;height:10px!important;min-width:10px!important;min-height:10px!important;margin:0!important;padding:0!important;border:0!important;border-radius:50%;box-sizing:border-box}
 @media(max-width:1050px){.evaluation-review-pane{padding:16px}}
+.evaluation-review-pane{padding:28px;gap:22px}
+.evaluation-review-pane .verdict-banner{padding:20px;gap:16px}
+.evaluation-review-pane .evaluation-diagnostics{display:grid;gap:10px;line-height:1.6}
+.evaluation-review-pane .evaluation-diagnostics p{margin:0}
+@media(max-width:1050px){.evaluation-review-pane{padding:20px}}
 .evaluation-code-pane>.mac-terminal:not(.terminal-expanded){position:absolute;inset:0;width:100%;height:100%;min-height:0}
 
 /* Remove the generic section padding above the first candidate round. */
 .candidates-page>#workspace{padding-top:12px}
 .candidates-page .candidate-rounds>.candidate-round-group:first-child{margin-top:0}
 .candidates-page>#status:not(:empty){padding:8px 0;min-height:0;margin:8px 0}
+.empty-state-runs-button{display:inline-flex;align-items:center;justify-content:center;margin:4px 0 20px;padding:9px 16px;border:1px solid #75e66b;border-radius:6px;background:#18301d;color:#86efac;text-decoration:none;font-size:13px}
+.empty-state-runs-button:hover{background:#234b29;color:#b6ffad}
+.playbook-subtitle{margin-top:8px}
+.playbook-search{display:block;width:100%;margin-top:12px}
+#playbook{padding-top:12px}
+#playbook .section-heading{margin-bottom:4px}
+#playbook #rules>.empty{margin-top:4px}
 .evaluation-page>#workspace{padding-top:12px}
 .evaluation-page .benchmark-summary{margin-top:0}
 .evaluation-page>#status:not(:empty){padding:8px 0;min-height:0;margin:8px 0}
@@ -231,3 +243,37 @@ main h3{font-size:16px}
 .gpu-stage-log [data-state=completed] .activity-mark{color:#86efac}
 .gpu-stage-log [data-state=failed] .activity-mark{color:#fca5a5}
 .working-status .gpu-stage-log>p{font-size:12px}
+
+.candidates-page .working-status-compact{margin:20px 0 8px;padding:8px 0;max-height:none;overflow:visible}
+.candidates-page .working-status-compact details{display:block}
+.candidates-page .working-status-compact summary{padding:2px 0}
+.candidates-page .working-status-compact p{margin:4px 0 0 5px;padding:4px 12px;max-width:none}
+.candidates-page .working-status:not(.working-status-compact){margin:20px 0 8px;padding:8px 0}
+.candidates-page .working-status:not(.working-status-compact) .working-activity{max-height:220px;overflow:hidden;margin-top:8px}
+.candidates-page .working-status:not(.working-status-compact) .working-activity li{padding:8px 0}
+.candidates-page .working-status:not(.working-status-compact) .activity-description code{margin:2px 0}
+.evaluation-page>.heading{align-items:flex-start}
+.evaluation-page>.heading>div:first-child{min-width:0}
+.evaluation-page>.heading .working-status{margin:8px 0 0;padding:0}
+.evaluation-page>.heading .working-activity{max-height:180px;overflow:hidden;margin-top:6px}
+.evaluation-page>.heading .working-activity li{padding:7px 0}
+.evaluation-page>.heading .activity-description code{margin:2px 0}
+.evaluation-page>.heading .activity-description small{line-height:1.3}
+
+.studio-layout .working-status-compact{flex-shrink:0;margin:0;padding:10px 16px;border-bottom:1px solid #34343a;background:#202022;max-height:140px;overflow:auto}
+.studio-layout .working-status-compact p{margin-top:4px;font-size:12px;line-height:1.5}
+.studio-page{padding-left:64px!important}
+.studio-page .workbench-sidebar.persistent-navigation{width:64px!important;padding:16px 8px!important}
+.studio-page .workbench-sidebar.persistent-navigation:is(:hover,:focus-within){width:280px!important;box-shadow:12px 0 32px #0008}
+.studio-page .workbench-sidebar.persistent-navigation .sidebar-logo-full{opacity:0!important}
+.studio-page .workbench-sidebar.persistent-navigation .sidebar-logo-mark{opacity:1!important}
+.studio-page .workbench-sidebar.persistent-navigation #workbench-navigation .nav-text,.studio-page .workbench-sidebar.persistent-navigation .sidebar-signout .nav-text{opacity:0!important;transform:translateX(-5px)}
+.studio-page .workbench-sidebar.persistent-navigation #workbench-navigation .navigation-group{opacity:0}
+.studio-page .workbench-sidebar.persistent-navigation:is(:hover,:focus-within) .sidebar-logo-full{opacity:1!important}
+.studio-page .workbench-sidebar.persistent-navigation:is(:hover,:focus-within) .sidebar-logo-mark{opacity:0!important}
+.studio-page .workbench-sidebar.persistent-navigation:is(:hover,:focus-within) #workbench-navigation .nav-text,.studio-page .workbench-sidebar.persistent-navigation:is(:hover,:focus-within) .sidebar-signout .nav-text{opacity:1!important;transform:none}
+.studio-page .workbench-sidebar.persistent-navigation:is(:hover,:focus-within) #workbench-navigation .navigation-group{opacity:1}
+.studio-page .workbench-sidebar.persistent-navigation #workbench-navigation .navigation-button{transition:background 160ms ease,color 160ms ease,transform 160ms ease!important}
+.studio-page .workbench-sidebar.persistent-navigation #workbench-navigation .navigation-button:hover{background:#252529;color:#fff;transform:translateX(3px)}
+.studio-page .workbench-sidebar.persistent-navigation #workbench-navigation .navigation-button[aria-current=page]{background:#1d301d;color:#a0e69a}
+.studio-layout{height:100vh!important;grid-template-columns:218px minmax(0,1fr) 338px!important}

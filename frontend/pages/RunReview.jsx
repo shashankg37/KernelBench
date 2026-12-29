@@ -1,4 +1,5 @@
 import WorkingStatus from '../WorkingStatus';
+import useCopilotRun from '../useCopilotRun';
 import BenchmarkCharts from '../BenchmarkCharts';
 import CodeEditor from '../CodeEditor';
 import { useEffect, useRef, useState } from 'react';
@@ -22,11 +23,10 @@ const format = (value, digits = 6) => Number.isFinite(value) ? value.toFixed(dig
 function Benchmarks({ results }) {
   return <div className="table-wrap" role="region" aria-label="GPU benchmark measurements" tabIndex={0}><table>
     <caption>Per-shape GPU benchmark</caption>
-    <thead><tr>{['Shape', 'Correct', 'Baseline ms', 'Candidate ms', 'Speedup', 'Details'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+    <thead><tr>{['Shape', 'Baseline ms', 'Candidate ms', 'Speedup'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
     <tbody>{results.map((result, index) => <tr key={index}>
-      <td>{result.shape?.join(' × ')}</td><td>{result.passed ? 'Passed' : 'Failed'}</td>
+      <td>{result.shape?.join(' × ')}</td>
       <td>{format(result.baseline?.median_ms)}</td><td>{format(result.candidate?.median_ms)}</td><td><span className={`speedup-pill${result.speedup >= 1.05 ? ' speedup-gain' : ''}`}>{format(result.speedup, 2)}{Number.isFinite(result.speedup) && '×'}</span></td>
-      <td>{result.checks?.filter(check => !check.passed).map((check, i) => <p key={i}>{check.input_case}{check.stage && ` / ${check.stage}`}: {check.reason || 'Output differs from the reference.'}</p>)}{result.baseline?.input_reset_included && <span>Input restoration included in both timings.</span>}</td>
     </tr>)}</tbody>
   </table></div>;
 }
@@ -56,7 +56,7 @@ function VerdictBanner({ candidate, approval, best, busy, review }) {
     <div className="verdict-summary">
       <span className="verdict-icon" aria-hidden="true">{approval ? approval.decision === 'approve' ? '✓' : '−' : failed ? '!' : passed ? '✓' : '◷'}</span>
       <div><h4>{title}{!!results.length && <> , {correct}/{results.length} correct</>}{speed && <> , {speed}</>}</h4>
-        <p>{approval ? `Decision recorded by ${approval.reviewer}` : candidate.gate?.passed ? 'Pre-compile gate passed' : 'Resolve the gate findings before GPU evaluation.'}{best && ' , Best verified candidate'}</p>
+        <p>{approval ? `Decision recorded by ${approval.reviewer}` : candidate.gate?.passed ? 'PASSED' : 'Resolve the gate findings before GPU evaluation.'}{best && ' , Best verified candidate'}</p>
       </div>
     </div>
     <div className="verdict-actions">{approval && <span className="recorded-state">{recorded[approval.decision]}</span>}<DecisionActions candidate={candidate} busy={busy} review={review} /></div>
@@ -71,7 +71,7 @@ function CandidateCard({ candidate, evaluation, best, approval, busy, evaluate, 
   const passed = candidate.gate?.passed;
   const intro = <div className="candidate-intro">{candidate.strategy_note && <p>{candidate.strategy_note}</p>}</div>;
   const evidence = <div className="candidate-evidence">
-    <span className={passed ? 'gate-pass' : 'gate-fail'}>{passed ? 'Pre-compile gate passed' : 'Pre-compile gate rejected'}</span>
+    <span className={passed ? 'gate-pass' : 'gate-fail'}>{passed ? 'PASSED' : 'Pre-compile gate rejected'}</span>
     {candidate.gate?.reasons?.map((reason, i) => <p className="gate-fail" key={i}>{reason}</p>)}
     {reason && <p className="gate-fail">{diagnostic?.trim() || reason.split('\n')[0].slice(0, 230)}</p>}
     <button type="button" aria-label={`Evaluate on GPU: ${id}`} disabled={busy || !passed} onClick={() => evaluate(candidate)}>Evaluate on GPU</button>
@@ -97,6 +97,7 @@ function CandidateCard({ candidate, evaluation, best, approval, busy, evaluate, 
 
 export default function RunReview({ initial, evaluation = false }) {
   const [updated, setRun] = useState();
+  const copilot = useCopilotRun(initial.run);
   const [redirecting,setRedirecting] = useState(false);
   useEffect(()=>{
     const candidateId=new URLSearchParams(location.search).get('candidate');
@@ -109,7 +110,9 @@ export default function RunReview({ initial, evaluation = false }) {
   const dialog = useRef(null);
   const form = useRef(null);
   const action = useAction();
-  const run = updated ?? initial.run;
+  const run = copilot.working ? copilot.run : updated ?? copilot.run ?? initial.run;
+  const busy = action.busy || copilot.working;
+  const currentRunId = run?.run_id ?? initial.runId ?? (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('run') : null);
   const path = runPath(run?.run_id ?? initial.runId);
   const refresh = async () => setRun(await api(path));
   const evaluateOne = candidate => api(path + '/candidates/' + encodeURIComponent(candidate.candidate_id) + '/evaluate', {});
@@ -118,7 +121,7 @@ export default function RunReview({ initial, evaluation = false }) {
   const name = c => "Candidate " + (candidates.filter(x=>x.round_index===c.round_index).indexOf(c)+1);
   const round = Math.max(-1, ...candidates.map(candidate => candidate.round_index)) + 1;
   const exhausted = run && round >= run.spec.iteration_budget;
-  const ready = initial.readiness?.checks?.http_generation?.configured;
+  const ready = initial.readiness?.checks?.harness_generation?.configured;
   const eligible = candidates.filter(candidate => candidate.gate?.passed && !candidate.evaluations?.length);
   const best = candidates.filter(canApprove).sort((a, b) => medianSpeedup(b) - medianSpeedup(a))[0];
   const groups = Map.groupBy([...candidates].sort((a, b) => a.round_index - b.round_index), candidate => candidate.round_index);
@@ -193,31 +196,40 @@ export default function RunReview({ initial, evaluation = false }) {
     });
   }
   return <>
-    <main id="main" className={evaluation ? "evaluation-page" : "candidates-page"}>
-      <nav className="run-view-tabs" aria-label="Candidates and evaluation views">{[['candidates','Candidates & Review'],['evaluation','Evaluation & Benchmarks']].map(([view,label])=><a key={view} href={initial.runId ? runUrl(view,initial.runId) : '/workbench/'+view} aria-current={(view==='evaluation')===evaluation ? 'page' : undefined}>{label}</a>)}</nav>
+    <main id="main" aria-busy={initial.loading || busy || redirecting} className={evaluation ? "evaluation-page" : "candidates-page"}>
+      <nav className="run-view-tabs" aria-label="Candidates and evaluation views">{[['candidates','Candidates & Review'],['evaluation','Evaluation & Benchmarks']].map(([view,label])=><a key={view} href={currentRunId ? runUrl(view,currentRunId) : '/workbench/'+view} onClick={event => {
+        const id = new URLSearchParams(window.location.search).get('run');
+        if (id && !event.currentTarget.href.includes('?run=')) {
+          event.preventDefault();
+          window.location.href = runUrl(view, id);
+        }
+      }} aria-current={(view==='evaluation')===evaluation ? 'page' : undefined}>{label}</a>)}</nav>
       <div className="heading"><div><h1>{evaluation ? 'Evaluation & benchmarks' : 'Candidates & review'}</h1>
-        </div>{!evaluation && run && <div className="candidate-heading-actions"><button id="generate-candidates" className="primary" disabled={action.busy || !ready || exhausted} title={exhausted ? 'Iteration budget used. Existing candidates can still be evaluated.' : !ready ? 'Model generation is unavailable. Manual submission remains available.' : 'Generate three candidates for round '+(round+1)} onClick={generate}>Generate 3 candidates</button>{(!ready || exhausted) && <small>{exhausted ? 'Iteration budget used' : 'Model generation unavailable'}</small>}</div>}</div>
-      {(initial.loading || action.busy || redirecting) && <WorkingStatus startedAt={initial.loading ? undefined : action.startedAt} message={initial.loading ? 'Loading optimization results…' : redirecting ? 'Opening evaluation results…' : action.message}/>}
-      <p id="status" role="status" hidden={initial.loading || action.busy || redirecting} className={error ? 'error' : undefined}>{message}</p>
+        {evaluation && (initial.loading || busy || redirecting) && <WorkingStatus startedAt={initial.loading ? undefined : action.startedAt} message={initial.loading ? 'Loading optimization results…' : redirecting ? 'Opening evaluation results…' : copilot.working ? copilot.message : action.message}/>} 
+        </div>{evaluation && <div className="candidate-heading-actions"><button id="evaluate-all" disabled={busy || !eligible.length} onClick={evaluateAll}>Evaluate eligible candidates</button></div>}{!evaluation && run && <div className="candidate-heading-actions"><button id="generate-candidates" className="primary" disabled={busy || !ready || exhausted} title={exhausted ? 'Iteration budget used. Existing candidates can still be evaluated.' : !ready ? 'Model generation is unavailable. Manual submission remains available.' : 'Generate three candidates for round '+(round+1)} onClick={generate}>Generate 3 candidates</button>{(!ready || exhausted) && <small>{exhausted ? 'Iteration budget used' : 'Model generation unavailable'}</small>}</div>}</div>
+      {!copilot.working && initial.run?.events?.some(event => event.event_type === 'copilot.confirmed') && <p role="status" aria-live="polite">{copilot.message}</p>}
+      <p id="status" role="status" hidden={initial.loading || busy || redirecting} className={error ? 'error' : undefined}>{message}</p>
+      {!initial.loading && !busy && !redirecting && !initial.runId && <a className="empty-state-runs-button" href="/workbench/runs">My runs</a>}
       <section id="workspace">
         {run && <div id="run-content">
           {evaluation ? <>
-            <div className="benchmark-summary"><div><span>Best verified</span><strong>{best ? name(best) : "Awaiting verification"}</strong>{best && <small>{best.evaluations.at(-1).results.filter(r=>r.passed).length}/{best.evaluations.at(-1).results.length} shapes passed correctness</small>}</div><div><span>Median speedup</span><strong>{best ? medianSpeedup(best).toFixed(2)+"×" : "—"}</strong></div><div><span>Peak speedup</span><strong>{best ? Math.max(...best.evaluations.at(-1).results.map(r=>r.speedup).filter(Number.isFinite)).toFixed(2)+"×" : "—"}</strong></div></div><div className="section-heading"><h2>GPU comparison</h2><button id="evaluate-all" disabled={action.busy || !eligible.length} onClick={evaluateAll}>Evaluate eligible candidates</button></div>
+            <div className="benchmark-summary"><div><span>Best verified</span><strong>{best ? name(best) : "Awaiting verification"}</strong>{best && <small>{best.evaluations.at(-1).results.filter(r=>r.passed).length}/{best.evaluations.at(-1).results.length} shapes passed correctness</small>}</div><div><span>Median speedup</span><strong>{best ? medianSpeedup(best).toFixed(2)+"×" : "—"}</strong></div><div><span>Peak speedup</span><strong>{best ? Math.max(...best.evaluations.at(-1).results.map(r=>r.speedup).filter(Number.isFinite)).toFixed(2)+"×" : "—"}</strong></div></div><div className="section-heading"><h2>GPU comparison</h2></div>
             <button onClick={()=>{const blob=new Blob([pretty({run_id:run.run_id,candidates:candidates.map(c=>({candidate_id:c.candidate_id,median_speedup:medianSpeedup(c),evaluations:c.evaluations}))})],{type:'application/json'});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='benchmark-report.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}}>Export benchmark report</button><BenchmarkCharts candidates={candidates} />
           </> : <>
             
           </>}
-          {evaluation ? (<div className="candidate-browser"><nav className="candidate-selector" aria-label="Candidate selection">{candidates.map(c=><button key={c.candidate_id} aria-pressed={selected===c} onClick={()=>selectCandidate(c.candidate_id)}>{name(c)}<small>{medianSpeedup(c)!=null ? medianSpeedup(c).toFixed(2)+'× median' : c.gate?.passed ? 'Awaiting GPU evaluation' : 'Gate rejected'}</small></button>)}</nav><div id="candidates" className="candidate-detail">{selected ? <><h3>Candidate code</h3><CandidateCard key={selected.candidate_id} candidate={selected} evaluation={evaluation} best={selected===best} approval={run.approvals.findLast(a=>a.candidate_id===selected.candidate_id)} busy={action.busy} evaluate={evaluate} review={openReview}/></> : <p>No candidates yet. Generate candidates to begin.</p>}</div></div>) : <div id="candidates" className="candidate-rounds">
-            {Array.from(groups,([index,group])=><section className="candidate-round-group" key={index} aria-labelledby={'round-'+index}><h2 id={'round-'+index}>Round {index+1}</h2><div className="candidate-grid">{group.map(c=><section className="candidate-grid-item" key={c.candidate_id} aria-label={name(c)}><h3>{name(c)}</h3><CandidateCard candidate={c} evaluation={false} best={c===best} approval={run.approvals.findLast(a=>a.candidate_id===c.candidate_id)} busy={action.busy} evaluate={evaluate} review={openReview}/></section>)}</div></section>)}
-            {!candidates.length && <p>No candidates yet. Generate candidates to begin.</p>}
+          {evaluation ? (<div className="candidate-browser"><nav className="candidate-selector" aria-label="Candidate selection">{candidates.map(c=><button key={c.candidate_id} aria-pressed={selected===c} onClick={()=>selectCandidate(c.candidate_id)}>{name(c)}<small>{medianSpeedup(c)!=null ? medianSpeedup(c).toFixed(2)+'× median' : c.gate?.passed ? 'Awaiting GPU evaluation' : 'Gate rejected'}</small></button>)}</nav><div id="candidates" className="candidate-detail">{selected ? <><h3>Candidate code</h3><CandidateCard key={selected.candidate_id} candidate={selected} evaluation={evaluation} best={selected===best} approval={run.approvals.findLast(a=>a.candidate_id===selected.candidate_id)} busy={busy} evaluate={evaluate} review={openReview}/></> : <p>{copilot.working ? "Copilot is working. Candidates and evaluation results will appear as they are recorded." : "No candidates yet. Generate candidates to begin."}</p>}</div></div>) : <div id="candidates" className="candidate-rounds">
+            {Array.from(groups,([index,group])=><section className="candidate-round-group" key={index} aria-labelledby={'round-'+index}><h2 id={'round-'+index}>Round {index+1}</h2><div className="candidate-grid">{group.map(c=><section className="candidate-grid-item" key={c.candidate_id} aria-label={name(c)}><h3>{name(c)}</h3><CandidateCard candidate={c} evaluation={false} best={c===best} approval={run.approvals.findLast(a=>a.candidate_id===c.candidate_id)} busy={busy} evaluate={evaluate} review={openReview}/></section>)}</div></section>)}
+            {!candidates.length && <p>{copilot.working ? "Copilot is working. Candidates and evaluation results will appear as they are recorded." : "No candidates yet. Generate candidates to begin."}</p>}
           </div>}
+          {!evaluation && (initial.loading || busy || redirecting) && <WorkingStatus startedAt={initial.loading ? undefined : action.startedAt} message={initial.loading ? 'Loading optimization results…' : redirecting ? 'Opening evaluation results…' : copilot.working ? copilot.message : action.message}/>} 
           {!evaluation && <>
             <section className="manual-candidate"><h2><button className="manual-toggle" type="button" aria-expanded={manualOpen} aria-controls="manual-candidate-body" onClick={()=>setManualOpen(!manualOpen)}>Submit a candidate manually<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d={manualOpen ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'}/></svg></button></h2><div id="manual-candidate-body" className="manual-candidate-body" hidden={!manualOpen}>
               <form id="candidate-form" onSubmit={submitCandidate}>
                 <div className="code-label">Candidate Python / Triton code</div><CodeEditor name="code" label="Candidate Python / Triton code" required />
                 <label>Strategy note<input name="strategy_note" maxLength={2000} /></label>
                 <label>Round index<input name="round_index" type="number" min={0} max={49} required defaultValue={0} /></label>
-                <button disabled={action.busy}>Submit candidate</button>
+                <button disabled={busy}>Submit candidate</button>
               </form></div>
             </section>
           </>}
