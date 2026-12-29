@@ -131,6 +131,55 @@ def test_api_records_colab_not_configured_failure_without_secrets(database_url: 
     assert "secret" not in result.text.lower()
 
 
+def test_evaluation_rechecks_current_gate_for_stale_candidates(database_url: str) -> None:
+    settings = Settings.for_database(
+        database_url,
+        api_host="127.0.0.1",
+        api_port=8765,
+        colab_worker_url="",
+        colab_worker_token="",
+        execution_timeout_seconds=30,
+        generator_model="agnes-3.0-flash",
+        planner_model="agnes-3.0-flash",
+        generator_selector="test-account/agnes-3.0-flash",
+            auth_enabled=False,
+    )
+    ledger = Ledger(settings.database_url)
+    client = TestClient(create_app(settings, ledger))
+    run_id = client.post("/runs", json=spec().model_dump(mode="json")).json()["run_id"]
+    stale_candidate = ledger.add_candidate(
+        run_id,
+        CandidateSubmission(
+            code="""@triton.jit
+def _kernel(x_ptr, y_ptr, n, BLOCK: tl.constexpr):
+    i = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
+    mask = i < n
+    x = tl.load(x_ptr + i, mask=mask, other=0.0)
+    tl.store(y_ptr + i, x, mask=mask)
+
+def kernel(x):
+    out = torch.empty_like(x)
+    n = x.numel()
+    block = 128
+    grid = (tl.cdiv(n, block),)
+    _kernel[grid](x, out, n, BLOCK=block)
+    return out
+"""
+        ),
+    )
+    candidate_id = stale_candidate["data"]["candidate_id"]
+    ledger.append(
+        run_id,
+        "gate.decided",
+        {"candidate_id": candidate_id, "gate": "legacy-ast-rules", "passed": True, "reasons": []},
+    )
+
+    result = client.post(f"/runs/{run_id}/candidates/{candidate_id}/evaluate")
+
+    assert result.status_code == 409
+    assert "tl.cdiv" in result.json()["detail"]["reasons"][0]
+
+
 def test_colab_runner_posts_spec_with_bearer_token() -> None:
     class Response:
         status = 200
@@ -265,6 +314,28 @@ def kernel(x): return x
 
 def test_precompile_gate_accepts_masked_triton_candidate() -> None:
     assert check_candidate(candidate_code()).passed is True
+
+
+def test_precompile_gate_rejects_tl_cdiv_from_host_entrypoint() -> None:
+    code = """@triton.jit
+def _triton_relu(x_ptr, out_ptr, n, BLOCK: tl.constexpr):
+    offsets = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
+    mask = offsets < n
+    values = tl.load(x_ptr + offsets, mask=mask, other=0.0)
+    tl.store(out_ptr + offsets, values, mask=mask)
+
+def kernel(x):
+    out = torch.empty_like(x)
+    n = x.numel()
+    block = 128
+    grid = (tl.cdiv(n, block),)
+    _triton_relu[grid](x, out, n, BLOCK=block)
+    return out
+"""
+    result = check_candidate(code)
+    assert not result.passed
+    assert any("tl.cdiv" in reason and "plain Python entrypoint" in reason for reason in result.reasons)
+    assert check_candidate(code.replace("tl.cdiv(n, block)", "triton.cdiv(n, block)")).passed
 
 
 def test_precompile_gate_rejects_jit_decorated_python_entrypoint() -> None:

@@ -152,7 +152,8 @@ def install_auth(app, settings):
             # Only trust the frontend bridge header from the loopback server.
             if request.headers.get("x-kernelbench-origin") and request.client.host not in {"127.0.0.1", "::1"}:
                 return JSONResponse({"detail": "Invalid proxy origin."}, status_code=403)
-            if origin and origin != expected:
+            allowed_origins = {expected, *settings.allowed_origins}
+            if origin and origin.rstrip("/") not in allowed_origins:
                 return JSONResponse({"detail": "Cross-origin request rejected."}, status_code=403)
         return await call_next(request)
 

@@ -145,6 +145,7 @@ class FrontendHandler(SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--host", default="127.0.0.1", help="Interface to bind (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=4173)
     parser.add_argument("--backend", default=os.getenv("KERNELBENCH_API_URL", "http://127.0.0.1:8765"))
     args = parser.parse_args()
@@ -152,10 +153,10 @@ if __name__ == "__main__":
     if url.scheme not in {"http", "https"} or not url.netloc or url.query or url.fragment or url.username:
         parser.error("--backend must be an HTTP(S) service URL without credentials, query, or fragment")
     try:
-        server = LocalServer(("127.0.0.1", args.port), partial(FrontendHandler, backend=args.backend))
+        server = LocalServer((args.host, args.port), partial(FrontendHandler, backend=args.backend))
     except OSError as error:
         parser.exit(1, f"Cannot bind port {args.port}: {error}. Choose another port with --port.\n")
-    print(f"KernelBench: http://127.0.0.1:{args.port}/workbench/ -> {args.backend}", flush=True)
+    print(f"KernelBench: http://{args.host}:{args.port}/workbench/ -> {args.backend}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -38,6 +38,25 @@ def check_candidate(code: str, entrypoint: str = "kernel") -> GateResult:
     if not jit_functions:
         reasons.append("candidate must define at least one @triton.jit kernel")
 
+    entrypoint_function = next(
+        (node for node in definitions if node.name == entrypoint and isinstance(node, ast.FunctionDef)),
+        None,
+    )
+    if entrypoint_function is not None:
+        for call in (node for node in ast.walk(entrypoint_function) if isinstance(node, ast.Call)):
+            if (
+                isinstance(call.func, ast.Attribute)
+                and isinstance(call.func.value, ast.Name)
+                and call.func.value.id == "tl"
+            ):
+                reason = (
+                    f"tl.{call.func.attr} at line {call.lineno} cannot be called from the plain Python entrypoint; "
+                    "Triton language calls belong inside @triton.jit kernels"
+                )
+                if call.func.attr == "cdiv":
+                    reason += "; use triton.cdiv(...) for host-side launch-grid math"
+                reasons.append(reason)
+
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:

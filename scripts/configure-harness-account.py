@@ -29,13 +29,22 @@ def main():
     snapshot = api("config.get")
     if snapshot.get("accounts"):
         raise SystemExit("Harness already has accounts; inspect Settings > Models before changing them.")
-    settings = {"providerId": "agnes-ai", "baseUrl": values.get("AGNES_API_BASE_URL") or "https://apihub.agnes-ai.com/v1",
-                "apiKey": key, "accountId": "kernelbench-agnes", "label": "KernelBench Agnes"}
-    tested = api("config.test", {name: settings[name] for name in ("providerId", "baseUrl", "apiKey")})
+    # The declared model tariff lets Harness settle side calls from token usage.
+    # Agnes publishes these USD-per-million list rates at
+    # https://www.agnes-ai.com/en/docs/agnes-30-flash (checked 2026-12-29).
+    # Cache writes use the ordinary input rate for the accounting estimate.
+    model = {"id": "agnes-3.0-flash", "name": "Agnes 3.0 Flash",
+             "contextWindow": 200000, "maxTokens": 65536,
+             "cost": {"input": 0.05, "output": 0.15, "cacheRead": 0.005, "cacheWrite": 0.05}}
+    settings = {"providerId": "openai-compatible",
+                "baseUrl": values.get("AGNES_API_BASE_URL") or "https://apihub.agnes-ai.com/v1",
+                "apiKey": key, "accountId": "kernelbench-flash", "label": "KernelBench Agnes Flash",
+                "model": model["id"], "modelSelection": [model["id"]], "models": [model]}
+    tested = api("config.test", settings)
     models = [model["id"] for model in tested.get("models", [])]
     if not tested.get("verified") or "agnes-3.0-flash" not in models:
         raise SystemExit("Agnes account did not verify access to agnes-3.0-flash.")
-    saved = api("config.save", {**settings, "model": "agnes-3.0-flash", "expectedRevision": snapshot["revision"]})
+    saved = api("config.save", {**settings, "makeDefault": True, "expectedRevision": snapshot["revision"]})
     print(json.dumps({"configured": saved.get("configured"), "effect": saved.get("effect"),
                       "account_ids": [account["accountId"] for account in saved.get("accounts", [])]}, indent=2))
 
