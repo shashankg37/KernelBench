@@ -111,6 +111,17 @@ class GenerationRequest(BaseModel):
     round_index: int = Field(default=0, ge=0, le=49)
 
 
+class GenerationProgress(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    attempt_id: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
+    generation_id: str | None = Field(default=None, max_length=128)
+    round_index: int = Field(ge=0, le=49)
+    sequence: int = Field(ge=0, le=10000)
+    state: str = Field(pattern=r"^(running|completed|failed)$")
+    delta: str = Field(default="", max_length=16384)
+
+
 class HarnessClaim(BaseModel):
     model_config = ConfigDict(extra="forbid")
     session_id: str = Field(min_length=1, max_length=512)

@@ -8,10 +8,12 @@ from typing import Any
 from uuid import uuid4
 
 from .gate import check_candidate
+from .generation_progress import project_generation_streams
 from .database import connect, initialize_schema
 from .models import (
     ApprovalRequest,
     CandidateSubmission,
+    GenerationProgress,
     ModelCall,
     PlaybookProposal,
     PlaybookValidation,
@@ -123,6 +125,42 @@ class Ledger:
                 raise ValueError("Manual generation requires an Agnes 3.0 Flash generator call")
             return self._append_in_transaction(db, run_id, "model.call", {
                 **call.model_dump(), "generation_id": generation_id})
+
+    def record_generation_progress(self, run_id: str, progress: GenerationProgress):
+        self.require_run(run_id)
+        with self._connect() as db:
+            self._lock_run(db, run_id)
+            events = self._transaction_events(db, run_id)
+            if progress.generation_id:
+                active = self._active_generation(events)
+                if not active or active["generation_id"] != progress.generation_id or active["round_index"] != progress.round_index:
+                    raise ValueError("This Harness generation is no longer active")
+            elif not any(e["event_type"] in MANAGED_EVENTS for e in events):
+                raise ValueError("A managed Harness run is required")
+            if any(e["event_type"] in {"run.finished", "run.failed", "copilot.completed"} for e in events):
+                raise ValueError("This run has finished")
+            spec = events[0]["data"]["spec"]
+            if progress.round_index >= spec["iteration_budget"]:
+                raise ValueError("Iteration budget used")
+            history = [e["data"] for e in events if e["event_type"] == "generation.progress"
+                       and e["data"]["attempt_id"] == progress.attempt_id]
+            payload = progress.model_dump()
+            if history:
+                last = history[-1]
+                if payload == last:
+                    return {"accepted": True}
+                if (last["state"] != "running" or progress.sequence != last["sequence"] + 1
+                        or progress.round_index != last["round_index"] or progress.generation_id != last.get("generation_id")):
+                    raise ValueError("Generation progress is stale or out of order")
+            elif progress.sequence != 0 or progress.state != "running":
+                raise ValueError("Generation progress must start at sequence zero")
+            latest = next((s for s in project_generation_streams(events) if s["round_index"] == progress.round_index), None)
+            if history and latest and latest["attempt_id"] != progress.attempt_id:
+                raise ValueError("Generation attempt has been superseded")
+            if sum(len(p["delta"]) for p in history) + len(progress.delta) > 200000:
+                raise ValueError("Generation preview exceeded the supported size")
+            self._append_in_transaction(db, run_id, "generation.progress", payload)
+            return {"accepted": True}
 
     def complete_generation(self, run_id: str, generation_id: str):
         from .generation import GenerationError, parse_candidates
@@ -613,6 +651,7 @@ class Ledger:
             "status": self._status(events),
             "spec": events[0]["data"]["spec"],
             "candidates": list(submissions.values()),
+            "generation_streams": project_generation_streams(events),
             "approvals": approvals,
             "events": events,
         }

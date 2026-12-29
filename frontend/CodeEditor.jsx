@@ -29,7 +29,17 @@ export default function CodeEditor({ name, id, label = 'Python code', value, def
   useEffect(() => {
     if (value !== undefined) {
       setText(value);
-      if (instance.current && instance.current.getValue() !== value) instance.current.setValue(value);
+      const editor = instance.current;
+      if (editor && editor.getValue() !== value) {
+        const previous = editor.getValue();
+        const follow = readOnly && editor.getScrollTop() + editor.getLayoutInfo().height >= editor.getScrollHeight() - 40;
+        if (readOnly && value.startsWith(previous)) {
+          const end = editor.getModel().getPositionAt(previous.length);
+          editor.getModel().applyEdits([{ range: { startLineNumber: end.lineNumber, startColumn: end.column,
+            endLineNumber: end.lineNumber, endColumn: end.column }, text: value.slice(previous.length) }]);
+        } else editor.setValue(value);
+        if (follow) editor.revealLine(editor.getModel().getLineCount());
+      }
     }
   }, [value]);
   useEffect(() => {

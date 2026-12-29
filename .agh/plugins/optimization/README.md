@@ -40,7 +40,20 @@ Each response is recorded before validation, with up to two corrective retries.
 The backend validates and atomically commits the batch and its source gates.
 This mode never claims a copilot run, replans, evaluates, ranks with Sys1, finishes
 the run, extracts rules, or approves. The per-attempt credential only permits
-run/Playbook reads and generation-call recording. The workbench still controls
+run/Playbook reads, generation-call recording, and progress recording for its
+reserved attempt. The workbench still controls
 when to evaluate and when to submit a human review decision.
+
+Candidate generation uses Harness's public `ctx.model.stream()` on the configured
+primary Flash model. The plugin forwards text deltas to
+`POST /runs/{id}/generation-progress`; the first delta is sent immediately and
+subsequent deltas are coalesced to limit ledger writes. Attempt IDs and sequences
+separate retries and reject late updates. The backend serves replayable previews
+over `GET /runs/{id}/stream`, with reconnect/polling recovery in the workbench.
+Only a complete validated batch becomes submitted, gated candidates. Interrupted
+drafts remain visible with evaluation disabled. Older test contexts without the
+stream port retain the buffered side-call path; supported Harness runtimes use
+the live stream. No Harness core changes or provider credentials in the plugin
+are required.
 
 The workbench also invokes this loop with `{"kernelbench_ranking_run_id":"..."}` after manual GPU evaluation when Sys1 is enabled. This mode reads the saved run and ranks only candidates with complete passing benchmark evidence. It performs no planning, generation, GPU execution, finishing, or approval. The backend supplies a ranking-only credential limited to that run's read, Sys1 model-call, and ranking endpoints.

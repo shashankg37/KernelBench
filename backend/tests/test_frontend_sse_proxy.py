@@ -24,3 +24,16 @@ def test_frontend_relay_flushes_each_event_without_waiting_for_run_end():
     assert headers['Content-Type'] == 'text/event-stream'
     assert 'Content-Length' not in headers
     assert handler.close_connection
+
+
+def test_frontend_relay_tolerates_windows_navigation_disconnect():
+    module = runpy.run_path(str(Path(__file__).resolve().parents[2] / 'server.py'))
+    handler = object.__new__(module['FrontendHandler'])
+    class Disconnected(io.BytesIO):
+        def write(self, value):
+            raise ConnectionAbortedError(10053, 'Browser navigated away')
+    handler.wfile = Disconnected()
+    handler.send_response = lambda status: None
+    handler.send_header = lambda *args: None
+    handler.end_headers = lambda: None
+    handler.relay_events(SimpleNamespace(status=200, readline=lambda: b'data: {}\n'))

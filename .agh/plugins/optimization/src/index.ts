@@ -11,6 +11,8 @@ import {
   type WorkflowState,
 } from '@agnes/plugin-runtime'
 import { Type, type Static, type TSchema } from '@sinclair/typebox'
+import { randomUUID } from 'node:crypto'
+import { generationPreview, streamGeneratorText } from './generation-stream.js'
 
 const OPERATOR_CONTRACT = 'Match the reference callable signature with kernel(*args, **kwargs), using candidate_entrypoint from the run spec. Reference code may define reference(*args) or Model.forward with get_init_inputs(). make_inputs(shape, dtype, device) supplies positional list/tuple or keyword dict inputs; get_inputs() is also supported. Preserve every input dtype, stride and scalar argument, and the exact output structure (tensors, tuples, lists or dictionaries). For Model operators preserve constructor parameters and weights. Use multiple Triton kernels and intermediate tensors when fusion is unsafe; correctness comes first. Never substitute a different operator or alter the reference, inputs or tolerances.'
 
@@ -359,6 +361,7 @@ async function generateRunCandidates(
   signal: AbortSignal,
   audit?: (call: GenerationAttempt) => Promise<void>,
   validate?: (text: string) => void,
+  preview?: { run_id: string; round_index: number; generation_id?: string },
 ): Promise<GenerationAttempt> {
   const [route, ...modelParts] = selector.split('/')
   const model = modelParts.join('/')
@@ -369,14 +372,29 @@ async function generateRunCandidates(
     const prompt = attempt === 1
       ? generationPrompt
       : `${generationPrompt}\n\nRetry attempt ${attempt}: return exactly three complete candidates in the required JSON shape.`
-    let result = await callNarrowModel(ctx, {
+    const progress = preview && typeof ctx.model?.stream === 'function' ? generationPreview({
+      attempt_id: randomUUID(), round_index: preview.round_index, generation_id: preview.generation_id,
+    }, packet => backend(`/runs/${encodeURIComponent(preview.run_id)}/generation-progress`, 'POST', packet,
+      signal.aborted ? AbortSignal.timeout(3000) : AbortSignal.any([signal, AbortSignal.timeout(10000)]))) : undefined
+    let result: NarrowCall | undefined
+    if (progress) {
+      try {
+        const text = await streamGeneratorText(ctx, GENERATOR_SYSTEM, prompt, `${invocationBase}:${attempt}`,
+          signal, delta => progress.text(delta))
+        result = { text, selector, latencyMs: Date.now() - attemptStarted, prompt }
+      } catch (error) {
+        await progress.finish('failed').catch(() => {})
+        if (signal.aborted) throw error
+        lastError = error
+      }
+    } else result = await callNarrowModel(ctx, {
       label: 'kernelbench.generate',
       target: { route, model },
       system: GENERATOR_SYSTEM,
       prompt,
       invocationId: `${invocationBase}:${attempt}`,
     }, signal)
-    if (!result) {
+    if (!result && !progress) {
       try {
         const text = await workflowModelText(ctx, GENERATOR_SYSTEM, { prompt } as unknown as WorkflowData, signal)
         result = { text, selector: 'primary', latencyMs: Date.now() - attemptStarted, prompt }
@@ -386,7 +404,12 @@ async function generateRunCandidates(
       }
     }
     if (result) {
-      if (audit) await audit(result)
+      try {
+        if (audit) await audit(result)
+      } catch (error) {
+        await progress?.finish('failed').catch(() => {})
+        throw error
+      }
       try {
         if (validate) validate(result.text)
         const generated = parseJsonObject<GenerationResponse>(result.text, 'Agnes 3.0 Flash generator')
@@ -396,8 +419,10 @@ async function generateRunCandidates(
         if (generated.candidates.some((candidate) => typeof candidate.code !== 'string' || !candidate.code.trim())) {
           throw new Error('Agnes 3.0 Flash returned a candidate without source code')
         }
+        await progress?.finish('completed')
         return { ...result, prompt }
       } catch (error) {
+        await progress?.finish('failed').catch(() => {})
         lastError = error
       }
     }
@@ -505,7 +530,7 @@ async function generateManualRound(ctx: LoopContext, input: NonNullable<ReturnTy
         role: 'generator', model: 'agnes-3.0-flash', selector: call.selector,
         prompt: call.prompt, output: call.text, latency_ms: call.latencyMs,
       }, signal)
-    }, validateManualBatch)
+    }, validateManualBatch, input)
   return { run_id: input.run_id, status: 'generated', round_index: input.round_index }
 }
 
@@ -834,7 +859,8 @@ export const optimizeStage: WorkflowStage = {
         })))}`,
       ].join('\n\n')
       const invocationBase = `kernelbench:${runId}:flash:${round}`
-      const generation = await generateRunCandidates(ctx, generationPrompt, generatorSelector, invocationBase, signal)
+      const generation = await generateRunCandidates(ctx, generationPrompt, generatorSelector, invocationBase, signal,
+        undefined, validateManualBatch, { run_id: runId, round_index: round })
       const generatedText = generation.text
       await backend(`/runs/${encodeURIComponent(runId)}/model-calls`, 'POST', {
         role: 'generator',

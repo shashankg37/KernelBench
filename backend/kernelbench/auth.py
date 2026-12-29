@@ -99,7 +99,8 @@ def install_auth(app, settings):
                     or (method == "POST" and path in {f"/runs/{target}/model-calls", f"/runs/{target}/sys1-decisions"}))
         if "generation_id" in claims:
             return ((method == "GET" and path in {"/playbook", f"/runs/{target}"})
-                    or (method == "POST" and path == f"/runs/{target}/generation/{claims['generation_id']}/model-calls"))
+                    or (method == "POST" and path in {f"/runs/{target}/generation/{claims['generation_id']}/model-calls",
+                                                       f"/runs/{target}/generation-progress"}))
         if method == "GET" and path == "/playbook":
             return True
         if method == "POST" and path == "/playbook/proposals":
@@ -119,9 +120,9 @@ def install_auth(app, settings):
         ):
             return True
         if method == "GET":
-            return suffix in {"", "/replay"}
+            return suffix in {"", "/replay", "/stream"}
         return method == "POST" and (suffix in {
-            "/candidates", "/planner-output", "/model-calls", "/sys1-decisions", "/finish", "/harness/claim"
+            "/candidates", "/planner-output", "/model-calls", "/sys1-decisions", "/finish", "/harness/claim", "/generation-progress"
         } or re.fullmatch(r"/candidates/[^/]+/evaluate", suffix) is not None)
 
     @app.middleware("http")

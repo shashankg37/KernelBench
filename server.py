@@ -128,7 +128,7 @@ class FrontendHandler(SimpleHTTPRequestHandler):
             while line := response.readline():
                 self.wfile.write(line)
                 self.wfile.flush()
-        except (BrokenPipeError, ConnectionResetError):
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             # Minimizing or navigating away closes the upstream stream too.
             return
 

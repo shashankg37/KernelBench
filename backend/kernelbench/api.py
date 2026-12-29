@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import threading
+import asyncio
+import json
 from pathlib import Path
 from dataclasses import replace
 from time import monotonic
@@ -8,6 +10,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
+from fastapi.responses import StreamingResponse
 
 from .progress import EvaluationProgress
 from .config import Settings
@@ -24,6 +27,7 @@ from .models import (
     ApprovalRequest,
     CandidateSubmission,
     GenerationRequest,
+    GenerationProgress,
     HarnessClaim,
     ModelCall,
     PlaybookProposal,
@@ -105,6 +109,40 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
             return active_ledger.replay(run_id)
         except RunNotFoundError as error:
             raise HTTPException(status_code=404, detail="Run not found") from error
+
+    @app.get("/runs/{run_id}/stream")
+    async def stream_run(run_id: str, request: Request):
+        await run_in_threadpool(get_run, run_id)
+
+        async def events():
+            previous = None
+            while not await request.is_disconnected():
+                snapshot = await run_in_threadpool(active_ledger.get_run, run_id)
+                last = snapshot["events"][-1]["event_id"]
+                if last != previous:
+                    yield "data: " + json.dumps(snapshot) + "\n\n"
+                    previous = last
+                else:
+                    yield ": heartbeat\n\n"
+                await asyncio.sleep(0.2)
+
+        return StreamingResponse(events(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+    @app.post("/runs/{run_id}/generation-progress", status_code=201)
+    def generation_progress(run_id: str, payload: GenerationProgress, request: Request):
+        workflow = getattr(request.state, "workflow", {})
+        if not workflow or workflow.get("ranking_only"):
+            raise HTTPException(403, "A matching Harness workflow credential is required")
+        if workflow.get("generation_id") != payload.generation_id:
+            raise HTTPException(403, "Generation credential does not match this attempt")
+        guard_copilot_run(run_id, request)
+        try:
+            return active_ledger.record_generation_progress(run_id, payload)
+        except RunNotFoundError as error:
+            raise HTTPException(404, "Run not found") from error
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from error
 
     @app.post("/runs/{run_id}/candidates", status_code=201)
     def submit_candidate(run_id: str, submission: CandidateSubmission, request: Request) -> dict[str, Any]:

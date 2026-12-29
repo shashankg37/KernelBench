@@ -3,6 +3,10 @@
   "cleanUrls": true,
   "rewrites": [
     {
+      "source": "/api/runs/:runId/stream",
+      "destination": "https://agrf7y2qfa.execute-api.ap-south-1.amazonaws.com/prod/runs/:runId/stream"
+    },
+    {
       "source": "/api/:path*",
       "destination": "https://c3spwj7lj2.execute-api.ap-south-1.amazonaws.com/:path*"
     }

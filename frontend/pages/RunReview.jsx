@@ -1,5 +1,7 @@
 import WorkingStatus from '../WorkingStatus';
 import useCopilotRun from '../useCopilotRun';
+import useRunStream from '../useRunStream';
+import { candidatesWithPreviews, newestRun } from '../generation-stream';
 import BenchmarkCharts from '../BenchmarkCharts';
 import CodeEditor from '../CodeEditor';
 import { useEffect, useRef, useState } from 'react';
@@ -71,7 +73,7 @@ function CandidateCard({ candidate, evaluation, best, approval, busy, evaluate, 
   const passed = candidate.gate?.passed;
   const intro = <div className="candidate-intro">{candidate.strategy_note && <p>{candidate.strategy_note}</p>}</div>;
   const evidence = <div className="candidate-evidence">
-    <span className={passed ? 'gate-pass' : 'gate-fail'}>{passed ? 'PASSED' : 'Pre-compile gate rejected'}</span>
+    <span role={candidate.stream_state ? 'status' : undefined} className={candidate.stream_state ? 'generation-preview-status' : passed ? 'gate-pass' : 'gate-fail'}>{candidate.stream_state ? ({ running: 'Generating code…', completed: 'Generation complete · validating…', failed: 'Generation interrupted · draft cannot be evaluated' }[candidate.stream_state]) : passed ? 'PASSED' : 'Pre-compile gate rejected'}</span>
     {candidate.gate?.reasons?.map((reason, i) => <p className="gate-fail" key={i}>{reason}</p>)}
     {reason && <p className="gate-fail">{diagnostic?.trim() || reason.split('\n')[0].slice(0, 230)}</p>}
     <button type="button" aria-label={`Evaluate on GPU: ${id}`} disabled={busy || !passed} onClick={() => evaluate(candidate)}>Evaluate on GPU</button>
@@ -110,16 +112,19 @@ export default function RunReview({ initial, evaluation = false }) {
   const dialog = useRef(null);
   const form = useRef(null);
   const action = useAction();
-  const run = copilot.working ? copilot.run : updated ?? copilot.run ?? initial.run;
-  const busy = action.busy || copilot.working;
+  const live = useRunStream(initial.runId ?? initial.run?.run_id);
+  const run = newestRun(live, updated, copilot.run, initial.run);
+  const generationActive = run?.events?.some(event => event.event_type === 'generation.started' &&
+    !run.events.some(end => ['generation.completed', 'generation.failed'].includes(end.event_type) && end.data.generation_id === event.data.generation_id));
+  const busy = action.busy || copilot.working || generationActive;
   const currentRunId = run?.run_id ?? initial.runId ?? (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('run') : null);
   const path = runPath(run?.run_id ?? initial.runId);
   const refresh = async () => setRun(await api(path));
   const evaluateOne = candidate => api(path + '/candidates/' + encodeURIComponent(candidate.candidate_id) + '/evaluate', {});
-  const candidates = run?.candidates ?? [];
+  const candidates = evaluation ? run?.candidates ?? [] : candidatesWithPreviews(run);
   const selected = candidates.find(c => c.candidate_id === selectedId) ?? candidates[0];
   const name = c => "Candidate " + (candidates.filter(x=>x.round_index===c.round_index).indexOf(c)+1);
-  const round = Math.max(-1, ...candidates.map(candidate => candidate.round_index)) + 1;
+  const round = Math.max(-1, ...(run?.candidates ?? []).map(candidate => candidate.round_index)) + 1;
   const exhausted = run && round >= run.spec.iteration_budget;
   const ready = initial.readiness?.checks?.harness_generation?.configured;
   const eligible = candidates.filter(candidate => candidate.gate?.passed && !candidate.evaluations?.length);
@@ -219,7 +224,7 @@ export default function RunReview({ initial, evaluation = false }) {
             
           </>}
           {evaluation ? (<div className="candidate-browser"><nav className="candidate-selector" aria-label="Candidate selection">{candidates.map(c=><button key={c.candidate_id} aria-pressed={selected===c} onClick={()=>selectCandidate(c.candidate_id)}>{name(c)}<small>{medianSpeedup(c)!=null ? medianSpeedup(c).toFixed(2)+'× median' : c.gate?.passed ? 'Awaiting GPU evaluation' : 'Gate rejected'}</small></button>)}</nav><div id="candidates" className="candidate-detail">{selected ? <><h3>Candidate code</h3><CandidateCard key={selected.candidate_id} candidate={selected} evaluation={evaluation} best={selected===best} approval={run.approvals.findLast(a=>a.candidate_id===selected.candidate_id)} busy={busy} evaluate={evaluate} review={openReview}/></> : <p>{copilot.working ? "Copilot is working. Candidates and evaluation results will appear as they are recorded." : "No candidates yet. Generate candidates to begin."}</p>}</div></div>) : <div id="candidates" className="candidate-rounds">
-            {Array.from(groups,([index,group])=><section className="candidate-round-group" key={index} aria-labelledby={'round-'+index}><h2 id={'round-'+index}>Round {index+1}</h2><div className="candidate-grid">{group.map(c=><section className="candidate-grid-item" key={c.candidate_id} aria-label={name(c)}><h3>{name(c)}</h3><CandidateCard candidate={c} evaluation={false} best={c===best} approval={run.approvals.findLast(a=>a.candidate_id===c.candidate_id)} busy={busy} evaluate={evaluate} review={openReview}/></section>)}</div></section>)}
+            {Array.from(groups,([index,group])=><section className="candidate-round-group" key={index} aria-labelledby={'round-'+index}><h2 id={'round-'+index}>Round {index+1}</h2><div className="candidate-grid">{group.map((c,slot)=><section className="candidate-grid-item" key={slot} aria-label={name(c)}><h3>{name(c)}</h3><CandidateCard candidate={c} evaluation={false} best={c===best} approval={run.approvals.findLast(a=>a.candidate_id===c.candidate_id)} busy={busy} evaluate={evaluate} review={openReview}/></section>)}</div></section>)}
             {!candidates.length && <p>{copilot.working ? "Copilot is working. Candidates and evaluation results will appear as they are recorded." : "No candidates yet. Generate candidates to begin."}</p>}
           </div>}
           {!evaluation && (initial.loading || busy || redirecting) && <WorkingStatus startedAt={initial.loading ? undefined : action.startedAt} message={initial.loading ? 'Loading optimization results…' : redirecting ? 'Opening evaluation results…' : copilot.working ? copilot.message : action.message}/>} 
