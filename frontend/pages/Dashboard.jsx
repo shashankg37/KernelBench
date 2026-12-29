@@ -85,10 +85,6 @@ export default function Dashboard({ initial }) {
 
               <h2>{"Recent Optimization Activity"}</h2>
             </div>
-            <span className={"live-label" + (!data.connected && !data.loading && !overview ? " unavailable" : "")}>
-              <i />
-              {data.connected ? ' LIVE LEDGER' : overview ? ' SAVED SNAPSHOT' : data.loading ? ' CONNECTING' : ' UNAVAILABLE'}
-            </span>
           </div>
           <div className={"activity-toolbar"}>
             <div className={"filters"} role={"group"} aria-label={"Filter recent activity"}>

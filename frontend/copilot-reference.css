@@ -54,3 +54,80 @@
 .kb-chat-working>span { background:#ddd; }
 .kb-chat-error { background:#292929; border-color:#555; color:#f2f2f2; }
 .kb-chat-launcher { color:#f5f5f5!important; }
+/* Professional copilot panel. */
+.kb-copilot{--cp-accent:#80bfff}
+.kb-copilot .kb-chat-window{width:380px;height:540px;max-width:calc(100vw - 32px);max-height:calc(100dvh - 100px);border:1px solid #343c48;border-radius:14px;background:#111318;box-shadow:0 18px 60px #0008;bottom:60px}
+.kb-copilot .kb-chat-header{height:68px;padding:14px 18px;background:#14171d;border-bottom:1px solid #2c323c;display:flex;justify-content:space-between;gap:12px}
+.kb-chat-brand{display:flex;align-items:center;gap:10px}.kb-chat-brand-icon,.kb-welcome-icon{display:grid;place-items:center;background:#1b3047;border:1px solid #2c4b6d;color:#8cc8ff;border-radius:9px;flex-shrink:0}.kb-chat-brand-icon{width:32px;height:32px}
+.kb-copilot .kb-chat-header h2{font-size:14px;letter-spacing:0;margin:0;color:#f1f4f8}.kb-chat-brand p{margin:3px 0 0;font-size:11px;color:#969fac}
+.kb-copilot .kb-chat-minimize{width:28px;height:28px;background:transparent;border:1px solid transparent;border-radius:6px;color:#b5bfcd;font-size:22px;padding:0;display:grid;place-items:center}.kb-copilot .kb-chat-minimize:hover{background:#252b35;border-color:#3c4654}
+.kb-copilot .kb-chat-messages{background:#111318;padding:20px 18px;scrollbar-color:#455164 transparent}
+.kb-copilot .kb-chat-empty .kb-chat-messages{align-items:flex-start;justify-content:flex-start;padding:24px 20px 20px}
+.kb-copilot .kb-chat-welcome{text-align:left}.kb-welcome-icon{width:46px;height:46px;margin-bottom:18px}
+.kb-copilot .kb-chat-welcome h3{font-size:21px;line-height:1.3;letter-spacing:-.4px;margin:0 0 10px;color:#f2f5fa}.kb-copilot .kb-chat-welcome p{font-size:12px;line-height:1.6;color:#a3adbb;margin:0 0 20px}
+.kb-chat-suggestions{display:grid;gap:8px}.kb-copilot .kb-chat-suggestions button{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;gap:12px;padding:11px 12px;border:1px solid #303844;background:#191d25;border-radius:8px;color:#d5dce6;font-size:12px;min-height:40px}.kb-copilot .kb-chat-suggestions button:hover{background:#202c3b;border-color:#496b90}.kb-chat-suggestions button span{color:#80bfff}
+.kb-copilot .kb-chat-compose-area{padding:0 16px 16px;background:#111318}.kb-copilot .kb-chat-context{color:#a6b1c0;font-size:10px;padding:4px 2px 8px}
+.kb-copilot .kb-chat-compose-area form{border:1px solid #414b59;background:#1b2028;border-radius:10px;padding:12px}.kb-copilot .kb-chat-compose-area form:focus-within{border-color:#569cd6;box-shadow:0 0 0 2px #569cd618}.kb-copilot .kb-chat-compose-area textarea{height:54px;min-height:54px;font-size:12px;color:#eef3fa}.kb-copilot .kb-chat-compose-area textarea::placeholder{color:#8d99aa}
+.kb-copilot .kb-chat-attach{border-radius:6px;background:transparent;border-color:#37414f;color:#bcc7d6}.kb-copilot .kb-chat-send{border-radius:6px;background:#81beef;color:#0c1b29;border-color:#81beef}.kb-copilot .kb-chat-send:hover{background:#a0d3fa}.kb-copilot .kb-chat-send:disabled{opacity:.45}
+.kb-copilot .kb-chat-launcher,.kb-copilot .kb-chat-launcher.is-open{width:auto!important;min-width:112px;height:42px!important;padding:0 15px!important;gap:9px;border-radius:10px!important;background:#192330!important;border:1px solid #405b79!important;color:#d5eaff!important;box-shadow:0 4px 18px #0005;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center}.kb-copilot .kb-chat-launcher:hover{background:#24364b!important;border-color:#679bd0!important}
+.kb-copilot input[type=checkbox]{accent-color:#81beef}.kb-copilot .kb-chat-avatar{background:#1c344d;color:#a1d2ff}.kb-copilot .kb-chat-plan{background:#191f28;border-color:#3b4b60}.kb-copilot .kb-chat-author{color:#9eb5ce}
+/* Compact blue orb welcome. */
+.kb-copilot .kb-chat-window{width:330px;height:420px;max-height:calc(100dvh - 110px)}
+.kb-copilot .kb-chat-header{height:58px;padding:10px 14px}.kb-copilot .kb-chat-header h2{font-size:13px}.kb-chat-brand p{font-size:10px}
+.kb-copilot .kb-chat-empty .kb-chat-messages{align-items:center;justify-content:center;padding:16px}
+.kb-copilot .kb-chat-welcome{text-align:center}
+.kb-copilot .kb-orb-stage{width:90px;height:94px;margin:0 auto;transform:none}
+.kb-copilot .kb-orb-stage::before{background:radial-gradient(ellipse,#408fe64a,transparent 66%)}
+.kb-copilot .kb-purple-orb{width:72px;height:72px;background:radial-gradient(ellipse 40% 38% at 72% 22%,#edf8fff0 0%,#bddfff8a 42%,transparent 100%),radial-gradient(ellipse 90% 78% at 18% 24%,#8bcfff 0%,#479eea 34%,transparent 74%),radial-gradient(ellipse 80% 60% at 60% 106%,#308cff 8%,#1a56c9 50%,transparent 94%),linear-gradient(145deg,#77bdf5 0%,#347fd4 48%,#1741a0 100%);box-shadow:inset -5px -8px 14px #123e8945,inset 2px 2px 6px #cbe7ff45,0 13px 29px #287bd94d}
+.kb-copilot .kb-chat-compose-area{padding:0 12px 12px}.kb-copilot .kb-chat-compose-area textarea{height:44px;min-height:44px}
+@media(max-width:600px){.kb-copilot .kb-chat-window{width:310px;height:390px}}
+/* Neutral charcoal chat, with the blue orb as the only strong accent. */
+.kb-copilot .kb-chat-window{background:#212121;border-color:#424242;border-radius:16px;box-shadow:0 16px 48px #0007}
+.kb-copilot .kb-chat-header{background:#212121;border-bottom:1px solid #353535;height:54px;padding:12px 16px}
+.kb-chat-brand-icon,.kb-chat-brand p{display:none}.kb-copilot .kb-chat-header h2{font-size:14px;font-weight:600;color:#ececec}
+.kb-copilot .kb-chat-minimize{color:#b4b4b4}.kb-copilot .kb-chat-minimize:hover{background:#303030;border-color:transparent}
+.kb-copilot .kb-chat-messages,.kb-copilot .kb-chat-compose-area{background:#212121;scrollbar-color:#555 transparent}
+.kb-copilot .kb-chat-empty .kb-chat-messages{display:flex;align-items:center;justify-content:center;padding:12px;min-height:0}
+.kb-copilot .kb-chat-welcome{display:grid;place-items:center;width:100%;height:100%}
+.kb-copilot .kb-orb-stage{width:120px;height:120px;margin:0;transform:none}
+.kb-copilot .kb-purple-orb{width:98px;height:98px}
+.kb-copilot .kb-orb-stage::before{inset:-12px;background:radial-gradient(ellipse,#408fe62a,transparent 68%)}
+.kb-copilot .kb-chat-compose-area form{background:#303030;border:1px solid #454545;border-radius:18px;padding:12px;box-shadow:none}
+.kb-copilot .kb-chat-compose-area form:focus-within{border-color:#626262;box-shadow:none}
+.kb-copilot .kb-chat-compose-area textarea{color:#ececec;caret-color:#ececec}.kb-copilot .kb-chat-compose-area textarea::placeholder{color:#a0a0a0}
+.kb-copilot .kb-chat-context{color:#b4b4b4}.kb-copilot input[type=checkbox]{accent-color:#d4d4d4}
+.kb-copilot .kb-chat-attach{background:transparent;border-color:#505050;color:#d4d4d4;border-radius:8px}.kb-copilot .kb-chat-attach:hover{background:#3b3b3b}
+.kb-copilot .kb-chat-send{background:#ececec;border-color:#ececec;color:#171717;border-radius:9px}.kb-copilot .kb-chat-send:hover{background:#fff}
+.kb-copilot .kb-chat-launcher,.kb-copilot .kb-chat-launcher.is-open{background:#292929!important;border-color:#4c4c4c!important;color:#ececec!important;border-radius:12px!important;box-shadow:0 4px 16px #0005;font-weight:500}.kb-copilot .kb-chat-launcher:hover{background:#363636!important;border-color:#676767!important}
+.kb-copilot .kb-chat-avatar{background:#353535;color:#ececec}.kb-copilot .kb-chat-author{color:#b4b4b4}.kb-copilot .kb-chat-prose{color:#ececec}.kb-copilot .kb-chat-plan{background:#292929;border-color:#454545}
+.kb-copilot .kb-chat-window{background:rgb(33 33 33 / 90%);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.kb-copilot .kb-chat-header,.kb-copilot .kb-chat-messages,.kb-copilot .kb-chat-compose-area{background:transparent}
+.kb-copilot .kb-chat-send[aria-label="Send copilot message"]{width:32px;height:32px;padding:0;border-radius:50%;display:grid;place-items:center}
+.kb-copilot .kb-chat-attach{width:32px;height:32px;padding:0;border:0;border-radius:50%;display:grid;place-items:center}
+.kb-copilot .kb-chat-orb-greeting{display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center}
+.kb-copilot .kb-orb-stage{width:96px;height:96px}
+.kb-copilot .kb-purple-orb{width:82px;height:82px}
+.kb-copilot .kb-chat-welcome h3{font-size:18px;font-weight:500;line-height:1.4;letter-spacing:-.25px;margin:0;color:#ececec}
+.kb-copilot .kb-chat-welcome h3{font-size:21px;text-align:center;width:100%}
+.kb-copilot .kb-chat-window{background:rgb(33 33 33 / 80%)}
+/* Tighter composer and empty-state spacing. */
+.kb-copilot .kb-chat-window{height:370px}
+.kb-copilot .kb-chat-compose-area{padding:0 12px 10px}
+.kb-copilot .kb-chat-context{min-height:22px;padding:2px 2px 5px}
+.kb-copilot .kb-chat-compose-area form{padding:10px;border-radius:15px}
+.kb-copilot .kb-chat-compose-area textarea{height:30px;min-height:30px;max-height:72px;line-height:1.5}
+.kb-copilot .kb-chat-compose-tools{margin-top:4px}
+.kb-copilot .kb-chat-orb-greeting{gap:12px}
+.kb-copilot .kb-chat-empty .kb-chat-messages{padding:10px 14px}
+@media(max-width:600px){.kb-copilot .kb-chat-window{height:350px}}
+/* Single-row message composer. */
+.kb-copilot .kb-chat-compose-area form{display:grid;grid-template-columns:30px minmax(0,1fr) 32px;align-items:center;gap:8px;padding:8px 10px;border-radius:24px}
+.kb-copilot .kb-chat-compose-tools{display:contents}
+.kb-copilot .kb-chat-compose-area textarea{grid-column:2;grid-row:1;height:32px;min-height:32px;max-height:80px;padding:7px 0;line-height:18px;resize:none}
+.kb-copilot .kb-chat-attach{grid-column:1;grid-row:1}
+.kb-copilot .kb-chat-send{grid-column:3;grid-row:1;margin-left:0}
+.kb-copilot .kb-chat-window{height:320px}
+.kb-copilot .kb-orb-stage{width:80px;height:80px}
+.kb-copilot .kb-purple-orb{width:68px;height:68px}
+.kb-copilot .kb-chat-orb-greeting{gap:10px}
+@media(max-width:600px){.kb-copilot .kb-chat-window{height:310px}}

@@ -15,6 +15,7 @@ export default function Studio({ initial }) {
   useEffect(() => { setDraftReference(getReferenceDraft().source); }, []);
   const [file, setFile] = useState('reference');
   const [terminal, setTerminal] = useState('events');
+  const [terminalCollapsed, setTerminalCollapsed] = useState(false);
   const [expanded, setExpanded] = useState(true);
   const [findFile, setFindFile] = useState(false);
   const firstFile = useRef(null);
@@ -32,7 +33,6 @@ export default function Studio({ initial }) {
     evidence: ['evidence.json', pretty(run ? { run_id: id, status: run.status,
       candidates: candidates.map(({ candidate_id, gate, evaluations }) => ({ candidate_id, gate, evaluations })), approvals }
       : { message: 'Open a run to inspect evidence.' })],
-    events: ['run.log', events.map(event => `[${event.created_at}] ${event.event_type}  ${pretty(event.data)}`).join('\n') || '# No events recorded yet.'],
   };
   const [name, source] = files[file];
   const output = terminal === 'events' ? events.map(event => `❯ ${event.event_type}    ${new Date(event.created_at).toLocaleTimeString()}`).join('\n') || '❯ Select a run to inspect its ledger.'
@@ -68,10 +68,7 @@ export default function Studio({ initial }) {
             {"▤ "}
             <span>{"evidence.json"}</span>
           </button>
-          <button data-file="events" className={file === "events" ? "active" : undefined} onClick={() => setFile("events")}>
-            {"⌁ "}
-            <span>{"run.log"}</span>
-          </button>
+
         </div>
         <div className={"explorer-footer"}>
           <NavButton href={"/workbench/setup"}>{"＋ New run"}</NavButton>
@@ -85,11 +82,7 @@ export default function Studio({ initial }) {
             <span id="active-file-name">{name}</span>
             <span className={"tab-close"}>{"×"}</span>
           </div>
-          <div className={"editor-actions"}>
-            <span>{"⌗"}</span>
-            <span>{"◫"}</span>
-            <span>{"…"}</span>
-          </div>
+
         </div>
         <div className={"editor-breadcrumb"}>
           <span id="breadcrumb-run">{id ?? "this_run"}</span>
@@ -101,17 +94,14 @@ export default function Studio({ initial }) {
         <div className="editor-surface studio-monaco">
           <CodeEditor contextEnabled={!!run && ['reference', 'candidate'].includes(file)} key={file} value={source} label={name} language={name.endsWith('.json') ? 'json' : name.endsWith('.log') ? 'plaintext' : 'python'} readOnly height="100%" />
         </div>
-        <section className={"terminal"} aria-label={"Run terminal"}>
+        <section className={terminalCollapsed ? "terminal terminal-collapsed" : "terminal"} aria-label="Run terminal">
           <div className={"terminal-tabs"}>
             <button data-terminal="events" className={terminal === "events" ? "active" : undefined} onClick={() => setTerminal("events")}>{"TERMINAL"}</button>
             <button data-terminal="output" className={terminal === "output" ? "active" : undefined} onClick={() => setTerminal("output")}>{"OUTPUT"}</button>
             <button data-terminal="problems" className={terminal === "problems" ? "active" : undefined} onClick={() => setTerminal("problems")}>{"PROBLEMS"}</button>
-            <span className={"terminal-right"}>
-              {"⌁ KernelBench run "}
-              <span>{"＋   ▣"}</span>
-            </span>
+            <button className="terminal-collapse-toggle" type="button" aria-expanded={!terminalCollapsed} aria-controls="terminal-content" aria-label={terminalCollapsed ? 'Expand terminal' : 'Collapse terminal'} onClick={() => setTerminalCollapsed(value => !value)}>{terminalCollapsed ? 'Expand ▴' : 'Collapse ▾'}</button>
           </div>
-          <div id={"terminal-content"} tabIndex={0} className={"terminal-content"} role={"log"} aria-live={"polite"}>
+          <div id={"terminal-content"} hidden={terminalCollapsed} tabIndex={0} className={"terminal-content"} role={"log"} aria-live={"polite"}>
             {output}
           </div>
         </section>
@@ -135,17 +125,17 @@ export default function Studio({ initial }) {
             <span className={"status-dot"} />
             <span id="agent-run-status">{(copilot.working ? copilot.message : action.message) || (!updated && initial.error) || run?.status.replaceAll("_", " ") || "No run selected"}</span>
           </div>
+          {run && <dl className="studio-run-facts"><div><dt>Operator</dt><dd>{run.spec.operator_id}</dd></div><div><dt>Evaluated</dt><dd>{candidates.filter(c => c.evaluations?.length).length} / {candidates.length}</dd></div><div><dt>Data type</dt><dd>{run.spec.dtype.toUpperCase()}</dd></div></dl>}
           <h2>{"Candidates"}</h2>
           <div id={"agent-candidates"} className={"agent-candidates"}>
              {candidates.length ? candidates.map(candidate => <div className="agent-candidate" key={candidate.candidate_id}>
-              <strong title={candidate.candidate_id}>Round {candidate.round_index + 1} · Candidate {candidates.filter(c=>c.round_index===candidate.round_index).indexOf(candidate)+1}</strong><span>{approvals.findLast(item => item.candidate_id === candidate.candidate_id)?.decision === 'approve'
-                ? 'Approved for promotion' : candidate.evaluations?.length ? 'Evaluated , ' + candidate.evaluations.at(-1).status
-                : candidate.gate?.passed ? 'Gate passed , ready to evaluate' : 'Gate rejected'}</span>
+              <strong title={candidate.candidate_id}>Candidate {String.fromCharCode(65 + candidates.filter(c=>c.round_index===candidate.round_index).indexOf(candidate))} · Round {candidate.round_index + 1}</strong><span>{approvals.findLast(item => item.candidate_id === candidate.candidate_id)?.decision === 'approve'
+                ? 'Approved for promotion' : candidate.evaluations?.length ? 'Evaluation ' + candidate.evaluations.at(-1).status
+                : candidate.gate?.passed ? 'Ready to evaluate' : 'Gate rejected'}</span>
             </div>) : <p>{copilot.working ? "Copilot is working. Candidate kernels will appear here." : "No candidates to show."}</p>}
           </div>
         </div>
         <div className={"agent-compose"}>
-          <p>{"Need to change this run?"}</p>
           <NavButton id="agent-console-link" href={consoleUrl}>{"Open run console "}</NavButton>
         </div>
       </aside>

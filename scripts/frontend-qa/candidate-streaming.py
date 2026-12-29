@@ -72,8 +72,8 @@ def main():
             generate = page.locator('#generate-candidates')
             generate.wait_for()
             generate.click()
-            expect(page.locator('.candidate-grid-item')).to_have_count(1)
-            page.get_by_text('Generating code…', exact=True).wait_for()
+            expect(page.locator('.round-code-panel .candidate-grid-item')).to_have_count(1)
+            page.get_by_text('Generating…', exact=True).wait_for()
             assert not complete.is_set()
             assert not ledger.get_run(rid)['candidates']
             assert page.locator('.candidate-grid-item button').filter(has_text='Evaluate on GPU').is_disabled()
@@ -82,20 +82,30 @@ def main():
             expect(page.locator('.candidate-grid-item .view-lines')).to_contain_text('import')
             assert generate.is_disabled()
             second.set()
-            expect(page.locator('.candidate-grid-item')).to_have_count(2)
+            expect(page.locator('.round-code-panel .candidate-grid-item')).to_have_count(2)
             expect(page.locator('.candidate-grid-item .view-lines').first).to_contain_text('compute_0')
             assert not complete.is_set()
             # Refresh/reconnect while Harness is still blocked; the preview is replayed.
             page.reload(wait_until='domcontentloaded')
-            expect(page.locator('.candidate-grid-item')).to_have_count(2)
+            expect(page.locator('.round-code-panel .candidate-grid-item')).to_have_count(2)
             assert page.locator('#generate-candidates').is_disabled()
             finish.set()
-            expect(page.locator('.candidate-grid-item')).to_have_count(3)
+            expect(page.locator('.round-code-panel .candidate-grid-item')).to_have_count(3)
             expect(page.locator('.generation-preview-status')).to_have_count(0)
             assert complete.is_set()
             assert len(ledger.get_run(rid)['candidates']) == 3
             assert page.locator('.candidate-grid-item .gate-pass').count() == 3
             assert page.locator('.candidate-grid-item button').filter(has_text='Evaluate on GPU').first.is_enabled()
+            page.set_viewport_size({'width': 390, 'height': 844})
+            assert page.evaluate('() => document.documentElement.scrollWidth') <= 390
+            page.set_viewport_size({'width': 1500, 'height': 1000})
+            page.goto(url.replace('/candidates?', '/studio?'), wait_until='domcontentloaded')
+            collapse = page.get_by_role('button', name='Collapse terminal', exact=True)
+            collapse.wait_for()
+            collapse.click()
+            expect(page.locator('#terminal-content')).to_be_hidden()
+            page.get_by_role('button', name='Expand terminal', exact=True).click()
+            expect(page.locator('#terminal-content')).to_be_visible()
             assert not errors, errors
             browser.close()
         transport = 'polling fallback' if '--polling' in sys.argv else 'SSE'

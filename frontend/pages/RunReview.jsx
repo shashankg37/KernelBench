@@ -65,15 +65,15 @@ function VerdictBanner({ candidate, approval, best, busy, review }) {
   </div>;
 }
 
-function CandidateCard({ candidate, evaluation, best, approval, busy, evaluate, review }) {
+function CandidateCard({ candidate, evaluation, best, approval, busy, evaluate, review, codeHeight = 480, part, candidateName }) {
   const id = candidate.candidate_id;
   const latest = candidate.evaluations?.at(-1);
   const reason = latest?.reason?.replace(/\x1b\[[0-9;]*m/g, '');
   const diagnostic = reason?.split('\n').reverse().find(line => /^\s*\w+(Error|Exception):/.test(line));
   const passed = candidate.gate?.passed;
-  const intro = <div className="candidate-intro">{candidate.strategy_note && <p>{candidate.strategy_note}</p>}</div>;
+  const intro = <div className="candidate-intro">{candidate.strategy_note && <>{part === 'details' && <h4 className="candidate-strategy-label">{candidateName} · Strategy</h4>}<p>{candidate.strategy_note}</p></>}</div>;
   const evidence = <div className="candidate-evidence">
-    <span role={candidate.stream_state ? 'status' : undefined} className={candidate.stream_state ? 'generation-preview-status' : passed ? 'gate-pass' : 'gate-fail'}>{candidate.stream_state ? ({ running: 'Generating code…', completed: 'Generation complete · validating…', failed: 'Generation interrupted · draft cannot be evaluated' }[candidate.stream_state]) : passed ? 'PASSED' : 'Pre-compile gate rejected'}</span>
+    {part !== 'details' && <span role={candidate.stream_state ? 'status' : undefined} className={candidate.stream_state ? 'generation-preview-status' : passed ? 'gate-pass' : 'gate-fail'}>{candidate.stream_state ? ({ running: 'Generating code…', completed: 'Generation complete · validating…', failed: 'Generation interrupted · draft cannot be evaluated' }[candidate.stream_state]) : passed ? 'PASSED' : 'Pre-compile gate rejected'}</span>}
     {candidate.gate?.reasons?.map((reason, i) => <p className="gate-fail" key={i}>{reason}</p>)}
     {reason && <p className="gate-fail">{diagnostic?.trim() || reason.split('\n')[0].slice(0, 230)}</p>}
     <button type="button" aria-label={`Evaluate on GPU: ${id}`} disabled={busy || !passed} onClick={() => evaluate(candidate)}>Evaluate on GPU</button>
@@ -82,7 +82,7 @@ function CandidateCard({ candidate, evaluation, best, approval, busy, evaluate, 
   return <Container className={evaluation ? "evaluation-layout" : "candidate-code-column"} data-candidate-id={id}>
     {evaluation ? <>
       <section className="evaluation-code-pane" aria-label="Candidate source code">
-        <CodeEditor value={candidate.code} readOnly label={`Source for ${id}`} height={430}/>
+        <CodeEditor value={candidate.code} readOnly label={`Source for ${id}`} height={Math.min(640, candidate.code.trimEnd().split('\n').length * 19 + 34)} compactCode/>
       </section>
       <section className="evaluation-review-pane" aria-label="Benchmark results and approval">
         <VerdictBanner candidate={candidate} approval={approval} best={best} busy={busy} review={review}/>
@@ -93,7 +93,7 @@ function CandidateCard({ candidate, evaluation, best, approval, busy, evaluate, 
         {!canApprove(candidate) && <p className="approval-requirement">Approval requires a passed GPU evaluation and median speedup above 1×.</p>}
         <div className="evaluation-footer"><button type="button" aria-label={`Evaluate on GPU: ${id}`} disabled={busy || !passed} onClick={()=>evaluate(candidate)}>Evaluate on GPU</button></div>
       </section>
-    </> : <><CodeEditor value={candidate.code} readOnly label={`Source for ${id}`} height={320} />{intro}{evidence}</>}
+    </> : <>{part !== 'details' && <CodeEditor value={candidate.code} readOnly label={`Source for ${id}`} height={codeHeight} compactCode />}{part !== 'code' && <>{intro}{evidence}</>}</>}
   </Container>;
 }
 
@@ -123,7 +123,7 @@ export default function RunReview({ initial, evaluation = false }) {
   const evaluateOne = candidate => api(path + '/candidates/' + encodeURIComponent(candidate.candidate_id) + '/evaluate', {});
   const candidates = evaluation ? run?.candidates ?? [] : candidatesWithPreviews(run);
   const selected = candidates.find(c => c.candidate_id === selectedId) ?? candidates[0];
-  const name = c => "Candidate " + (candidates.filter(x=>x.round_index===c.round_index).indexOf(c)+1);
+  const name = c => "Candidate " + String.fromCharCode(65 + candidates.filter(x=>x.round_index===c.round_index).indexOf(c));
   const round = Math.max(-1, ...(run?.candidates ?? []).map(candidate => candidate.round_index)) + 1;
   const exhausted = run && round >= run.spec.iteration_budget;
   const ready = initial.readiness?.checks?.harness_generation?.configured;
@@ -219,21 +219,26 @@ export default function RunReview({ initial, evaluation = false }) {
         {run && <div id="run-content">
           {evaluation ? <>
             <div className="benchmark-summary"><div><span>Best verified</span><strong>{best ? name(best) : "Awaiting verification"}</strong>{best && <small>{best.evaluations.at(-1).results.filter(r=>r.passed).length}/{best.evaluations.at(-1).results.length} shapes passed correctness</small>}</div><div><span>Median speedup</span><strong>{best ? medianSpeedup(best).toFixed(2)+"×" : "—"}</strong></div><div><span>Peak speedup</span><strong>{best ? Math.max(...best.evaluations.at(-1).results.map(r=>r.speedup).filter(Number.isFinite)).toFixed(2)+"×" : "—"}</strong></div></div><div className="section-heading"><h2>GPU comparison</h2></div>
-            <button onClick={()=>{const blob=new Blob([pretty({run_id:run.run_id,candidates:candidates.map(c=>({candidate_id:c.candidate_id,median_speedup:medianSpeedup(c),evaluations:c.evaluations}))})],{type:'application/json'});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='benchmark-report.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}}>Export benchmark report</button><BenchmarkCharts candidates={candidates} />
+            <BenchmarkCharts candidates={candidates} />
           </> : <>
             
           </>}
           {evaluation ? (<div className="candidate-browser"><nav className="candidate-selector" aria-label="Candidate selection">{candidates.map(c=><button key={c.candidate_id} aria-pressed={selected===c} onClick={()=>selectCandidate(c.candidate_id)}>{name(c)}<small>{medianSpeedup(c)!=null ? medianSpeedup(c).toFixed(2)+'× median' : c.gate?.passed ? 'Awaiting GPU evaluation' : 'Gate rejected'}</small></button>)}</nav><div id="candidates" className="candidate-detail">{selected ? <><h3>Candidate code</h3><CandidateCard key={selected.candidate_id} candidate={selected} evaluation={evaluation} best={selected===best} approval={run.approvals.findLast(a=>a.candidate_id===selected.candidate_id)} busy={busy} evaluate={evaluate} review={openReview}/></> : <p>{copilot.working ? "Copilot is working. Candidates and evaluation results will appear as they are recorded." : "No candidates yet. Generate candidates to begin."}</p>}</div></div>) : <div id="candidates" className="candidate-rounds">
-            {Array.from(groups,([index,group])=><section className="candidate-round-group" key={index} aria-labelledby={'round-'+index}><h2 id={'round-'+index}>Round {index+1}</h2><div className="candidate-grid">{group.map((c,slot)=><section className="candidate-grid-item" key={slot} aria-label={name(c)}><h3>{name(c)}</h3><CandidateCard candidate={c} evaluation={false} best={c===best} approval={run.approvals.findLast(a=>a.candidate_id===c.candidate_id)} busy={busy} evaluate={evaluate} review={openReview}/></section>)}</div></section>)}
+            {Array.from(groups, ([index, group]) => <section className="candidate-round-group" key={index} aria-labelledby={'round-'+index}>
+              <div className="round-code-panel"><h2 id={'round-'+index}>Round {index+1}</h2><div className="candidate-grid">
+                {group.map((c, slot) => <section className="candidate-grid-item" key={slot} aria-label={name(c)}><div className="candidate-title-row"><h3>{name(c)}</h3><span className={c.stream_state ? 'generation-preview-status' : c.gate?.passed ? 'gate-pass' : 'gate-fail'}>{c.stream_state ? ({running: 'Generating…', completed: 'Validating…', failed: 'Generation interrupted'}[c.stream_state]) : c.gate?.passed ? 'PASSED' : 'REJECTED'}</span></div><CandidateCard candidate={c} part="code" codeHeight={Math.min(640, Math.max(...group.map(item => item.code.trimEnd().split('\n').length)) * 19 + 34)} /></section>)}
+              </div></div>
+              <div className="candidate-grid candidate-details-grid">{group.map((c, slot) => <section className="candidate-grid-item" key={slot} aria-label={name(c)+' strategy and evaluation'}><CandidateCard candidate={c} candidateName={name(c)} part="details" busy={busy} evaluate={evaluate} /></section>)}</div>
+            </section>)}
             {!candidates.length && <p>{copilot.working ? "Copilot is working. Candidates and evaluation results will appear as they are recorded." : "No candidates yet. Generate candidates to begin."}</p>}
           </div>}
           {!evaluation && (initial.loading || busy || redirecting) && <WorkingStatus startedAt={initial.loading ? undefined : action.startedAt} message={initial.loading ? 'Loading optimization results…' : redirecting ? 'Opening evaluation results…' : copilot.working ? copilot.message : action.message}/>} 
           {!evaluation && <>
-            <section className="manual-candidate"><h2><button className="manual-toggle" type="button" aria-expanded={manualOpen} aria-controls="manual-candidate-body" onClick={()=>setManualOpen(!manualOpen)}>Submit a candidate manually<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d={manualOpen ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'}/></svg></button></h2><div id="manual-candidate-body" className="manual-candidate-body" hidden={!manualOpen}>
+            <section className="manual-candidate manual-candidate-card"><h2><button className="manual-toggle" type="button" aria-expanded={manualOpen} aria-controls="manual-candidate-body" onClick={()=>setManualOpen(!manualOpen)}>Submit a candidate manually<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d={manualOpen ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'}/></svg></button></h2><div id="manual-candidate-body" className="manual-candidate-body" hidden={!manualOpen}>
               <form id="candidate-form" onSubmit={submitCandidate}>
-                <div className="code-label">Candidate Python / Triton code</div><CodeEditor name="code" label="Candidate Python / Triton code" required />
+                <CodeEditor name="code" label="Candidate Python / Triton code" height={220} required />
                 <label>Strategy note<input name="strategy_note" maxLength={2000} /></label>
-                <label>Round index<input name="round_index" type="number" min={0} max={49} required defaultValue={0} /></label>
+                <label className="candidate-round-field">Round index<input name="round_index" type="number" min={0} max={49} required defaultValue={0} /></label>
                 <button disabled={busy}>Submit candidate</button>
               </form></div>
             </section>
@@ -256,8 +261,8 @@ export default function RunReview({ initial, evaluation = false }) {
 }
 
 function Round({ index, group, run, best, ...props }) {
-  return <><h3 className="candidate-round">Round {index + 1}</h3><div className="round-candidates">
+  return <section className="candidate-round-group"><h3 className="candidate-round">Round {index + 1}</h3><div className="round-candidates">
     {group.map(candidate => <CandidateCard key={candidate.candidate_id} candidate={candidate} best={candidate === best}
       approval={run.approvals.findLast(item => item.candidate_id === candidate.candidate_id)} {...props} />)}
-  </div></>;
+  </div></section>;
 }

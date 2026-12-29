@@ -50,7 +50,7 @@ export default function Setup({ initial }) {
       const run = await api('/runs', {
         ...fields, shapes: shapes.map(shape => ({ shape })),
         playbook_rule_ids: selectedRuleIds,
-        rtol: Number(fields.rtol), atol: Number(fields.atol),
+        rtol: 0.00001, atol: 0.00001,
         iteration_budget: Number(fields.iteration_budget),
       });
       location.assign(runUrl('candidates', run.run_id));
@@ -98,17 +98,7 @@ export default function Setup({ initial }) {
         </div>
         <form id="create-form" className="editor-form setup-create-form" onSubmit={createRun}>
           <div className="setup-code-column">
-            <CodeEditor id="reference" name="reference_code" label="PyTorch reference" required compactControls height={430} value={reference} onChange={e=>setReference(e.target.value)} />
-            <p>Define <code>reference(*args)</code> or a <code>Model</code> class with <code>forward</code>. Candidates define <code>kernel(*args)</code> with matching arguments and outputs.</p>
-            <p>For multiple inputs, indices, or constrained values, add <code>make_inputs(shape, dtype, device)</code> returning a list of arguments or a dictionary of keyword arguments. KernelBench-style <code>get_inputs()</code> and <code>get_init_inputs()</code> are also supported. Outputs may contain tensors, tuples, lists, and dictionaries.</p>
-            <details><summary>Example: matrix multiplication with two inputs</summary><pre>{`import torch
-
-def reference(x, weight):
-    return torch.relu(x @ weight)
-
-def make_inputs(shape, dtype, device):
-    return [torch.randn(shape, dtype=dtype, device=device),
-            torch.randn((shape[-1], 32), dtype=dtype, device=device)]`}</pre><p>Try shapes <code>[[3, 17], [8, 64]]</code>. Use valid integer indices or positive values in your factory when the operator requires them.</p></details>
+            <CodeEditor id="reference" name="reference_code" label="PyTorch reference" required compactControls height={Math.min(600, Math.max(140, reference.split('\n').length * 20 + 34))} value={reference} onChange={e=>setReference(e.target.value)} />
           </div>
           <section className="setup-options" aria-labelledby="setup-options-title">
             <h2 id="setup-options-title">Run configuration</h2>
@@ -128,16 +118,7 @@ def make_inputs(shape, dtype, device):
                 <input name="iteration_budget" type="number" min="1" max="50" required defaultValue="3" />
               </label><p className="field-hint">Maximum generation rounds. Each round can produce three alternative kernels.</p></details>
             </div>
-            <div className="fields">
-              <label>Relative tolerance<input name="rtol" type="number" min="0" max="1" step="any" required defaultValue="0.00001" /></label>
-              <label>Absolute tolerance<input name="atol" type="number" min="0" max="1" step="any" required defaultValue="0.00001" /></label>
-            </div>
-            <fieldset className="fields"><legend>Active Playbook strategies</legend>
-              {(initial.activeRules ?? []).length ? initial.activeRules.map(rule =>
-                <label key={rule.rule_id}><input type="checkbox" checked={selectedRuleIds.includes(rule.rule_id)} onChange={event => setSelectedRuleIds(current => event.target.checked ? [...current, rule.rule_id] : current.filter(id => id !== rule.rule_id))} /> {rule.pattern}<small> {rule.applies_when}</small></label>
-              ) : <p className="field-hint">{initial.playbookUnavailable ? 'Playbook is unavailable. You can still create a run.' : 'No validated strategies are active yet.'}</p>}
-            </fieldset>
-            <p className="field-hint">Each iteration can generate three candidates. GPU evaluation records correctness and execution time before human review.</p><div className="form-footer">
+            <div className="form-footer">
               <button className="primary" disabled={disabled}>Create optimization</button>
             </div>
           </section>

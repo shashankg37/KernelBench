@@ -259,5 +259,11 @@ body[data-page] #kernelbench-app > main { max-width: none; width: 100%; margin-i
   body[data-page] #kernelbench-app > main { padding: 24px 16px 36px; }
 }
 
-.range-chart { aspect-ratio: 3 / 1; min-width: 0; }
+.range-chart { height: 300px; min-width: 0; }
+.benchmark-bars { height: 300px; }
+.benchmark-bars{overflow:visible;isolation:isolate}
+.benchmark-bar-tooltip{background:#111318;color:#fff;border-color:#69717d;box-shadow:0 8px 24px #0009;min-width:150px}
+.benchmark-bar-tooltip p,.benchmark-bar-tooltip span,.benchmark-bar-tooltip b,.benchmark-bar-tooltip strong{color:#fff;font-size:12px;opacity:1}
+.benchmark-bar-tooltip span{display:inline-flex;align-items:center;gap:7px}
+.benchmark-tooltip-swatch{display:inline-block;width:7px;height:12px;border-radius:2px;flex:none}
 .range-values { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 7px; color: #d6d6df; font-size: 10px; font-variant-numeric: tabular-nums; }

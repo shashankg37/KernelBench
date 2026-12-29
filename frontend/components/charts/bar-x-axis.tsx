@@ -22,6 +22,7 @@ import {
 } from "./responsive-chart-label-count";
 
 export interface BarXAxisProps {
+  fadeOnHover?: boolean;
   /** Width of the date ticker box for fade calculation. Default: 50 */
   tickerHalfWidth?: number;
   /** Whether to show all labels or skip some for dense data. Default: false */
@@ -230,6 +231,7 @@ function BarValueLabel({
 }
 
 const BarXAxisInner = memo(function BarXAxisInner({
+  fadeOnHover = true,
   tickerHalfWidth = 50,
   showAllLabels = false,
   maxLabels = 12,
@@ -283,7 +285,7 @@ const BarXAxisInner = memo(function BarXAxisInner({
   ]);
 
   // The hover fade clears room for a category ticker under the crosshair.
-  const isHovering = tooltipData !== null;
+  const isHovering = fadeOnHover && tooltipData !== null;
   const crosshairX = tooltipData ? tooltipData.x + margin.left : null;
 
   return createPortal(

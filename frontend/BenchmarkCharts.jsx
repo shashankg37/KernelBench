@@ -38,11 +38,11 @@ function Plot({ data, series, unit }) {
     <YAxis unit={unit} />
     {series.map(item => <Line key={item.key} dataKey={item.key} stroke={item.color} strokeWidth={item.key === 'baseline' ? 1.25 : 1.75}
       strokeDasharray={item.key === 'baseline' ? '5,5' : undefined} fadeEdges={false} curve={curveLinear} showMarkers={item.key !== 'baseline'}
-      markers={{ radius: 2.5, strokeWidth: 0, ringGap: 0, fadeOnHover: false, enterBlur: 0, showActiveHighlight: false }} />)}
+      markers={{ radius: 4.5, strokeWidth: 0, ringGap: 0, fadeOnHover: false, enterBlur: 0, showActiveHighlight: false }} />)}
     <XAxis labels={labels} numTicks={Math.min(labels.length, 5)} />
-    <ChartTooltip dateLabels={labels} datePillAnimation="static" showDatePill={false} dotSize={3} dotHaloScale={0} dotScale={1}
-      content={({ point }) => <div className="benchmark-tooltip"><strong>{point.label}</strong>
-        {series.map(item => <p key={item.key}><span style={{ color: item.color }}>{item.label}</span>
+    <ChartTooltip backgroundColor="#111318" panelStyle={{ color: '#fff', borderColor: '#69717d', zIndex: 50 }} animateSize={false} dateLabels={labels} datePillAnimation="static" showDatePill={false} dotSize={3} dotHaloScale={0} dotScale={1}
+      content={({ point }) => <div className="benchmark-tooltip benchmark-bar-tooltip"><strong>{point.label}</strong>
+        {series.map(item => <p key={item.key}><span><i className="benchmark-tooltip-swatch" style={{ background: item.color }} />{item.label}</span>
           <b>{Number.isFinite(point[item.key]) ? (unit === 'ms' ? point[item.key].toFixed(6) : point[item.key].toFixed(2)) + unit : 'Not measured'}</b></p>)}
       </div>} />
   </LineChart>;
@@ -66,7 +66,7 @@ export default function BenchmarkCharts({ candidates }) {
   });
   const groupedBars = roundSeries.map(item => {
     const rows = barData.filter(row => row.name.startsWith(item.shortLabel.replace('Candidate ', '') + ' · '));
-    return Object.assign({ name: item.shortLabel }, ...rows.map((row, index) => ({ [`shape${index}`]: row.speedup, [`color${index}`]: row.color })));
+    return Object.assign({ name: item.shortLabel }, ...rows.map((row, index) => ({ [`shape${index}`]: row.speedup, [`color${index}`]: row.color, [`label${index}`]: shapeLabel(item.results[index]) })));
   });
   const shapeCount = Math.max(0, ...roundSeries.map(item => item.results.length));
   if (!series.length) return <section className="benchmark-empty" aria-label="Benchmark charts"><h3>Measured performance</h3>
@@ -79,15 +79,17 @@ export default function BenchmarkCharts({ candidates }) {
         </DropdownSelect></label></div>
       <div className="chart-legend"><span style={{ '--series-color': barColors.highest }}>Highest per candidate</span><span style={{ '--series-color': barColors.lowest }}>Lowest per candidate</span><span style={{ '--series-color': barColors.other }}>Other shapes</span></div>
       <div className="range-chart" role="img" aria-label={`Verified speedup by candidate and input shape in round ${currentRound + 1}; sky blue marks each candidate's highest, dark red its lowest, and yellow the other shapes.`}>
-        <BarChart data={groupedBars} barWidth={Math.min(120, shapeCount * 32)} barGap={0.55} xDataKey="name" aspectRatio="3 / 1" valueDomain={[0, 'auto']} margin={{ top: 16, right: 18, bottom: 60, left: 45 }} animationDuration={550}>
+        <BarChart data={groupedBars} barWidth={Math.min(120, shapeCount * 18 + Math.max(0, shapeCount - 1) * 6)} barGap={0.55} xDataKey="name" aspectRatio="" className="benchmark-bars" valueDomain={[0, 'auto']} margin={{ top: 20, right: 18, bottom: 40, left: 45 }} animationDuration={550}>
           <Grid stroke="#6b6b77" strokeOpacity={0.4} numTicksRows={3} />
           <BarBaseline />
           <YAxis unit="×" />
-          {Array.from({ length: shapeCount }, (_, index) => <Bar key={index} dataKey={`shape${index}`} colorKey={`color${index}`} groupGap={0} fill={barColors.other} lineCap={10} roundTopOnly fadedOpacity={1} />)}
-          <BarXAxis showAllLabels />
+          {Array.from({ length: shapeCount }, (_, index) => <Bar key={index} dataKey={`shape${index}`} colorKey={`color${index}`} groupGap={6} fill={barColors.other} lineCap={4} roundTopOnly fadedOpacity={1} />)}
+          <BarXAxis showAllLabels fadeOnHover={false} />
+          <ChartTooltip showDatePill={false} backgroundColor="#111318" panelStyle={{ color: '#fff', borderColor: '#69717d', zIndex: 50 }} animateSize={false} dotSize={3} dotHaloScale={0} content={({ point }) => <div className="benchmark-tooltip benchmark-bar-tooltip"><strong>{point.name}</strong>
+            {Array.from({ length: shapeCount }, (_, index) => Number.isFinite(point[`shape${index}`]) && <p key={index}><span><i className="benchmark-tooltip-swatch" style={{ background: point[`color${index}`] }} />{point[`label${index}`]}</span><b>{point[`shape${index}`].toFixed(2)}×</b></p>)}
+          </div>} />
         </BarChart>
       </div>
-      <div className="range-values">{barData.map(item => <span key={item.name}>{item.name}: {item.speedup.toFixed(2)}×</span>)}</div>
     </article>
     <article className="benchmark-chart" aria-labelledby="speedup-heading">
       <div className="chart-heading"><div><p className="chart-kicker">RELATIVE PERFORMANCE , ×</p><h3 id="speedup-heading">Candidate speedup</h3></div><label className="chart-select">Round<DropdownSelect aria-label="Round for speedup comparison" value={currentRound} onChange={event => setRoundSelection(Number(event.target.value))}>

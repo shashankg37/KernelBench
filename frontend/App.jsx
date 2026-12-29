@@ -100,11 +100,6 @@ function Sidebar({ page, activeRun }) {
             </NavButton>
           );
         })}
-        {process.env.KERNELBENCH_LAYER_B_ENABLED === 'true' &&
-          <a href="/agnes/#RAG%20Benchmarks" title="Agent optimization" aria-label="Agent optimization">
-            <span aria-hidden="true" className="nav-symbol">◎</span>
-            <span className="nav-text">Agent optimization</span>
-          </a>}
       </nav>
       <SignOut className="sidebar-signout" />
     </aside>

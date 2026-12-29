@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { updateCodeContext, removeCodeContext, focusCodeContext } from './copilot-context';
 
-export default function CodeEditor({ name, id, label = 'Python code', value, defaultValue = '', readOnly = false, language = 'python', height = 300, required = false, chrome = true, compactControls = true, metadata, onChange, contextEnabled = true }) {
+export default function CodeEditor({ name, id, label = 'Python code', value, defaultValue = '', readOnly = false, language = 'python', height = 300, required = false, chrome = true, compactControls = true, metadata, onChange, contextEnabled = true, compactCode = false }) {
   const [text, setText] = useState(value ?? defaultValue);
   const contextId = useId();
   useEffect(() => { if (contextEnabled) updateCodeContext(contextId, { label, source: text, language, readOnly }); else removeCodeContext(contextId); }, [contextId, label, text, language, readOnly, contextEnabled]);
@@ -43,9 +43,11 @@ export default function CodeEditor({ name, id, label = 'Python code', value, def
     }
   }, [value]);
   useEffect(() => {
-    instance.current?.updateOptions({ readOnly, ariaLabel: label, fontSize: expanded ? 17 : 12, lineHeight: expanded ? 27 : 20 });
+    instance.current?.updateOptions({ readOnly, ariaLabel: label, fontSize: expanded ? 17 : 12, lineHeight: expanded ? 27 : compactCode ? 19 : 20,
+      ...(compactCode ? { glyphMargin: false, folding: false, lineNumbersMinChars: 3, lineDecorationsWidth: 12, padding: { top: 12, bottom: 12 } } : {}),
+    });
     instance.current?.layout();
-  }, [readOnly, label, ready, expanded]);
+  }, [readOnly, label, ready, expanded, compactCode]);
   useEffect(() => {
     if (!expanded) return;
     const escape = event => { if (event.key === 'Escape') setExpanded(false); };

@@ -75,13 +75,13 @@ main h3{font-size:16px}
 #create-form.setup-create-form{align-items:stretch!important}
 .setup-code-column{display:flex;flex-direction:column}
 .setup-code-column>.mac-terminal{display:flex!important;flex-direction:column;flex:1;min-height:500px;margin:0}
-.setup-code-column>.mac-terminal>.code-editor{flex:1;height:auto!important;min-height:430px}
+.setup-code-column>.mac-terminal>.code-editor{flex:none;min-height:0}
 .setup-code-column>.mac-terminal>.terminal-toolbar,.setup-code-column>.mac-terminal>.terminal-footer{flex-shrink:0}
 .shape-builder>label:first-child{display:flex!important;align-items:center;gap:8px}
 .shape-builder input[type=checkbox]{width:16px!important;height:16px!important;margin:0}
 @media(max-width:800px){
 .setup-code-column>.mac-terminal{min-height:400px}
-.setup-code-column>.mac-terminal>.code-editor{min-height:330px}
+.setup-code-column>.mac-terminal>.code-editor{min-height:0}
 }
 
 @media(prefers-reduced-motion:no-preference){
@@ -156,7 +156,7 @@ main h3{font-size:16px}
 .evaluation-code-pane{position:relative;min-height:360px}
 .evaluation-code-pane>h3{margin:0;font-size:16px}
 .evaluation-code-pane>.mac-terminal{display:flex;flex-direction:column;min-height:0;margin:0}
-.evaluation-code-pane .code-editor{flex:1;height:0!important;min-height:0}
+.evaluation-code-pane .code-editor{flex:1;min-height:0}
 .evaluation-code-pane .terminal-toolbar,.evaluation-code-pane .terminal-footer{flex-shrink:0}
 .evaluation-review-pane{display:flex;flex-direction:column;gap:16px;padding:20px;border:1px solid #353538;border-radius:10px;background:#1d1d20}
 .evaluation-review-pane .verdict-banner{display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:16px}
