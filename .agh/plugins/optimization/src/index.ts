@@ -489,6 +489,7 @@ async function generateManualRound(ctx: LoopContext, input: NonNullable<ReturnTy
     'Use @triton.jit device functions, masked tl.load/tl.store, and tl.constexpr block sizes. Imports may only use torch, triton, and triton.language.',
     OPERATOR_CONTRACT,
     'Define the candidate entrypoint as a plain undecorated Python wrapper. Allocate outputs, launch uniquely named device functions, and return the output structure. Do not modify inputs in place or shadow device functions.',
+    'Define every device function at module scope with @triton.jit immediately above its definition. Never nest device functions inside the Python wrapper. Calls to tl.* belong only in those decorated device functions; compute wrapper launch grids with triton.cdiv.',
     'Mask every load/store with per-element offsets < N to handle tail shapes. Preserve reference semantics, output shape and dtype; disable FP fusion if necessary.',
     'Never claim correctness or speed. Do not use filesystem, subprocess, network, dynamic imports, eval, or exec.',
     `Round index: ${input.round_index}`,

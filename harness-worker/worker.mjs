@@ -7,6 +7,7 @@ const secret = process.env.KERNELBENCH_HARNESS_WORKER_TOKEN ?? ''
 const harnessRoot = process.env.AGNES_HARNESS_ROOT ?? '/opt/agnes-harness'
 const workspace = process.env.KERNELBENCH_HARNESS_WORKSPACE ?? '/workspace'
 const profile = process.env.AGNES_HARNESS_PROFILE ?? 'default'
+const bundle = process.env.KERNELBENCH_HARNESS_BUNDLE ?? '/opt/kernelbench/harness-bundle.json'
 const maxBodyBytes = 1_000_000
 let busy = false
 
@@ -46,7 +47,7 @@ function runHarness(payload) {
   }
 
   const cli = `${harnessRoot}/agnes.mjs`
-  const args = [cli, 'run', '--profile', profile, '--bundle', '/opt/kernelbench/harness-bundle.json',
+  const args = [cli, 'run', '--profile', profile, '--bundle', bundle,
     '--input', '-', '--json', '--loop', 'kernelbench.optimization@0.1.0',
     '--model', `primary=${generator_selector}`, '--cwd', workspace]
   const child = spawn(process.env.NODE ?? 'node', args, {
@@ -54,6 +55,7 @@ function runHarness(payload) {
     env: {
       PATH: process.env.PATH ?? '',
       HOME: process.env.HOME ?? '/root',
+      AGH_HOME: process.env.AGH_HOME,
       KERNELBENCH_API_TOKEN: workflow_token,
       KERNELBENCH_API_URL: api_url,
       AGNES_GENERATOR_SELECTOR: generator_selector,

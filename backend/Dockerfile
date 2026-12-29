@@ -8,7 +8,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY backend/kernelbench ./backend/kernelbench
-RUN pip install --no-cache-dir . \
+RUN pip install --no-cache-dir '.[modal]' \
     && useradd --create-home --uid 10001 appuser
 
 USER 10001
