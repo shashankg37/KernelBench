@@ -11,7 +11,10 @@ const common = {
   absWorkingDir: repo,
   bundle: true,
   jsx: 'automatic',
-  define: { 'process.env.NODE_ENV': '"production"' },
+  define: {
+    'process.env.NODE_ENV': '"production"',
+    'process.env.KERNELBENCH_LAYER_B_ENABLED': JSON.stringify(process.env.KERNELBENCH_LAYER_B_ENABLED ?? 'false'),
+  },
 };
 
 execFileSync(process.execPath, [fileURLToPath(new URL('../node_modules/@tailwindcss/cli/dist/index.mjs', import.meta.url)),
