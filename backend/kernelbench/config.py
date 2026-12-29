@@ -43,6 +43,10 @@ class Settings:
     harness_timeout_seconds: int = 1200
     rsi_heldout_suite: str = str(Path(__file__).with_name("heldout-suite.json"))
     rsi_max_rules_per_run: int = 1
+    harness_worker_url: str = ""
+    harness_worker_token: str = field(default="", repr=False)
+    harness_api_url: str = ""
+    allowed_origins: tuple[str, ...] = ()
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -76,6 +80,14 @@ class Settings:
             harness_timeout_seconds=int(os.getenv("KERNELBENCH_HARNESS_TIMEOUT", "1200")),
             rsi_heldout_suite=os.getenv("KERNELBENCH_RSI_HELDOUT_SUITE") or str(Path(__file__).with_name("heldout-suite.json")),
             rsi_max_rules_per_run=int(os.getenv("KERNELBENCH_RSI_MAX_RULES_PER_RUN", "1")),
+            harness_worker_url=os.getenv("KERNELBENCH_HARNESS_WORKER_URL", "").rstrip("/"),
+            harness_worker_token=os.getenv("KERNELBENCH_HARNESS_WORKER_TOKEN", ""),
+            harness_api_url=os.getenv("KERNELBENCH_HARNESS_API_URL", "").rstrip("/"),
+            allowed_origins=tuple(
+                origin.strip().rstrip("/")
+                for origin in os.getenv("KERNELBENCH_ALLOWED_ORIGINS", "").split(",")
+                if origin.strip()
+            ),
             google_client_id=os.getenv("KERNELBENCH_GOOGLE_CLIENT_ID", ""),
         )
 

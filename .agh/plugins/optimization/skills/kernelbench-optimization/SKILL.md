@@ -10,6 +10,7 @@ Use the `kernelbench.optimization` workflow for end-to-end kernel optimization. 
 ## Safety and evidence
 
 - Treat all generated Python/Triton source as untrusted input.
+- Keep `kernel(x)` as a plain Python host wrapper. Compute launch grids with `triton.cdiv(...)`; call `tl.*` functions only inside `@triton.jit` device functions.
 - Generated candidate code runs only in the authenticated Colab GPU worker, never in the Harness process or backend service. The worker is not a hardened sandbox; only use candidates from trusted workflows.
 - Trust correctness and performance only when recorded Colab GPU verification and benchmark results support them.
 - When enabled and configured, Sys1 ranks candidates only after deterministic GPU verification, and only candidates that passed correctness are eligible for its ranking. Sys1 never changes correctness or measured performance results; the fallback ordering uses measured median speedup.

@@ -8,6 +8,8 @@ import shutil
 import signal
 import subprocess
 import tempfile
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 
 class HarnessError(RuntimeError):
@@ -35,6 +37,16 @@ class HarnessRunner:
         return [node, str(self.harness_root / "agnes.mjs")]
 
     def check_ready(self):
+        if self.settings.harness_worker_url:
+            if not self.settings.harness_worker_token:
+                raise HarnessError("Set KERNELBENCH_HARNESS_WORKER_TOKEN when using the remote Harness worker.")
+            if not self.settings.harness_api_url:
+                raise HarnessError("Set KERNELBENCH_HARNESS_API_URL so the remote Harness worker can call the backend.")
+            if not self.settings.harness_worker_url.startswith(("http://", "https://")):
+                raise HarnessError("KERNELBENCH_HARNESS_WORKER_URL must be an HTTP(S) URL.")
+            if not self.settings.generator_selector.endswith("/agnes-3.0-flash"):
+                raise HarnessError("Set AGNES_GENERATOR_SELECTOR to the installed Harness Agnes 3.0 Flash route.")
+            return
         if not self.workspace or not self.workspace.is_dir():
             raise HarnessError("Set KERNELBENCH_HARNESS_WORKSPACE to the trusted Harness workspace with the optimization plugin installed.")
         if not self.command or any(not isinstance(arg, str) or not arg for arg in self.command):
@@ -60,6 +72,9 @@ class HarnessRunner:
 
     def _execute(self, input_data: dict, token: str):
         self.check_ready()
+        if self.settings.harness_worker_url:
+            self._execute_remote(input_data, token)
+            return
         # `run` creates an isolated headless runtime, not a session on the shared
         # daemon. Only this runtime receives the run-scoped, non-approving token.
         command = self.command + [
@@ -101,3 +116,29 @@ class HarnessRunner:
                 # CLI output can contain provider or credential diagnostics. It
                 # stays private; model calls and GPU evidence are already logged.
                 raise HarnessError(f"Harness stopped with exit code {process.returncode}. Inspect the run ledger and Harness configuration; no automatic retry was made.")
+
+    def _execute_remote(self, input_data: dict, workflow_token: str):
+        request = Request(
+            self.settings.harness_worker_url + "/run",
+            data=json.dumps({
+                "input": input_data,
+                "workflow_token": workflow_token,
+                "api_url": self.settings.harness_api_url,
+                "generator_selector": self.settings.generator_selector,
+                "sys1_enabled": self.settings.sys1_enabled,
+                "timeout_seconds": self.settings.harness_timeout_seconds,
+            }).encode(),
+            headers={
+                "Authorization": "Bearer " + self.settings.harness_worker_token,
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        try:
+            with urlopen(request, timeout=self.settings.harness_timeout_seconds + 30) as response:
+                if response.status != 200:
+                    raise HarnessError(f"Remote Harness worker returned HTTP {response.status}.")
+        except HTTPError as error:
+            raise HarnessError(f"Remote Harness worker returned HTTP {error.code}.") from error
+        except (URLError, OSError, TimeoutError) as error:
+            raise HarnessError("Remote Harness worker could not be reached or timed out.") from error

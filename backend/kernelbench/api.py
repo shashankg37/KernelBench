@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import threading
 from pathlib import Path
 from dataclasses import replace
@@ -14,7 +15,8 @@ from .copilot import install_copilot
 from .ledger import Ledger, RunNotFoundError, MANAGED_EVENTS
 from .rsi import install_rsi, validation_child
 from .overview import summarize
-from .generation import GenerationError
+from .generation import GenerationError, GenerationNotConfigured, generate, parse_candidates
+from .gate import check_candidate
 from .harness import HarnessError
 from .colab_runner import ColabCliT4Runner, ColabExecutionError, ColabNotConfiguredError, ColabT4Runner
 from .modal_runner import ModalExecutionError, ModalNotConfiguredError, ModalSandboxRunner
@@ -194,12 +196,14 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
         )
         if candidate is None:
             raise HTTPException(status_code=404, detail="Candidate not found")
-        if not candidate.get("gate", {}).get("passed", False):
+        run_spec = RunSpec.model_validate(run["spec"])
+        current_gate = check_candidate(candidate["code"], entrypoint=run_spec.candidate_entrypoint)
+        if not current_gate.passed:
             raise HTTPException(
                 status_code=409,
                 detail={
                     "message": "Candidate was rejected by the pre-compile gate",
-                    "reasons": candidate.get("gate", {}).get("reasons", []),
+                    "reasons": list(current_gate.reasons),
                 },
             )
         timeout = None
@@ -214,7 +218,7 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
                 active_settings, execution_timeout_seconds=timeout, sandbox_timeout_seconds=timeout))
             result = active_runner.evaluate(
                 run_id,
-                RunSpec.model_validate(run["spec"]),
+                run_spec,
                 candidate["code"],
                 candidate_id,
             )
@@ -234,6 +238,9 @@ def create_app(settings: Settings | None = None, ledger: Ledger | None = None) -
             )
             raise HTTPException(status_code=502, detail=str(error)) from error
         except Exception as error:
+            logging.getLogger(__name__).exception(
+                "GPU execution failed for run %s candidate %s", run_id, candidate_id
+            )
             active_ledger.record_candidate_result(
                 run_id,
                 candidate_id,

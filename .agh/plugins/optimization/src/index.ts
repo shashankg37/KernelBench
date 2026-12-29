@@ -816,6 +816,7 @@ export const optimizeStage: WorkflowStage = {
         OPERATOR_CONTRACT,
         'Return only JSON: {"candidates":[{"code":"complete Python source defining the candidate entrypoint","strategy_note":"..."}, ...]}.',
         'Use @triton.jit kernels, masked tl.load/tl.store, and tl.constexpr block sizes. The local namespace provides torch, triton, and tl.',
+        'Keep kernel(x) as a host-side Python wrapper: never call tl.* there. Compute launch grids with triton.cdiv(N, BLOCK); Triton language calls such as tl.cdiv are only valid inside @triton.jit device functions.',
         'Never claim correctness or speed. Do not use filesystem, subprocess, network, dynamic imports, eval, or exec.',
         `Round: ${round + 1}. Planner strategy: ${strategy}`,
         `Selected Playbook rules: ${JSON.stringify(selectedRules)}`,
